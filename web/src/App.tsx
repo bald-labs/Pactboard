@@ -76,6 +76,8 @@ export default function App() {
   const [craftItem, setCraftItem] = useState("");
   const [tradeItem, setTradeItem] = useState("");
   const [tradePrice, setTradePrice] = useState("Free to guild");
+  const [craftFilter, setCraftFilter] = useState<"open" | "active" | "mine" | "all">("open");
+  const [tradeFilter, setTradeFilter] = useState<"open" | "active" | "mine" | "all">("open");
   const [toast, setToast] = useState<string | null>(null);
 
   const you = PEOPLE.find((p) => p.main === "You")!;
@@ -94,6 +96,27 @@ export default function App() {
       }).slice(0, 3),
     [],
   );
+
+  const filteredCrafts = useMemo(() => {
+    return crafts.filter((c) => {
+      if (craftFilter === "open") return c.status === "open";
+      if (craftFilter === "active") return c.status === "open" || c.status === "claimed";
+      if (craftFilter === "mine") return c.requester === "You" || c.crafter === "You";
+      return true;
+    });
+  }, [crafts, craftFilter]);
+
+  const filteredTrades = useMemo(() => {
+    return trades.filter((t) => {
+      if (tradeFilter === "open") return t.status === "open";
+      if (tradeFilter === "active") return t.status === "open" || t.status === "claimed";
+      if (tradeFilter === "mine") return t.seller === "You" || t.buyer === "You";
+      return true;
+    });
+  }, [trades, tradeFilter]);
+
+  const openCrafts = crafts.filter((c) => c.status === "open").length;
+  const openTrades = trades.filter((t) => t.status === "open").length;
 
   function flash(msg: string) {
     setToast(msg);
@@ -316,8 +339,24 @@ export default function App() {
                 Request
               </button>
             </div>
+            <div className="flex flex-wrap gap-2">
+              {(["open", "active", "mine", "all"] as const).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  onClick={() => setCraftFilter(f)}
+                  className={`rounded-md border px-3 py-1 text-xs font-semibold uppercase ${
+                    craftFilter === f
+                      ? "border-gold/50 bg-panel-2 text-gold-soft"
+                      : "border-line text-ink-mute"
+                  }`}
+                >
+                  {f}
+                </button>
+              ))}
+            </div>
             <ul className="space-y-2">
-              {crafts.map((c) => (
+              {filteredCrafts.map((c) => (
                 <li
                   key={c.id}
                   className="flex flex-col gap-2 rounded-lg border border-line bg-panel-2 px-3 py-3 sm:flex-row sm:items-center sm:justify-between"
@@ -395,8 +434,24 @@ export default function App() {
                 List
               </button>
             </div>
+            <div className="flex flex-wrap gap-2">
+              {(["open", "active", "mine", "all"] as const).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  onClick={() => setTradeFilter(f)}
+                  className={`rounded-md border px-3 py-1 text-xs font-semibold uppercase ${
+                    tradeFilter === f
+                      ? "border-gold/50 bg-panel-2 text-gold-soft"
+                      : "border-line text-ink-mute"
+                  }`}
+                >
+                  {f}
+                </button>
+              ))}
+            </div>
             <ul className="space-y-2">
-              {trades.map((t) => (
+              {filteredTrades.map((t) => (
                 <li
                   key={t.id}
                   className="flex flex-col gap-2 rounded-lg border border-line bg-panel-2 px-3 py-3 sm:flex-row sm:items-center sm:justify-between"
@@ -448,6 +503,12 @@ export default function App() {
                 <h2 className="font-display text-2xl text-gold-soft">Welcome</h2>
               </div>
               <DiscordButton />
+            </div>
+            <div className="rounded-lg border border-gold/30 bg-panel-2 px-3 py-3 text-sm text-ink-dim">
+              <span className="font-semibold text-gold-soft">At a glance</span>
+              {" — "}
+              {openCrafts} open crafts · {openTrades} open trades · {PENDING_ALTS.length}{" "}
+              alt confirms waiting
             </div>
             {WELCOME_PAGES.map((page) => (
               <div key={page.title}>

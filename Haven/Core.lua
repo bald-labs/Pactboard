@@ -2,7 +2,7 @@ Haven = Haven or {}
 local TP = Haven
 
 TP.ADDON_NAME = "Haven"
-TP.VERSION = "2.0.0"
+TP.VERSION = "2.1.0"
 TP.PREFIX = "Haven1"
 
 function TP.After(seconds, fn)

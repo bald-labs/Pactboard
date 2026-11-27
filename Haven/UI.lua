@@ -23,8 +23,9 @@ local GOOD = { 0.45, 0.82, 0.55 }
 local WARN = { 0.95, 0.70, 0.25 }
 local INK = { 0.03, 0.03, 0.03 }
 
-local frame, scroll, scrollChild, tabButtons, activeTab, picker
+local frame, scroll, scrollChild, tabButtons, activeTab, picker, pickerCatcher
 local textPool, rowPool, editBoxes, chrome, picks = {}, {}, {}, {}, {}
+local filters = { craft = "open", trade = "open" }
 
 local WEIGHT_LABELS = {
   craftFulfilled = "Craft done",
@@ -191,36 +192,89 @@ local function getEdit(name, width)
   return editBoxes[name]
 end
 
+local closePicker
+
 local function ensurePicker()
   if picker then
     return picker
   end
+
+  pickerCatcher = CreateFrame("Button", "HavenPickerCatcher", UIParent)
+  pickerCatcher:SetAllPoints(UIParent)
+  pickerCatcher:SetFrameStrata("FULLSCREEN_DIALOG")
+  pickerCatcher:SetFrameLevel(1)
+  pickerCatcher:Hide()
+  pickerCatcher:EnableMouse(true)
+  pickerCatcher:SetScript("OnClick", function()
+    closePicker()
+  end)
+
   picker = CreateFrame("Frame", "HavenPicker", UIParent, "BackdropTemplate")
-  paint(picker, 0.98, 0.75, 1)
-  picker:SetBackdropColor(0.05, 0.05, 0.05, 0.98)
+  paint(picker, 0.98, 0.8, 1)
+  picker:SetBackdropColor(0.05, 0.05, 0.05, 0.99)
   picker:SetFrameStrata("FULLSCREEN_DIALOG")
-  picker:SetSize(220, 240)
+  picker:SetFrameLevel(10)
+  picker:SetSize(240, 280)
   picker:Hide()
   picker:EnableMouse(true)
+  picker:SetScript("OnKeyDown", function(_, key)
+    if key == "ESCAPE" then
+      closePicker()
+    end
+  end)
+  if picker.SetPropagateKeyboardInput then
+    picker:SetPropagateKeyboardInput(false)
+  end
+
   picker.title = picker:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   picker.title:SetPoint("TOPLEFT", 10, -8)
   picker.title:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+
+  picker.searchWrap = CreateFrame("Frame", nil, picker, "BackdropTemplate")
+  paint(picker.searchWrap, 0.98, 0.4, 1)
+  picker.searchWrap:SetBackdropColor(0.08, 0.08, 0.08, 1)
+  picker.searchWrap:SetHeight(24)
+  picker.searchWrap:SetPoint("TOPLEFT", 8, -28)
+  picker.searchWrap:SetPoint("TOPRIGHT", -8, -28)
+  picker.search = CreateFrame("EditBox", nil, picker.searchWrap)
+  picker.search:SetAutoFocus(false)
+  picker.search:SetFontObject("GameFontHighlightSmall")
+  picker.search:SetTextInsets(8, 8, 0, 0)
+  picker.search:SetAllPoints()
+  picker.search:SetTextColor(CREAM[1], CREAM[2], CREAM[3])
+  picker.search:SetScript("OnEscapePressed", function(self)
+    self:ClearFocus()
+    closePicker()
+  end)
+  picker.search:SetScript("OnTextChanged", function(self, user)
+    if user and picker.rebuild then
+      picker.rebuild()
+    end
+  end)
+
   picker.scroll = CreateFrame("ScrollFrame", nil, picker, "UIPanelScrollFrameTemplate")
-  picker.scroll:SetPoint("TOPLEFT", 8, -28)
+  picker.scroll:SetPoint("TOPLEFT", 8, -58)
   picker.scroll:SetPoint("BOTTOMRIGHT", -28, 8)
   picker.child = CreateFrame("Frame", nil, picker.scroll)
-  picker.child:SetSize(180, 400)
+  picker.child:SetSize(190, 400)
   picker.scroll:SetScrollChild(picker.child)
   picker.buttons = {}
   picker:SetScript("OnHide", function()
     picker.onSelect = nil
+    picker.options = nil
+    if pickerCatcher then
+      pickerCatcher:Hide()
+    end
   end)
   return picker
 end
 
-local function closePicker()
+closePicker = function()
   if picker then
     picker:Hide()
+  end
+  if pickerCatcher then
+    pickerCatcher:Hide()
   end
 end
 
@@ -228,35 +282,69 @@ local function openPicker(anchor, title, options, onSelect)
   local p = ensurePicker()
   p.title:SetText(title or "Pick")
   p.onSelect = onSelect
-  for _, b in ipairs(p.buttons) do
-    b:Hide()
-  end
-  local y = -2
-  for i, opt in ipairs(options) do
-    local b = p.buttons[i]
-    if not b then
-      b = makeBtn(p.child)
-      b:SetSize(168, 22)
-      p.buttons[i] = b
+  p.options = options or {}
+  p.search:SetText("")
+  p.search:ClearFocus()
+
+  function p.rebuild()
+    local q = (p.search:GetText() or ""):lower()
+    for _, b in ipairs(p.buttons) do
+      b:Hide()
     end
-    b:ClearAllPoints()
-    b:SetPoint("TOPLEFT", p.child, "TOPLEFT", 2, y)
-    b:SetText(opt.label)
-    local value = opt.value
-    b:SetScript("OnClick", function()
-      closePicker()
-      if p.onSelect then
-        p.onSelect(value, opt.label)
+    local yOff = -2
+    local shown = 0
+    for _, opt in ipairs(p.options) do
+      local label = tostring(opt.label or "")
+      if q == "" or label:lower():find(q, 1, true) then
+        shown = shown + 1
+        local b = p.buttons[shown]
+        if not b then
+          b = makeBtn(p.child)
+          b:SetSize(178, 22)
+          p.buttons[shown] = b
+        end
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", p.child, "TOPLEFT", 2, yOff)
+        b:SetText(label)
+        local value = opt.value
+        local lab = label
+        b:SetScript("OnClick", function()
+          closePicker()
+          if p.onSelect then
+            p.onSelect(value, lab)
+          end
+        end)
+        b:Show()
+        yOff = yOff - 24
       end
-    end)
-    b:Show()
-    y = y - 24
+    end
+    if shown == 0 then
+      local b = p.buttons[1]
+      if not b then
+        b = makeBtn(p.child)
+        b:SetSize(178, 22)
+        p.buttons[1] = b
+      end
+      b:ClearAllPoints()
+      b:SetPoint("TOPLEFT", p.child, "TOPLEFT", 2, -2)
+      b:SetText("No matches")
+      b:SetScript("OnClick", function() end)
+      b:Show()
+      yOff = -26
+      shown = 1
+    end
+    p.child:SetHeight(math.max(160, -yOff + 8))
+    p:SetHeight(math.min(320, 70 + shown * 24))
   end
-  p.child:SetHeight(math.max(200, -y + 8))
+
+  p.rebuild()
   p:ClearAllPoints()
   p:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -4)
-  p:SetHeight(math.min(280, 36 + #options * 24))
+  pickerCatcher:Show()
   p:Show()
+  if #p.options > 8 then
+    p.search:SetFocus()
+  end
 end
 
 local function getPick(key, width, placeholder)
@@ -462,8 +550,19 @@ end
 
 local function rosterOptions(excludeSelf)
   local opts = {}
+  local meMain = TP.PersonKeyForPlayer(TP.PlayerKey())
+  local verified = {}
+  local mine = TP.Atlas.Get(meMain)
+  if mine and mine.verified then
+    for altKey, ok in pairs(mine.verified) do
+      if ok then
+        verified[altKey] = true
+      end
+    end
+  end
   for _, m in ipairs(TP.Roster.Members({ excludeSelf = excludeSelf })) do
-    table.insert(opts, { label = m.short, value = m.key })
+    local suffix = verified[m.key] and " (linked)" or ""
+    table.insert(opts, { label = m.short .. suffix, value = m.key })
   end
   if #opts == 0 then
     table.insert(opts, { label = "(no guild roster yet)", value = "" })
@@ -516,12 +615,81 @@ local function paintHeader()
   refreshTabs()
 end
 
+
+local function addFilterRow(key, labels)
+  addText("Show", "GameFontDisableSmall", MUTED)
+  local x = 12
+  local rowY = y()
+  for _, item in ipairs(labels) do
+    local id, label = item[1], item[2]
+    local b = btn("filt_" .. key .. "_" .. id, label, 70)
+    b:ClearAllPoints()
+    b:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", x, rowY)
+    if filters[key] == id then
+      b:SetBackdropColor(0.22, 0.16, 0.06, 1)
+      b:SetBackdropBorderColor(GOLD[1], GOLD[2], GOLD[3], 1)
+    else
+      b:SetBackdropColor(0.13, 0.10, 0.05, 1)
+      b:SetBackdropBorderColor(GOLD[1], GOLD[2], GOLD[3], 0.7)
+    end
+    b:SetScript("OnClick", function()
+      filters[key] = id
+      TP.UI.Refresh()
+    end)
+    b:Show()
+    x = x + 76
+  end
+  bump(30)
+end
+
+local function passesFilter(kind, entry, me)
+  local f = filters[kind] or "open"
+  if f == "all" then
+    return entry.status ~= "done" or (entry.doneAt and (TP.Now() - entry.doneAt) < 86400)
+  end
+  if f == "open" then
+    return entry.status == "open"
+  end
+  if f == "mine" then
+    if kind == "craft" then
+      return entry.requester == me or entry.crafter == me
+    end
+    return entry.seller == me or entry.buyer == me
+  end
+  if f == "active" then
+    return entry.status == "open" or entry.status == "claimed"
+  end
+  return true
+end
+
 local function renderWelcome()
   reset()
   local p = profile()
   addText("Welcome", "GameFontNormalLarge", GOLD)
-  addText((p.guildName or "Mercenary Pact") .. " desk — crafts, trades, alts, ranks.", "GameFontHighlight", CREAM)
+  addText((p.guildName or "Mercenary Pact") .. " — crafts, trades, alts, ranks.", "GameFontHighlight", CREAM)
   addRule()
+
+  -- Quick stats strip
+  local openCrafts, openTrades = 0, 0
+  for _, c in ipairs(TP.Craft.List() or {}) do
+    if c.status == "open" then openCrafts = openCrafts + 1 end
+  end
+  for _, t in ipairs(TP.Trade.List() or {}) do
+    if t.status == "open" then openTrades = openTrades + 1 end
+  end
+  local pendingAlts = #(TP.Atlas.PendingForMe() or {})
+  addCard({
+    title = "At a glance",
+    body = string.format(
+      "%d open crafts  ·  %d open trades  ·  %d alt confirms waiting",
+      openCrafts,
+      openTrades,
+      pendingAlts
+    ),
+    badge = "LIVE",
+    badgeColor = GOLD,
+  })
+
   for _, page in ipairs(TP.Welcome.Pages()) do
     addCard({ title = page.title, body = page.body })
   end
@@ -535,11 +703,12 @@ local function renderWelcome()
   d:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
   d:SetScript("OnClick", TP.OpenDiscord)
   d:Show()
-  bump(30)
+  bump(28)
   addText("/pact", "GameFontDisableSmall", MUTED)
   TP.Welcome.MarkSeen()
   finish()
 end
+
 
 local function renderAtlas()
   reset()
@@ -674,7 +843,9 @@ local function renderCraft()
   reset()
   local p = profile()
   addText("Craft", "GameFontNormalLarge", GOLD)
-  addText(p.craftPolicy or "", "GameFontDisableSmall", MUTED)
+  if p.craftPolicy and p.craftPolicy ~= "" then
+    addText(p.craftPolicy, "GameFontDisableSmall", MUTED)
+  end
   addRule()
 
   local craftPick = getPick("craftItem", 220, "Pick craft…")
@@ -709,13 +880,14 @@ local function renderCraft()
   end
   matsPick:ClearAllPoints()
   matsPick:SetPoint("LEFT", craftPick, "RIGHT", 8, 0)
+  -- One-click cycle — no typo, no extra menu
   matsPick:SetScript("OnClick", function()
-    openPicker(matsPick, "Mats", {
-      { label = "Mats ready", value = true },
-      { label = "Mats TBD", value = false },
-    }, function(value, label)
-      setPick("craftMats", value, label)
-    end)
+    local cur = picks.craftMats and picks.craftMats.value
+    if cur then
+      setPick("craftMats", false, "Mats TBD")
+    else
+      setPick("craftMats", true, "Mats ready")
+    end
   end)
   matsPick:Show()
 
@@ -744,10 +916,17 @@ local function renderCraft()
   req:Show()
   bump(40)
 
+  addFilterRow("craft", {
+    { "open", "Open" },
+    { "active", "Active" },
+    { "mine", "Mine" },
+    { "all", "All" },
+  })
+
   local me = TP.PlayerKey()
   local any = false
   for _, c in ipairs(TP.Craft.List()) do
-    if c.status ~= "done" or (c.doneAt and (TP.Now() - c.doneAt) < 86400) then
+    if passesFilter("craft", c, me) then
       any = true
       local label, handler, label2, handler2
       if c.status == "open" then
@@ -769,7 +948,7 @@ local function renderCraft()
         body = TP.ShortName(c.requester) .. (c.crafter and (" > " .. TP.ShortName(c.crafter)) or ""),
         meta = c.matsReady and "Mats ready" or "Mats TBD",
         badge = string.upper(c.status),
-        badgeColor = c.status == "open" and GOOD or WARN,
+        badgeColor = c.status == "open" and GOOD or (c.status == "claimed" and WARN or MUTED),
         btn = label,
         onClick = handler,
         btn2 = label2,
@@ -778,16 +957,19 @@ local function renderCraft()
     end
   end
   if not any then
-    addCard({ title = "Queue empty", body = "Pick a craft above to post the first request." })
+    addCard({ title = "Nothing here", body = "No crafts match this filter. Try Open or post one above." })
   end
   finish()
 end
+
 
 local function renderTrade()
   reset()
   local p = profile()
   addText("Trade", "GameFontNormalLarge", GOLD)
-  addText(p.tradePolicy or "", "GameFontDisableSmall", MUTED)
+  if p.tradePolicy and p.tradePolicy ~= "" then
+    addText(p.tradePolicy, "GameFontDisableSmall", MUTED)
+  end
   addRule()
 
   local itemPick = getPick("tradeItem", 180, "Pick item…")
@@ -850,12 +1032,19 @@ local function renderTrade()
     end
   end)
   listBtn:Show()
-  bump(36)
+  bump(40)
+
+  addFilterRow("trade", {
+    { "open", "Open" },
+    { "active", "Active" },
+    { "mine", "Mine" },
+    { "all", "All" },
+  })
 
   local me = TP.PlayerKey()
   local any = false
   for _, t in ipairs(TP.Trade.List()) do
-    if t.status ~= "done" or (t.doneAt and (TP.Now() - t.doneAt) < 86400) then
+    if passesFilter("trade", t, me) then
       any = true
       local label, handler, label2, handler2
       if t.status == "open" then
@@ -892,10 +1081,11 @@ local function renderTrade()
     end
   end
   if not any then
-    addCard({ title = "Board empty", body = "List a BoE or mat stack from the menus above." })
+    addCard({ title = "Nothing here", body = "No listings match this filter." })
   end
   finish()
 end
+
 
 local function renderWeek()
   reset()
@@ -1041,6 +1231,56 @@ local function renderLead()
     bump(30)
   end
 
+  bump(4)
+  addText("Bonus contribution", "GameFontNormal", GOLD)
+  local bonusWho = getPick("bonus_who", 150, "Member…")
+  if not bonusWho.value then
+    setPick("bonus_who", nil, "Member…")
+  end
+  bonusWho:ClearAllPoints()
+  bonusWho:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+  bonusWho:SetScript("OnClick", function(self)
+    openPicker(self, "Member", rosterOptions(false), function(value, label)
+      if value ~= "" then
+        setPick("bonus_who", value, label)
+      end
+    end)
+  end)
+  bonusWho:Show()
+  local bonusPts = getPick("bonus_pts", 70, "+5")
+  if not bonusPts.value then
+    setPick("bonus_pts", 5, "+5")
+  end
+  bonusPts:ClearAllPoints()
+  bonusPts:SetPoint("LEFT", bonusWho, "RIGHT", 8, 0)
+  bonusPts:SetScript("OnClick", function(self)
+    openPicker(self, "Points", {
+      { label = "+1", value = 1 },
+      { label = "+3", value = 3 },
+      { label = "+5", value = 5 },
+      { label = "+10", value = 10 },
+      { label = "+25", value = 25 },
+      { label = "-5", value = -5 },
+    }, function(value, label)
+      setPick("bonus_pts", value, label)
+    end)
+  end)
+  bonusPts:Show()
+  local bonusGo = btn("bonus_go", "Grant", 70)
+  bonusGo:ClearAllPoints()
+  bonusGo:SetPoint("LEFT", bonusPts, "RIGHT", 8, 0)
+  bonusGo:SetScript("OnClick", function()
+    local who = picks.bonus_who and picks.bonus_who.value
+    local pts = picks.bonus_pts and picks.bonus_pts.value
+    if not who or not pts then
+      TP.Print("Pick a member and points.")
+      return
+    end
+    TP.Week.OfficerBonus(who, pts, "officerBonus")
+  end)
+  bonusGo:Show()
+  bump(34)
+
   addText("Pending alts", "GameFontNormal", GOLD)
   local pending = TP.Atlas.PendingList()
   if #pending == 0 then
@@ -1156,6 +1396,7 @@ local function renderLead()
   finish()
 end
 
+
 local renderers = {
   welcome = renderWelcome,
   atlas = renderAtlas,
@@ -1210,6 +1451,12 @@ function TP.UI.Toggle()
   else
     frame:Show()
     setTab(activeTab or "welcome")
+  end
+end
+
+function TP.UI.Ding()
+  if PlaySound then
+    pcall(PlaySound, 5274) -- igMainMenuOptionCheckBoxOn-ish; ignore if missing
   end
 end
 

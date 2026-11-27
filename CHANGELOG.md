@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.1.0
+- Searchable pickers (filter long guild rosters); Esc / click-outside to close
+- Craft & Trade filters: Open / Active / Mine / All
+- Mats ready toggles with one click
+- Lead: grant bonus points via roster + points pickers
+- Welcome at-a-glance counts; boards sort open-first
+
 ## 2.0.0
 - Renamed addon to **Haven** (folder `Haven/`, SavedVariables `HavenDB`)
 - Primary slash command is **/pact** (alias `/haven`)

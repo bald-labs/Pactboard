@@ -1,6 +1,6 @@
 # Haven
 
-Guild desk for **Mercenary Pact** on **WoW Forever** (`Interface: 16001`). Version **2.0.0**.
+Guild desk for **Mercenary Pact** on **WoW Forever** (`Interface: 16001`). Version **2.1.0**.
 
 Welcome · Atlas (verified alts) · Craft · Trade · Week · **Lead** (officers)
 

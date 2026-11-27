@@ -4,6 +4,14 @@ TP.Trade = {}
 
 function TP.Trade.List()
   TP.EnsureDB()
+  local order = { open = 1, claimed = 2, done = 3 }
+  table.sort(TP.db.trades, function(a, b)
+    local ao, bo = order[a.status] or 9, order[b.status] or 9
+    if ao == bo then
+      return (a.created or 0) > (b.created or 0)
+    end
+    return ao < bo
+  end)
   return TP.db.trades
 end
 

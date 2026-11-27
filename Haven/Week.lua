@@ -48,7 +48,7 @@ function TP.Week.Events()
 end
 
 function TP.Week.OfficerBonus(who, points, reason)
-  if not TP.IsOfficer() then
+  if not (TP.CanManagePact and TP.CanManagePact()) and not TP.IsOfficer() then
     TP.Print("Officers only.")
     return
   end
