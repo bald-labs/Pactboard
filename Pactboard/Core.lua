@@ -2,7 +2,7 @@ Pactboard = Pactboard or {}
 local TP = Pactboard
 
 TP.ADDON_NAME = "Pactboard"
-TP.VERSION = "3.4.0"
+TP.VERSION = "3.4.1"
 
 BINDING_HEADER_PACTBOARD = "Pactboard"
 BINDING_NAME_PACTBOARD_TOGGLE = "Toggle Pactboard"
@@ -237,6 +237,9 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     if math.randomseed then
       math.randomseed(time() % 100000 + (TP.db._seq or 0))
     end
+    if TP.Roster and TP.Roster.Init then
+      TP.Roster.Init()
+    end
     if TP.Atlas then
       TP.Atlas.EnsureSelf()
     end
@@ -381,6 +384,24 @@ local function handleSlash(msg)
     return
   end
   if cmd == "who" then
+    if rest == "" or rest == "online" then
+      if TP.Roster and TP.Roster.OnlineCount then
+        TP.Roster.Request(true)
+        local on, total = TP.Roster.OnlineCount()
+        TP.Print(string.format("Guild roster: |cff55d46a%d online|r / %d total", on, total))
+        local n = 0
+        for _, m in ipairs(TP.Roster.Members({ onlineOnly = true }) or {}) do
+          n = n + 1
+          if n <= 15 then
+            TP.Print("  · " .. m.short)
+          end
+        end
+        if on > 15 then
+          TP.Print("  …")
+        end
+      end
+      return
+    end
     TP.Atlas.Who(rest)
     return
   end

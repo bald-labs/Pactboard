@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.4.1
+- Fix online detection: cache guild roster on `GUILD_ROSTER_UPDATE` (Forever/Classic async)
+- Safe online map lookups (no `false or …` Lua pitfall)
+- Atlas header shows online count · `/pact who online` lists online members
+
 ## 3.4.0
 - New **Settings** tab: Discord bridge, webhook, mirrors, preferences
 - Welcome cleaned up (desk + checklist only)

@@ -1422,8 +1422,23 @@ end
 
 local function renderAtlas()
   reset()
+  if TP.Roster and TP.Roster.Request then
+    TP.Roster.Request(false)
+  end
+  local onlineN, totalN = 0, 0
+  if TP.Roster and TP.Roster.OnlineCount then
+    onlineN, totalN = TP.Roster.OnlineCount()
+  end
   addText("Atlas", "GameFontNormalLarge", GOLD)
-  addText("Pick an alt from the roster, then confirm on that character.", "GameFontHighlight", CREAM)
+  addText(
+    string.format(
+      "Pick an alt from the roster, then confirm on that character.  ·  %d/%d online",
+      onlineN,
+      totalN
+    ),
+    "GameFontHighlight",
+    CREAM
+  )
   addRule()
 
   local mine = TP.Atlas.PendingForMe()
@@ -1643,7 +1658,12 @@ local function renderAtlas()
       if tagWant ~= "all" and (row.tags or "") ~= tagWant then
         -- skip
       else
-        local isOnline = onlineMap[row.main] or onlineMap[TP.ShortName(row.main)]
+        local isOnline = false
+        if TP.Roster and TP.Roster.MapOnline then
+          isOnline = TP.Roster.MapOnline(onlineMap, row.main)
+        elseif TP.Roster and TP.Roster.IsOnline then
+          isOnline = TP.Roster.IsOnline(row.main)
+        end
         if onlineWant == "online" and not isOnline then
           -- skip
         elseif onlineWant == "offline" and isOnline then
@@ -2208,6 +2228,9 @@ end
 
 local function renderWeek()
   reset()
+  if TP.Roster and TP.Roster.Request then
+    TP.Roster.Request(false)
+  end
   local selfProg = TP.Ranks.Progress(TP.PlayerKey())
   local selfKey = TP.PersonKeyForPlayer(TP.PlayerKey())
   local weekPts = TP.db.week.scores[selfKey] or 0
@@ -2276,7 +2299,12 @@ local function renderWeek()
       if rank > 10 then
         break
       end
-      local isOn = onlineMap[row.person] or onlineMap[TP.ShortName(row.person)]
+      local isOn = false
+      if TP.Roster and TP.Roster.MapOnline then
+        isOn = TP.Roster.MapOnline(onlineMap, row.person)
+      elseif TP.Roster and TP.Roster.IsOnline then
+        isOn = TP.Roster.IsOnline(row.person)
+      end
       local dot = (TP.Roster and TP.Roster.OnlineDot and TP.Roster.OnlineDot(row.person, onlineMap)) or ""
       local name = (TP.Roster and TP.Roster.Colored and TP.Roster.Colored(row.person)) or TP.ShortName(row.person)
       addCard({

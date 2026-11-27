@@ -6,6 +6,10 @@ TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
+  ["3.4.1"] = {
+    "Fix: guild online status (Atlas dots, Online filter, Week) — roster is cached on GUILD_ROSTER_UPDATE",
+    "Atlas shows N/M online · /pact who online lists who’s up",
+  },
   ["3.4.0"] = {
     "New Settings tab — Discord webhook, mirrors, and toggles moved off Welcome",
     "Fix: leftover Lead/Atlas labels no longer bleed across tabs",
