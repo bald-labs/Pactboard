@@ -47,7 +47,8 @@ end
 
 function TP.Craft.Complete(id)
   TP.EnsureDB()
-  local weights = (ThePactProfile and ThePactProfile.weekWeights) or {}
+  local profile = (TP.Profile and TP.Profile.Get and TP.Profile.Get()) or ThePactProfile or {}
+  local weights = profile.weekWeights or {}
   local pts = weights.craftFulfilled or 3
   for _, c in ipairs(TP.db.crafts) do
     if c.id == id and c.status ~= "done" then

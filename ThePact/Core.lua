@@ -2,8 +2,8 @@ ThePact = ThePact or {}
 local TP = ThePact
 
 TP.ADDON_NAME = "ThePact"
-TP.VERSION = "1.3.0"
-TP.PREFIX = "ThePact1"
+TP.VERSION = "1.4.0"
+TP.PREFIX = "ThePact2"
 
 -- After() works even if C_Timer is missing on very old clients.
 function TP.After(seconds, fn)
@@ -42,8 +42,15 @@ function TP.ShortName(playerKey)
   if not playerKey or playerKey == "" then
     return "?"
   end
-  local name = strsplit("-", playerKey)
-  return name or playerKey
+  local name = strsplit("-", tostring(playerKey))
+  name = tostring(name or playerKey)
+  -- strip junk that some Forever name APIs can leave behind
+  name = name:gsub("[^%w%s%-_']", "")
+  name = name:gsub("^%s+", ""):gsub("%s+$", "")
+  if name == "" then
+    return "?"
+  end
+  return name
 end
 
 function TP.NormalizeKey(input)
@@ -88,7 +95,7 @@ function TP.IsOfficer()
 end
 
 function TP.Print(msg)
-  local profile = ThePactProfile or {}
+  local profile = (TP.Profile and TP.Profile.Get and TP.Profile.Get()) or ThePactProfile or {}
   local label = profile.guildName or "The Pact"
   DEFAULT_CHAT_FRAME:AddMessage("|cffffd100[" .. label .. "]|r " .. tostring(msg))
 end
@@ -117,10 +124,10 @@ StaticPopupDialogs["THEPACT_DISCORD"] = {
 }
 
 function TP.OpenDiscord()
-  local profile = ThePactProfile or {}
+  local profile = (TP.Profile and TP.Profile.Get and TP.Profile.Get()) or ThePactProfile or {}
   local url = profile.discordInvite
   if not url or url == "" then
-    TP.Print("No Discord link set. Officers: set |cffffff00discordInvite|r in ThePactProfile.lua")
+    TP.Print("No Discord link set. Officers: use the Lead tab or edit ThePactProfile.lua")
     return
   end
 
@@ -156,18 +163,25 @@ function TP.EnsureDB()
     ThePactDB = {}
   end
   local db = ThePactDB
-  db.version = db.version or 1
+  db.version = db.version or 2
   db.persons = db.persons or {}
   db.crafts = db.crafts or {}
   db.trades = db.trades or {}
-  db.contribution = db.contribution or {} -- [personKey] = lifetime points
-  db.rankMeta = db.rankMeta or {} -- [personKey] = { lastNotifiedRankId, lastPromotedRankId }
+  db.contribution = db.contribution or {}
+  db.rankMeta = db.rankMeta or {}
+  db.pendingAlts = db.pendingAlts or {}
+  db.liveProfile = db.liveProfile or {}
   db.week = db.week or { weekId = TP.WeekId(), scores = {}, events = {} }
   db.settings = db.settings or { showMinimap = true, welcomeSeen = {} }
   db._seq = db._seq or 0
 
+  -- normalize person records
+  for _, pdata in pairs(db.persons) do
+    pdata.alts = pdata.alts or {}
+    pdata.verified = pdata.verified or {}
+  end
+
   if db.week.weekId ~= TP.WeekId() then
-    -- Soft week rollover: keep lifetime contribution; refresh weekly board.
     db.week = { weekId = TP.WeekId(), scores = {}, events = {} }
   end
 
@@ -206,6 +220,17 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     if TP.Welcome then TP.Welcome.MaybePrompt() end
     if TP.Ranks then TP.Ranks.CheckSelfProgress(true) end
     TP.Print("Loaded v" .. TP.VERSION .. ". Type |cffffff00/thepact|r or |cffffff00/pact|r — contribution earns rank.")
+    if TP.Atlas and TP.Atlas.PendingForMe then
+      local pending = TP.Atlas.PendingForMe()
+      if #pending > 0 then
+        TP.Print(
+          string.format(
+            "You have %d alt link(s) to confirm — open |cffffff00/tp atlas|r.",
+            #pending
+          )
+        )
+      end
+    end
   elseif event == "PLAYER_GUILD_UPDATE" then
     if IsInGuild() and TP.Comm then
       TP.Comm.RequestSync()
@@ -227,8 +252,17 @@ local function handleSlash(msg)
     TP.UI.Toggle()
     return
   end
-  if cmd == "atlas" or cmd == "craft" or cmd == "trade" or cmd == "welcome" or cmd == "week" then
+  if cmd == "atlas" or cmd == "craft" or cmd == "trade" or cmd == "welcome" or cmd == "week" or cmd == "lead" then
     TP.UI.ShowTab(cmd)
+    return
+  end
+  if cmd == "verify" then
+    local main, alt = rest:match("^(%S+)%s+(%S+)$")
+    if main and alt then
+      TP.Atlas.OfficerVerify(main, alt)
+    else
+      TP.Print("Usage: /tp verify Main Alt")
+    end
     return
   end
   if cmd == "bonus" then
@@ -262,8 +296,9 @@ local function handleSlash(msg)
     return
   end
   if cmd == "help" then
-    TP.Print(" /tp · /tp atlas|craft|trade|welcome|week|discord")
-    TP.Print(" /tp bonus Name 5 [reason] · /tp promote Name · /tp resetweek")
+    TP.Print(" /tp · /tp welcome|atlas|craft|trade|week|lead|discord")
+    TP.Print(" /tp bonus Name 5 [reason] · /tp promote Name · /tp verify Main Alt")
+    TP.Print(" /tp resetweek")
     return
   end
   TP.Print("Unknown command. Try /tp help")

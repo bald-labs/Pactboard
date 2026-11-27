@@ -57,7 +57,8 @@ end
 
 function TP.Trade.Complete(id)
   TP.EnsureDB()
-  local weights = (ThePactProfile and ThePactProfile.weekWeights) or {}
+  local profile = (TP.Profile and TP.Profile.Get and TP.Profile.Get()) or ThePactProfile or {}
+  local weights = profile.weekWeights or {}
   for _, t in ipairs(TP.db.trades) do
     if t.id == id and t.status ~= "done" then
       local me = TP.PlayerKey()

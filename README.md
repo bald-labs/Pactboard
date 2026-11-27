@@ -1,43 +1,38 @@
 # The Pact
 
-World of Warcraft **Forever** guild desk for **Mercenary Pact**.
+Guild desk for **Mercenary Pact** on **WoW Forever** (`Interface: 16001`).
 
-**Welcome · Atlas · Craft · Trade · This Week** — contribution ranks, Discord, officer promotes.
+Welcome · Atlas (verified alts) · Craft · Trade · This Week · **Lead** (officers)
 
-Built for Forever (`Interface: 16001`). Classic Era TOCs will show as incompatible.
+## Install
 
-## Install (WoW Forever)
+Copy `ThePact/` to:
 
-1. Copy the `ThePact` folder into:
-   ```
-   World of Warcraft\_forever_\Interface\AddOns\ThePact
-   ```
-   Battle.net → WoW Forever → Show in Explorer if you need the path.
-2. Inside that folder you must see `ThePact.toc` (and `ThePact_Forever.toc`).
-3. On the character select screen, open **AddOns** and make sure **The Pact** is enabled (not red/out of date).
-4. Log in → type `/thepact` or `/pact`.
+```
+World of Warcraft\_forever_\Interface\AddOns\ThePact
+```
 
-If it still says incompatible, confirm the TOC has `## Interface: 16001` and you installed under `_forever_`, not `_classic_era_` or `_retail_`.
+Restart the client → `/thepact`
 
-## Commands
+## Members
 
-| Command | Action |
-| --- | --- |
-| `/thepact` `/pact` `/tp` | Open desk |
-| `/tp welcome\|atlas\|craft\|trade\|week` | Jump to tab |
-| `/tp discord` | Copy Discord invite |
-| `/tp bonus Name 5 [reason]` | Officer contribution bonus |
-| `/tp promote Name` | Officer: apply earned rank |
-| `/tp resetweek` | Officer: clear weekly board |
+- **Atlas:** Request an alt link on your main, then log onto the alt and **Confirm** (proves you control it).
+- **Craft / Trade:** Post, claim, complete — earns contribution.
+- **This Week:** Standings and rank progress.
+- **Discord** button copies the guild invite.
 
-## Officer setup
+## Officers / Leader (Lead tab)
 
-Edit `ThePact/ThePactProfile.lua` — guild name, policies, ranks, Discord.
+Visible only if you can manage guild officer tools.
 
-## CurseForge
+- Edit guild display name, tagline, Discord URL, craft/trade policies (live sync)
+- Tune contribution weights and rank lifetime thresholds
+- Force-verify or reject pending alt links
+- Manual main+alt verify
+- Reset the weekly board
 
-Create project **The Pact**, set `X-Curse-Project-ID` in the TOC, add `CF_API_KEY`, tag a release (packager `-d ThePact`). Filter flavor **Forever**.
+Also: `/tp verify Main Alt`
 
-## Version
+## Slash
 
-**1.2.1** — Forever interface 16001.
+`/thepact` `/pact` `/tp` · `/tp lead` · `/tp discord` · `/tp help`

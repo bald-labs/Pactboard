@@ -48,7 +48,7 @@ ThePactProfile = {
     },
     {
       title = "Alts",
-      body = "Claim your alts on Atlas so contribution stays attached to you as a person, not one character.",
+      body = "Request an alt link on Atlas, then log onto that alt and Confirm — that verifies you control it. Officers can force-verify.",
     },
     {
       title = "Who to whisper",
@@ -58,7 +58,7 @@ ThePactProfile = {
 
   welcomeChecklist = {
     "Open /thepact and skim every tab",
-    "Claim your main and alts on Atlas",
+    "Verify your alts on Atlas (request + confirm on the alt)",
     "Read how rank-ups work on This Week",
     "Say hi in guild chat",
     "Click Discord and join voice",

@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: |cffffd100The Pact|r
-## Notes: Guild desk for Mercenary Pact on WoW Forever — Welcome, Atlas, Craft, Trade, This Week. /thepact
+## Notes: Mercenary Pact guild desk for WoW Forever — alts, crafts, trades, ranks, officer tools. /thepact
 ## Author: Mercenary Pact
-## Version: 1.3.0
+## Version: 1.4.0
 ## SavedVariables: ThePactDB
 ## DefaultState: enabled
 ## Category: Guild
@@ -15,6 +15,8 @@
 ThePactProfile.lua
 Core.lua
 DB.lua
+Profile.lua
+Officers.lua
 Comm.lua
 Atlas.lua
 Ranks.lua

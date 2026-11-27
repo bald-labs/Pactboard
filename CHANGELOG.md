@@ -1,20 +1,23 @@
 # Changelog
 
+## 1.4.0
+- Lead tab for officers/leader: edit policies, Discord, weights, rank thresholds in-game
+- Alt verification: request on main → confirm while logged in as alt; officer force-verify/reject
+- Live profile overrides sync over guild addon messages
+- UI pass: badges, gold accent cards, clearer hierarchy
+- Sanitize character name display (fixes odd symbols)
+
 ## 1.3.0
-- Polished Forever UI: branded header, gold trim, card rows, dense Welcome
-- Less empty black space; clearer Atlas / Craft / Trade / Week layouts
+- Polished Forever UI shell
 
 ## 1.2.2
-- Rebuild UI for WoW Forever (BackdropTemplate) — fixes blank black window
+- BackdropTemplate UI (fixes blank window on Forever)
 
 ## 1.2.1
-- Target WoW Forever Interface 16001 + Forever/Camelot TOC files
+- Forever Interface 16001 + Forever/Camelot TOC
 
 ## 1.2.0
-- Renamed to **The Pact**; slash `/thepact` `/pact` `/tp`
-
-## 1.1.0
-- Initial CurseForge-ready desk features
+- Renamed to The Pact
 
 ## 1.0.0
-- Initial release
+- Initial desk

@@ -3,14 +3,14 @@ local TP = ThePact
 TP.Ranks = {}
 
 local function profileRanks()
-  local ranks = ThePactProfile and ThePactProfile.ranks
+  local profile = (TP.Profile and TP.Profile.Get and TP.Profile.Get()) or ThePactProfile or {}
+  local ranks = profile.ranks
   if not ranks or #ranks == 0 then
     return {
       { id = "recruit", name = "Recruit", minLifetime = 0 },
       { id = "member", name = "Member", minLifetime = 25 },
     }
   end
-  -- Ensure sorted by minLifetime ascending
   local copy = {}
   for i, r in ipairs(ranks) do
     copy[i] = r
@@ -201,7 +201,7 @@ function TP.Ranks.PromoteToEarned(who)
     return false
   end
 
-  local profile = ThePactProfile or {}
+  local profile = (TP.Profile and TP.Profile.Get and TP.Profile.Get()) or ThePactProfile or {}
   local maxIdx = profile.promoteMaxBlizzardIndex
   if rank.blizzardIndex ~= nil and maxIdx ~= nil and rank.blizzardIndex < maxIdx then
     TP.Print("That Haven rank maps above the promote safety cap. Promote manually in guild roster.")

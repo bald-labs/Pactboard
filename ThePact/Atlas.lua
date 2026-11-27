@@ -13,11 +13,14 @@ function TP.Atlas.EnsureSelf()
     persons[key] = {
       main = key,
       alts = {},
+      verified = {}, -- [altKey] = true
       tags = "",
       publicNote = "",
       officerNote = "",
     }
   end
+  persons[key].alts = persons[key].alts or {}
+  persons[key].verified = persons[key].verified or {}
 end
 
 function TP.Atlas.Get(personKey)
@@ -29,8 +32,8 @@ end
 function TP.Atlas.ResolvePerson(playerKey)
   playerKey = TP.NormalizeKey(playerKey) or playerKey
   TP.EnsureDB()
-  if TP.db.persons[playerKey] then
-    return TP.db.persons[playerKey].main or playerKey
+  if TP.db.persons[playerKey] and TP.db.persons[playerKey].main then
+    return TP.db.persons[playerKey].main
   end
   for mainKey, data in pairs(TP.db.persons) do
     if data.alts then
@@ -44,7 +47,47 @@ function TP.Atlas.ResolvePerson(playerKey)
   return playerKey
 end
 
-function TP.Atlas.ClaimAlt(altName)
+function TP.Atlas.IsVerified(mainKey, altKey)
+  TP.EnsureDB()
+  mainKey = TP.NormalizeKey(mainKey) or mainKey
+  altKey = TP.NormalizeKey(altKey) or altKey
+  local data = TP.db.persons[mainKey]
+  if not data or not data.verified then
+    return false
+  end
+  return data.verified[altKey] and true or false
+end
+
+function TP.Atlas.PendingList()
+  TP.EnsureDB()
+  TP.db.pendingAlts = TP.db.pendingAlts or {}
+  local list = {}
+  for id, p in pairs(TP.db.pendingAlts) do
+    p.id = id
+    table.insert(list, p)
+  end
+  table.sort(list, function(a, b)
+    return (a.created or 0) > (b.created or 0)
+  end)
+  return list
+end
+
+function TP.Atlas.PendingForMe()
+  local me = TP.PlayerKey()
+  if not me then
+    return {}
+  end
+  local out = {}
+  for _, p in ipairs(TP.Atlas.PendingList()) do
+    if p.alt == me then
+      table.insert(out, p)
+    end
+  end
+  return out
+end
+
+-- Main character requests to link an alt. Alt must log in and confirm.
+function TP.Atlas.RequestAltLink(altName)
   TP.EnsureDB()
   local main = TP.PlayerKey()
   local alt = TP.NormalizeKey(altName)
@@ -53,32 +96,160 @@ function TP.Atlas.ClaimAlt(altName)
     return
   end
   if alt == main then
-    TP.Print("That is already your main.")
+    TP.Print("That is already your current character.")
     return
   end
   TP.Atlas.EnsureSelf()
+
+  -- Already verified?
   local data = TP.db.persons[main]
-  data.alts = data.alts or {}
-  for _, existing in ipairs(data.alts) do
-    if existing == alt then
-      TP.Print("Already claimed.")
+  for _, existing in ipairs(data.alts or {}) do
+    if existing == alt and TP.Atlas.IsVerified(main, alt) then
+      TP.Print("Already verified.")
       return
     end
   end
-  -- Remove alt from other records
-  for key, pdata in pairs(TP.db.persons) do
-    if pdata.alts then
-      for i = #pdata.alts, 1, -1 do
-        if pdata.alts[i] == alt then
-          table.remove(pdata.alts, i)
-        end
-      end
+
+  TP.db.pendingAlts = TP.db.pendingAlts or {}
+  local id = TP.GenerateId("alt")
+  local code = string.format("%04d", math.random(0, 9999))
+  TP.db.pendingAlts[id] = {
+    id = id,
+    main = main,
+    alt = alt,
+    code = code,
+    created = TP.Now(),
+  }
+  TP.Print(
+    string.format(
+      "Alt link pending for |cffffd100%s|r. Log onto that character and confirm in Atlas (code %s).",
+      TP.ShortName(alt),
+      code
+    )
+  )
+  if TP.Comm and TP.Comm.BroadcastPendingAlt then
+    TP.Comm.BroadcastPendingAlt(id, main, alt, code)
+  end
+  if TP.UI then
+    TP.UI.Refresh()
+  end
+end
+
+-- Must be logged in AS the alt character.
+function TP.Atlas.ConfirmPending(pendingId)
+  TP.EnsureDB()
+  local me = TP.PlayerKey()
+  local p = TP.db.pendingAlts and TP.db.pendingAlts[pendingId]
+  if not p then
+    TP.Print("Pending link not found.")
+    return
+  end
+  if p.alt ~= me then
+    TP.Print("Log onto |cffffd100" .. TP.ShortName(p.alt) .. "|r to confirm this link.")
+    return
+  end
+
+  local main = p.main
+  if not TP.db.persons[main] then
+    TP.db.persons[main] = { main = main, alts = {}, verified = {}, publicNote = "", tags = "", officerNote = "" }
+  end
+  local data = TP.db.persons[main]
+  data.alts = data.alts or {}
+  data.verified = data.verified or {}
+
+  local found = false
+  for _, a in ipairs(data.alts) do
+    if a == me then
+      found = true
+      break
     end
   end
-  table.insert(data.alts, alt)
-  TP.db.persons[alt] = nil
-  TP.Print("Claimed alt " .. TP.ShortName(alt) .. " under " .. TP.ShortName(main))
-  if TP.UI then TP.UI.Refresh() end
+  if not found then
+    -- detach from others
+    for _, pdata in pairs(TP.db.persons) do
+      if pdata.alts then
+        for i = #pdata.alts, 1, -1 do
+          if pdata.alts[i] == me then
+            table.remove(pdata.alts, i)
+          end
+        end
+      end
+      if pdata.verified then
+        pdata.verified[me] = nil
+      end
+    end
+    table.insert(data.alts, me)
+  end
+  data.verified[me] = true
+  TP.db.persons[me] = nil
+  TP.db.pendingAlts[pendingId] = nil
+
+  TP.Print("Verified: |cffffd100" .. TP.ShortName(me) .. "|r is an alt of |cffffd100" .. TP.ShortName(main) .. "|r.")
+  if TP.Comm and TP.Comm.BroadcastAltVerified then
+    TP.Comm.BroadcastAltVerified(main, me, pendingId)
+  end
+  if TP.UI then
+    TP.UI.Refresh()
+  end
+end
+
+function TP.Atlas.OfficerVerify(mainName, altName)
+  if not TP.CanManagePact or not TP.CanManagePact() then
+    TP.Print("Officers only.")
+    return
+  end
+  local main = TP.NormalizeKey(mainName)
+  local alt = TP.NormalizeKey(altName)
+  if not main or not alt then
+    return
+  end
+  if not TP.db.persons[main] then
+    TP.db.persons[main] = { main = main, alts = {}, verified = {}, publicNote = "", tags = "", officerNote = "" }
+  end
+  local data = TP.db.persons[main]
+  data.alts = data.alts or {}
+  data.verified = data.verified or {}
+  local found = false
+  for _, a in ipairs(data.alts) do
+    if a == alt then
+      found = true
+      break
+    end
+  end
+  if not found then
+    table.insert(data.alts, alt)
+  end
+  data.verified[alt] = true
+  -- clear matching pendings
+  for id, p in pairs(TP.db.pendingAlts or {}) do
+    if p.main == main and p.alt == alt then
+      TP.db.pendingAlts[id] = nil
+    end
+  end
+  TP.Print("Officer verified " .. TP.ShortName(alt) .. " under " .. TP.ShortName(main))
+  if TP.Comm and TP.Comm.BroadcastAltVerified then
+    TP.Comm.BroadcastAltVerified(main, alt, "officer")
+  end
+  if TP.UI then
+    TP.UI.Refresh()
+  end
+end
+
+function TP.Atlas.OfficerRejectPending(pendingId)
+  if not TP.CanManagePact or not TP.CanManagePact() then
+    TP.Print("Officers only.")
+    return
+  end
+  if TP.db.pendingAlts then
+    TP.db.pendingAlts[pendingId] = nil
+  end
+  if TP.Comm and TP.Comm.BroadcastPendingClear then
+    TP.Comm.BroadcastPendingClear(pendingId)
+  end
+  TP.Print("Pending alt link rejected.")
+  if TP.UI then
+    TP.UI.Refresh()
+  end
 end
 
 function TP.Atlas.SetPublicNote(note)
@@ -88,17 +259,26 @@ function TP.Atlas.SetPublicNote(note)
   if data then
     data.publicNote = tostring(note or ""):sub(1, 120)
     TP.Print("Atlas note updated.")
-    if TP.UI then TP.UI.Refresh() end
+    if TP.UI then
+      TP.UI.Refresh()
+    end
   end
 end
 
-function TP.Atlas.SetTags(tags)
-  TP.Atlas.EnsureSelf()
-  local main = TP.PersonKeyForPlayer(TP.PlayerKey())
-  local data = TP.db.persons[main]
-  if data then
-    data.tags = tostring(tags or ""):sub(1, 80)
-    if TP.UI then TP.UI.Refresh() end
+function TP.Atlas.SetOfficerNote(personKey, note)
+  if not TP.CanManagePact or not TP.CanManagePact() then
+    TP.Print("Officers only.")
+    return
+  end
+  personKey = TP.PersonKeyForPlayer(TP.NormalizeKey(personKey) or personKey)
+  TP.EnsureDB()
+  if not TP.db.persons[personKey] then
+    TP.db.persons[personKey] = { main = personKey, alts = {}, verified = {}, publicNote = "", tags = "", officerNote = "" }
+  end
+  TP.db.persons[personKey].officerNote = tostring(note or ""):sub(1, 160)
+  TP.Print("Officer note saved for " .. TP.ShortName(personKey))
+  if TP.UI then
+    TP.UI.Refresh()
   end
 end
 
@@ -110,9 +290,14 @@ function TP.Atlas.List()
     local main = data.main or key
     if not seen[main] then
       seen[main] = true
+      local verifiedMap = data.verified or {}
+      local alts = {}
+      for _, a in ipairs(data.alts or {}) do
+        table.insert(alts, { key = a, verified = verifiedMap[a] and true or false })
+      end
       table.insert(list, {
         main = main,
-        alts = data.alts or {},
+        alts = alts,
         tags = data.tags or "",
         publicNote = data.publicNote or "",
         officerNote = data.officerNote or "",
@@ -123,4 +308,9 @@ function TP.Atlas.List()
     return TP.ShortName(a.main) < TP.ShortName(b.main)
   end)
   return list
+end
+
+-- Back-compat wrapper used by old UI calls
+function TP.Atlas.ClaimAlt(altName)
+  TP.Atlas.RequestAltLink(altName)
 end

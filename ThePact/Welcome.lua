@@ -3,11 +3,13 @@ local TP = ThePact
 TP.Welcome = {}
 
 function TP.Welcome.Pages()
-  return (ThePactProfile and ThePactProfile.welcomePages) or {}
+  local profile = (TP.Profile and TP.Profile.Get and TP.Profile.Get()) or ThePactProfile or {}
+  return profile.welcomePages or {}
 end
 
 function TP.Welcome.Checklist()
-  return (ThePactProfile and ThePactProfile.welcomeChecklist) or {}
+  local profile = (TP.Profile and TP.Profile.Get and TP.Profile.Get()) or ThePactProfile or {}
+  return profile.welcomeChecklist or {}
 end
 
 function TP.Welcome.MaybePrompt()
