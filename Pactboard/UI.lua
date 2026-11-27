@@ -365,26 +365,31 @@ local function ensurePicker()
     return picker
   end
 
-  -- Frame catcher (not Button) — reliable mouse sink on Forever
-  pickerCatcher = CreateFrame("Frame", "PactboardPickerCatcher", UIParent)
+  -- Full-screen Button catcher — Forever needs a Button (not Frame) for reliable clicks
+  pickerCatcher = CreateFrame("Button", "PactboardPickerCatcher", UIParent)
   pickerCatcher:SetAllPoints(UIParent)
   pickerCatcher:SetFrameStrata("FULLSCREEN_DIALOG")
-  pickerCatcher:SetFrameLevel(1)
+  pickerCatcher:SetFrameLevel(90)
   pickerCatcher:EnableMouse(true)
+  pickerCatcher:RegisterForClicks("AnyUp", "AnyDown")
   pickerCatcher:Hide()
-  pickerCatcher:SetScript("OnMouseDown", function()
+  local function catcherClose()
     closePicker()
-  end)
+  end
+  pickerCatcher:SetScript("OnClick", catcherClose)
+  pickerCatcher:SetScript("OnMouseDown", catcherClose)
+  pickerCatcher:SetScript("OnMouseUp", catcherClose)
 
   local parentFrame = frame or UIParent
   picker = CreateFrame("Frame", "PactboardPicker", parentFrame, "BackdropTemplate")
   paint(picker, 0.98, 0.8, 1)
   picker:SetBackdropColor(0.05, 0.05, 0.05, 0.99)
   picker:SetFrameStrata("FULLSCREEN_DIALOG")
-  picker:SetFrameLevel(50)
+  picker:SetFrameLevel(100)
   picker:SetSize(240, 280)
   picker:Hide()
   picker:EnableMouse(true)
+  picker:EnableKeyboard(true)
   picker:SetScript("OnKeyDown", function(_, key)
     if key == "ESCAPE" then
       closePicker()
@@ -441,13 +446,15 @@ closePicker = function()
   end
   if pickerCatcher then
     pickerCatcher:Hide()
+    pickerCatcher:EnableMouse(false)
   end
 end
 
 local function openPicker(anchor, title, options, onSelect)
   local p = ensurePicker()
-  if frame and p:GetParent() ~= frame then
-    p:SetParent(frame)
+  -- Keep picker on UIParent so it sits above the catcher reliably on Forever
+  if p:GetParent() ~= UIParent then
+    p:SetParent(UIParent)
   end
   p.title:SetText(title or "Pick")
   p.onSelect = onSelect
@@ -463,40 +470,58 @@ local function openPicker(anchor, title, options, onSelect)
     local yOff = -2
     local shown = 0
     local maxShow = 12
+    local matched = 0
     for _, opt in ipairs(p.options) do
       local label = tostring(opt.label or "")
       -- strip color codes for search / button text stability
       local plain = label:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
       if q == "" or plain:lower():find(q, 1, true) then
-        shown = shown + 1
-        if shown > maxShow then
-          break
-        end
-        local b = p.buttons[shown]
-        if not b then
-          b = makeBtn(p.child)
-          b:SetSize(220, 22)
-          p.buttons[shown] = b
-        end
-        b:ClearAllPoints()
-        b:SetPoint("TOPLEFT", p.child, "TOPLEFT", 2, yOff)
-        b:SetText(plain:sub(1, 40))
-        b:EnableMouse(true)
-        if b.RegisterForClicks then
-          b:RegisterForClicks("AnyUp")
-        end
-        local value = opt.value
-        local lab = label
-        b:SetScript("OnClick", function()
-          local cb = p.onSelect
-          closePicker()
-          if cb then
-            cb(value, lab)
+        matched = matched + 1
+        if shown < maxShow then
+          shown = shown + 1
+          local b = p.buttons[shown]
+          if not b then
+            b = makeBtn(p.child)
+            b:SetSize(220, 22)
+            p.buttons[shown] = b
           end
-        end)
-        b:Show()
-        yOff = yOff - 24
+          b:ClearAllPoints()
+          b:SetPoint("TOPLEFT", p.child, "TOPLEFT", 2, yOff)
+          b:SetText(plain:sub(1, 40))
+          b:EnableMouse(true)
+          if b.RegisterForClicks then
+            b:RegisterForClicks("AnyUp")
+          end
+          local value = opt.value
+          local lab = label
+          b:SetScript("OnClick", function()
+            local cb = p.onSelect
+            closePicker()
+            if cb then
+              cb(value, lab)
+            end
+          end)
+          b:Show()
+          yOff = yOff - 24
+        end
       end
+    end
+    if matched > maxShow then
+      shown = shown + 1
+      local b = p.buttons[shown]
+      if not b then
+        b = makeBtn(p.child)
+        b:SetSize(220, 22)
+        p.buttons[shown] = b
+      end
+      b:ClearAllPoints()
+      b:SetPoint("TOPLEFT", p.child, "TOPLEFT", 2, yOff)
+      b:SetText(string.format("… +%d more — type to search", matched - maxShow))
+      b:SetScript("OnClick", function()
+        p.search:SetFocus()
+      end)
+      b:Show()
+      yOff = yOff - 24
     end
     if shown == 0 then
       local b = p.buttons[1]
@@ -519,13 +544,31 @@ local function openPicker(anchor, title, options, onSelect)
 
   p.rebuild()
   p:ClearAllPoints()
-  p:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -4)
+  -- Flip upward when the anchor is near the bottom of the screen
+  local flipUp = false
+  if anchor and anchor.GetBottom then
+    local bottom = anchor:GetBottom()
+    if bottom and bottom < 220 then
+      flipUp = true
+    end
+  end
+  if flipUp then
+    p:SetPoint("BOTTOMLEFT", anchor, "TOPLEFT", 0, 4)
+  else
+    p:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -4)
+  end
   p:SetFrameStrata("FULLSCREEN_DIALOG")
   p:SetFrameLevel(100)
   if pickerCatcher then
+    pickerCatcher:EnableMouse(true)
     pickerCatcher:SetFrameStrata("FULLSCREEN_DIALOG")
     pickerCatcher:SetFrameLevel(90)
     pickerCatcher:Show()
+    if pickerCatcher.Raise then
+      pcall(function()
+        pickerCatcher:Raise()
+      end)
+    end
   end
   p:Show()
   if p.Raise then
@@ -1485,6 +1528,10 @@ local function renderAtlas()
         onClick = function()
           TP.Atlas.ConfirmPending(pending.id)
         end,
+        btn2 = "Decline",
+        onClick2 = function()
+          TP.Atlas.CancelPending(pending.id)
+        end,
       })
     end
   end
@@ -1519,7 +1566,7 @@ local function renderAtlas()
   go:Show()
   bump(34)
 
-  local note = getEdit("atlasNote", 360)
+  local note = getEdit("atlasNote", 280)
   note:ClearAllPoints()
   note:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
   note:Show()
@@ -1532,6 +1579,14 @@ local function renderAtlas()
     TP.Atlas.SetPublicNote(note.edit:GetText())
   end)
   saveNote:Show()
+  local clearNote = btn("noteClearBtn", "Clear", 64)
+  clearNote:ClearAllPoints()
+  clearNote:SetPoint("LEFT", saveNote, "RIGHT", 6, 0)
+  clearNote:SetScript("OnClick", function()
+    note.edit:SetText("")
+    TP.Atlas.SetPublicNote("")
+  end)
+  clearNote:Show()
   bump(32)
 
   addText("Specialty", "GameFontNormal", GOLD)
@@ -1735,7 +1790,12 @@ local function renderAtlas()
             local mainDot = (TP.Roster and TP.Roster.OnlineDot and TP.Roster.OnlineDot(row.main, onlineMap)) or ""
             local mainName = (TP.Roster and TP.Roster.Colored and TP.Roster.Colored(row.main))
               or TP.ShortName(row.main)
-            addCard({
+            local myKey = TP.PlayerKey()
+            local myPerson = TP.PersonKeyForPlayer(myKey)
+            local canManageCard = (TP.CanManagePact and TP.CanManagePact())
+              or (myPerson and myPerson == row.main)
+              or (myKey and myKey == row.main)
+            local cardOpts = {
               title = mainDot .. mainName .. " · " .. (prog.current and prog.current.name or "?"),
               body = body,
               meta = prog.score .. " life" .. (isOnline and " · online" or " · offline"),
@@ -1747,7 +1807,48 @@ local function renderAtlas()
               onClick = function()
                 TP.Roster.Whisper(row.main)
               end,
-            })
+            }
+            if canManageCard and #row.alts > 0 then
+              local mainForUnlink = row.main
+              local altsForUnlink = row.alts
+              cardOpts.btn2 = "Unlink…"
+              cardOpts.onClick2 = function(self)
+                local opts = {}
+                for _, a in ipairs(altsForUnlink) do
+                  table.insert(opts, {
+                    label = "Unlink " .. TP.ShortName(a.key) .. (a.verified and "" or " (?)"),
+                    value = a.key,
+                  })
+                end
+                openPicker(self or frame, "Unlink alt", opts, function(value)
+                  if not value then
+                    return
+                  end
+                  TP.Util.Confirm(
+                    "Unlink " .. TP.ShortName(value) .. " from " .. TP.ShortName(mainForUnlink) .. "?",
+                    function()
+                      TP.Atlas.RemoveAlt(mainForUnlink, value)
+                    end
+                  )
+                end)
+              end
+            end
+            if TP.CanManagePact and TP.CanManagePact() then
+              local noteMain = row.main
+              local hasNote = row.officerNote and row.officerNote ~= ""
+              cardOpts.btn3 = hasNote and "Clr note" or "Note…"
+              cardOpts.onClick3 = function()
+                if hasNote then
+                  TP.Util.Confirm("Clear officer note for " .. TP.ShortName(noteMain) .. "?", function()
+                    TP.Atlas.ClearOfficerNote(noteMain)
+                  end)
+                else
+                  TP.UI.ShowTab("lead")
+                  TP.Print("Pick the member under Lead → Officer note to write one.")
+                end
+              end
+            end
+            addCard(cardOpts)
           end
         end
       end
@@ -2748,6 +2849,78 @@ local function renderLead()
   ov:Show()
   bump(34)
 
+  addText("Unlink alt", "GameFontNormal", GOLD)
+  addText("Remove a mistaken main↔alt link (syncs to the guild).", "GameFontDisableSmall", MUTED)
+  local ulMain = getPick("ul_main", 150, "Main…")
+  local ulAlt = getPick("ul_alt", 150, "Alt…")
+  if not ulMain.value then
+    setPick("ul_main", nil, "Main…")
+  end
+  if not ulAlt.value then
+    setPick("ul_alt", nil, "Alt…")
+  end
+  ulMain:ClearAllPoints()
+  ulAlt:ClearAllPoints()
+  ulMain:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
+  ulAlt:SetPoint("LEFT", ulMain, "RIGHT", 8, 0)
+  ulMain:SetScript("OnClick", function(self)
+    openPicker(self, "Main", rosterOptions(false), function(value, label)
+      if value ~= "" then
+        setPick("ul_main", value, label)
+        setPick("ul_alt", nil, "Alt…")
+      end
+    end)
+  end)
+  ulAlt:SetScript("OnClick", function(self)
+    local main = picks.ul_main and picks.ul_main.value
+    local opts = {}
+    if main then
+      local card = TP.Atlas.Get(TP.PersonKeyForPlayer(main)) or TP.Atlas.Get(main)
+      if card and card.alts then
+        for _, a in ipairs(card.alts) do
+          table.insert(opts, { label = TP.ShortName(a), value = a })
+        end
+      end
+      -- List may store {key, verified} via Atlas.List — also check that shape via persons
+      if #opts == 0 and TP.db and TP.db.persons then
+        local data = TP.db.persons[TP.PersonKeyForPlayer(main)] or TP.db.persons[main]
+        if data and data.alts then
+          for _, a in ipairs(data.alts) do
+            table.insert(opts, { label = TP.ShortName(a), value = a })
+          end
+        end
+      end
+    end
+    if #opts == 0 then
+      table.insert(opts, { label = "(no alts — pick main first)", value = "" })
+    end
+    openPicker(self, "Alt to unlink", opts, function(value, label)
+      if value and value ~= "" then
+        setPick("ul_alt", value, label)
+      end
+    end)
+  end)
+  ulMain:Show()
+  ulAlt:Show()
+  local ulGo = btn("ul_btn", "Unlink", 80)
+  ulGo:ClearAllPoints()
+  ulGo:SetPoint("LEFT", ulAlt, "RIGHT", 8, 0)
+  ulGo:SetScript("OnClick", function()
+    local main = picks.ul_main and picks.ul_main.value
+    local alt = picks.ul_alt and picks.ul_alt.value
+    if not main or not alt then
+      TP.Print("Pick main and alt to unlink.")
+      return
+    end
+    TP.Util.Confirm("Unlink " .. TP.ShortName(alt) .. " from " .. TP.ShortName(main) .. "?", function()
+      if TP.Atlas.RemoveAlt(main, alt) then
+        setPick("ul_alt", nil, "Alt…")
+      end
+    end)
+  end)
+  ulGo:Show()
+  bump(34)
+
   addText("Officer note", "GameFontNormal", GOLD)
   local whoPick = getPick("on_who", 150, "Member…")
   if not whoPick.value then
@@ -2755,19 +2928,33 @@ local function renderLead()
   end
   whoPick:ClearAllPoints()
   whoPick:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
+  local noteE = getEdit("on_note", 220)
+  noteE:ClearAllPoints()
+  noteE:SetPoint("LEFT", whoPick, "RIGHT", 8, 0)
+  noteE:Show()
+  local function loadOfficerNote(who)
+    if not who then
+      noteE.edit:SetText("")
+      return
+    end
+    local person = TP.PersonKeyForPlayer(who)
+    local card = TP.Atlas.Get(person) or TP.Atlas.Get(who)
+    noteE.edit:SetText((card and card.officerNote) or "")
+  end
+  if whoPick.value then
+    loadOfficerNote(whoPick.value)
+  else
+    noteE.edit:SetText("")
+  end
   whoPick:SetScript("OnClick", function(self)
     openPicker(self, "Member", rosterOptions(false), function(value, label)
       if value ~= "" then
         setPick("on_who", value, label)
+        loadOfficerNote(value)
       end
     end)
   end)
   whoPick:Show()
-  local noteE = getEdit("on_note", 260)
-  noteE:ClearAllPoints()
-  noteE:SetPoint("LEFT", whoPick, "RIGHT", 8, 0)
-  noteE:Show()
-  noteE.edit:SetText("")
   local onSave = btn("on_save", "Save", 64)
   onSave:ClearAllPoints()
   onSave:SetPoint("LEFT", noteE, "RIGHT", 8, 0)
@@ -2780,6 +2967,21 @@ local function renderLead()
     TP.Atlas.SetOfficerNote(who, noteE.edit:GetText())
   end)
   onSave:Show()
+  local onClear = btn("on_clear", "Clear", 64)
+  onClear:ClearAllPoints()
+  onClear:SetPoint("LEFT", onSave, "RIGHT", 6, 0)
+  onClear:SetScript("OnClick", function()
+    local who = picks.on_who and picks.on_who.value
+    if not who then
+      TP.Print("Pick a member.")
+      return
+    end
+    TP.Util.Confirm("Clear officer note for " .. TP.ShortName(who) .. "?", function()
+      noteE.edit:SetText("")
+      TP.Atlas.ClearOfficerNote(who)
+    end)
+  end)
+  onClear:Show()
   bump(34)
 
   bump(6)
@@ -2970,6 +3172,17 @@ function TP.UI.Init()
     frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
     frame:SetScript("OnKeyDown", function(self, key)
       if picker and picker:IsShown() then
+        if key == "ESCAPE" then
+          if self.SetPropagateKeyboardInput then
+            self:SetPropagateKeyboardInput(false)
+          end
+          closePicker()
+          TP.After(0.05, function()
+            if self.SetPropagateKeyboardInput then
+              self:SetPropagateKeyboardInput(true)
+            end
+          end)
+        end
         return
       end
       local map = {

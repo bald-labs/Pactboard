@@ -229,33 +229,33 @@ local function applyPerson(main, updated, tags, note, officerNote, altsCsv, veri
   if officerNote ~= nil then
     data.officerNote = officerNote
   end
-  if altsCsv and altsCsv ~= "" then
-    data.alts = data.alts or {}
-    for alt in string.gmatch(altsCsv, "[^,]+") do
-      alt = tostring(alt):gsub("^%s+", ""):gsub("%s+$", "")
-      if alt ~= "" then
-        detachAlt(alt, main)
-        local found = false
-        for _, a in ipairs(data.alts) do
-          if a == alt then
-            found = true
-            break
-          end
-        end
-        if not found then
-          table.insert(data.alts, alt)
+  -- When alts field is present (including empty), replace local list so unlinks sync
+  if altsCsv ~= nil then
+    local newAlts = {}
+    local seen = {}
+    if altsCsv ~= "" then
+      for alt in string.gmatch(altsCsv, "[^,]+") do
+        alt = tostring(alt):gsub("^%s+", ""):gsub("%s+$", "")
+        if alt ~= "" and not seen[alt] then
+          seen[alt] = true
+          detachAlt(alt, main)
+          table.insert(newAlts, alt)
         end
       end
     end
+    data.alts = newAlts
   end
-  if verifiedCsv and verifiedCsv ~= "" then
-    data.verified = data.verified or {}
-    for alt in string.gmatch(verifiedCsv, "[^,]+") do
-      alt = tostring(alt):gsub("^%s+", ""):gsub("%s+$", "")
-      if alt ~= "" then
-        data.verified[alt] = true
+  if verifiedCsv ~= nil then
+    local newVerified = {}
+    if verifiedCsv ~= "" then
+      for alt in string.gmatch(verifiedCsv, "[^,]+") do
+        alt = tostring(alt):gsub("^%s+", ""):gsub("%s+$", "")
+        if alt ~= "" then
+          newVerified[alt] = true
+        end
       end
     end
+    data.verified = newVerified
   end
   if remoteAt > 0 then
     data._updated = remoteAt
@@ -347,6 +347,10 @@ end
 
 function TP.Comm.BroadcastAltVerified(main, alt, pendingId)
   send(string.format("ALTVER;%s;%s;%s", main, alt, tostring(pendingId or "")))
+end
+
+function TP.Comm.BroadcastAltRemoved(main, alt)
+  send(string.format("ALTREM;%s;%s", main, alt))
 end
 
 function TP.Comm.BroadcastAlert(kind, targetKey, item, actorKey)
@@ -696,6 +700,22 @@ function TP.Comm.OnAddonMessage(prefix, message, channel, sender)
     data._updated = TP.Now()
     if c and c ~= "" and c ~= "officer" and TP.db.pendingAlts then
       TP.db.pendingAlts[c] = nil
+    end
+    if TP.UI then
+      TP.UI.Refresh()
+    end
+  elseif kind == "ALTREM" and a and b then
+    local data = TP.db.persons and TP.db.persons[a]
+    if data and data.alts then
+      for idx = #data.alts, 1, -1 do
+        if data.alts[idx] == b then
+          table.remove(data.alts, idx)
+        end
+      end
+      if data.verified then
+        data.verified[b] = nil
+      end
+      data._updated = TP.Now()
     end
     if TP.UI then
       TP.UI.Refresh()

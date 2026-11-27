@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.5.1
+- Fix dropdowns: click outside (or Esc) closes the picker
+- Officers can unlink alts and clear officer notes (Atlas cards + Lead + `/pact unlink`)
+- Alt can Decline a pending link; public note Clear button
+
 ## 3.5.0 — CurseForge release candidate
 - **Guild sync overhaul**: staggered + rate-limited SYNCREQ replies (no more full-guild stampede)
 - **Atlas sync**: specialties, notes, and alts broadcast as `PERSON` — newcomers see the roster after Resync

@@ -6,6 +6,10 @@ TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
+  ["3.5.1"] = {
+    "Fix: click outside a dropdown to close it (and Esc)",
+    "Officers: unlink alts · clear officer notes · Decline pending as alt",
+  },
   ["3.5.0"] = {
     "Guild sync: Atlas specialties & notes share with the guild · quieter Resync",
     "Week reset syncs to everyone · /pact version · Discord checklist",

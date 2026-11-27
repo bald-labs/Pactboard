@@ -2,7 +2,7 @@ Pactboard = Pactboard or {}
 local TP = Pactboard
 
 TP.ADDON_NAME = "Pactboard"
-TP.VERSION = "3.5.0"
+TP.VERSION = "3.5.1"
 
 BINDING_HEADER_PACTBOARD = "Pactboard"
 BINDING_NAME_PACTBOARD_TOGGLE = "Toggle Pactboard"
@@ -365,6 +365,17 @@ local function handleSlash(msg)
     end
     return
   end
+  if cmd == "unlink" then
+    local main, alt = rest:match("^(%S+)%s+(%S+)$")
+    if main and alt then
+      TP.Util.Confirm("Unlink " .. alt .. " from " .. main .. "?", function()
+        TP.Atlas.RemoveAlt(main, alt)
+      end)
+    else
+      TP.Print("Usage: /pact unlink Main Alt  (or Atlas/Lead Unlink)")
+    end
+    return
+  end
   if cmd == "bonus" then
     local who, pts, reason = rest:match("^(%S+)%s+(%-?%d+)%s*(.*)$")
     if who and pts then
@@ -568,6 +579,7 @@ local function handleSlash(msg)
   if cmd == "help" then
     TP.Print("/pact · /pact welcome|atlas|craft|trade|week|settings|lead|discord")
     TP.Print("/pact who Name · /pact find Specialty · /pact bonus Name 5 · /pact promote Name")
+    TP.Print("/pact verify Main Alt · /pact unlink Main Alt")
     TP.Print("/pact export [n|copy] · /pact copy · /pact digest · /pact bump · /pact sync · /pact purge")
     TP.Print("/pact bridge [test|webhook-url] · /pact flush — Discord companion")
     TP.Print("/pact version · With Pactboard open: keys 1–7 switch tabs")

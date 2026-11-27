@@ -282,15 +282,21 @@ function TP.Atlas.CancelPending(pendingId)
   end
   local me = TP.PlayerKey()
   local officer = TP.CanManagePact and TP.CanManagePact()
-  if not officer and p.main ~= me then
-    TP.Print("Only the requester (or an officer) can cancel this.")
+  if not officer and p.main ~= me and p.alt ~= me then
+    TP.Print("Only the main, the alt, or an officer can cancel this.")
     return
   end
   TP.db.pendingAlts[pendingId] = nil
   if TP.Comm and TP.Comm.BroadcastPendingClear then
     TP.Comm.BroadcastPendingClear(pendingId)
   end
-  TP.Print(officer and p.main ~= me and "Pending alt link rejected." or "Pending alt link cancelled.")
+  if officer and p.main ~= me and p.alt ~= me then
+    TP.Print("Pending alt link rejected.")
+  elseif p.alt == me then
+    TP.Print("Pending alt link declined.")
+  else
+    TP.Print("Pending alt link cancelled.")
+  end
   if TP.UI then
     TP.UI.Refresh()
   end
@@ -344,15 +350,82 @@ function TP.Atlas.SetOfficerNote(personKey, note)
   if not TP.db.persons[personKey] then
     TP.db.persons[personKey] = { main = personKey, alts = {}, verified = {}, publicNote = "", tags = "", officerNote = "" }
   end
-  TP.db.persons[personKey].officerNote = tostring(note or ""):sub(1, 160)
+  local text = tostring(note or ""):sub(1, 160)
+  TP.db.persons[personKey].officerNote = text
   TP.db.persons[personKey]._updated = TP.Now()
-  TP.Print("Officer note saved for " .. TP.ShortName(personKey))
+  if text == "" then
+    TP.Print("Officer note cleared for " .. TP.ShortName(personKey))
+  else
+    TP.Print("Officer note saved for " .. TP.ShortName(personKey))
+  end
   if TP.Comm and TP.Comm.BroadcastPerson then
     TP.Comm.BroadcastPerson(personKey)
   end
   if TP.UI then
     TP.UI.Refresh()
   end
+end
+
+function TP.Atlas.ClearOfficerNote(personKey)
+  TP.Atlas.SetOfficerNote(personKey, "")
+end
+
+--- Remove a linked alt (owner of the main, or officer/leader).
+function TP.Atlas.RemoveAlt(mainKey, altKey)
+  TP.EnsureDB()
+  mainKey = TP.NormalizeKey(mainKey) or mainKey
+  altKey = TP.NormalizeKey(altKey) or altKey
+  if not mainKey or not altKey then
+    return false
+  end
+  local me = TP.PlayerKey()
+  local officer = TP.CanManagePact and TP.CanManagePact()
+  local mainPerson = TP.PersonKeyForPlayer(mainKey)
+  if not officer and me ~= mainPerson and me ~= mainKey then
+    TP.Print("Only the main or an officer can unlink alts.")
+    return false
+  end
+  local data = TP.db.persons[mainPerson] or TP.db.persons[mainKey]
+  if not data then
+    TP.Print("No Atlas card for " .. TP.ShortName(mainKey))
+    return false
+  end
+  local removed = false
+  data.alts = data.alts or {}
+  for i = #data.alts, 1, -1 do
+    if data.alts[i] == altKey then
+      table.remove(data.alts, i)
+      removed = true
+    end
+  end
+  if data.verified then
+    data.verified[altKey] = nil
+  end
+  -- Clear matching pendings
+  for id, p in pairs(TP.db.pendingAlts or {}) do
+    if (p.main == mainKey or p.main == mainPerson) and p.alt == altKey then
+      TP.db.pendingAlts[id] = nil
+      if TP.Comm and TP.Comm.BroadcastPendingClear then
+        TP.Comm.BroadcastPendingClear(id)
+      end
+    end
+  end
+  if not removed then
+    TP.Print(TP.ShortName(altKey) .. " is not linked under " .. TP.ShortName(mainPerson or mainKey))
+    return false
+  end
+  data._updated = TP.Now()
+  TP.Print("Unlinked |cffffd100" .. TP.ShortName(altKey) .. "|r from |cffffd100" .. TP.ShortName(data.main or mainPerson) .. "|r")
+  if TP.Comm and TP.Comm.BroadcastAltRemoved then
+    TP.Comm.BroadcastAltRemoved(data.main or mainPerson, altKey)
+  end
+  if TP.Comm and TP.Comm.BroadcastPerson then
+    TP.Comm.BroadcastPerson(data.main or mainPerson)
+  end
+  if TP.UI then
+    TP.UI.Refresh()
+  end
+  return true
 end
 
 function TP.Atlas.List()
