@@ -131,6 +131,10 @@ function TP.Comm.BroadcastAltVerified(main, alt, pendingId)
   send(string.format("ALTVER;%s;%s;%s", main, alt, tostring(pendingId or "")))
 end
 
+function TP.Comm.BroadcastAlert(kind, targetKey, item, actorKey)
+  send(string.format("ALERT;%s;%s;%s;%s", kind or "craft", targetKey or "", enc(item), actorKey or ""))
+end
+
 function TP.Comm.OnAddonMessage(prefix, message, channel, sender)
   -- Accept legacy The Pact prefixes so mixed-version guilds still sync.
   if prefix ~= PREFIX and prefix ~= "ThePact2" and prefix ~= "ThePact1" and prefix ~= "Haven0" then
@@ -300,6 +304,25 @@ function TP.Comm.OnAddonMessage(prefix, message, channel, sender)
     if TP.UI then
       TP.UI.Refresh()
     end
+  elseif kind == "ALERT" and a and b then
+    local me = TP.PlayerKey()
+    if me and b == me then
+      local what = a == "trade" and "trade" or "craft"
+      TP.Print(
+        string.format(
+          "Your %s was claimed: |cffffd100%s|r by |cffffd100%s|r",
+          what,
+          c or "?",
+          TP.ShortName(d or "?")
+        )
+      )
+      if TP.UI and TP.UI.Ding then
+        TP.UI.Ding()
+      end
+      if TP.UI and TP.UI.ShowTab then
+        TP.UI.ShowTab(what == "trade" and "trade" or "craft")
+      end
+    end
   elseif kind == "SYNCREQ" then
     local entries = {}
     for person, score in pairs(TP.db.contribution) do
@@ -312,11 +335,31 @@ function TP.Comm.OnAddonMessage(prefix, message, channel, sender)
       local e = entries[i]
       send(string.format("CONTRIB;%s;%d;0;sync", e.person, e.score))
     end
-    -- push a couple live profile fields
     local live = TP.Profile and TP.Profile.Live() or {}
     for _, key in ipairs({ "discordInvite", "tagline", "craftPolicy", "tradePolicy", "guildName" }) do
       if live[key] then
         send(string.format("PROF;%s;%d;%s", key, live._updated or 0, enc(live[key])))
+      end
+    end
+    -- push a few open board rows so newcomers catch up
+    local n = 0
+    for _, c in ipairs(TP.db.crafts or {}) do
+      if c.status == "open" or c.status == "claimed" then
+        TP.Comm.BroadcastCraft(c)
+        n = n + 1
+        if n >= 5 then
+          break
+        end
+      end
+    end
+    n = 0
+    for _, t in ipairs(TP.db.trades or {}) do
+      if t.status == "open" or t.status == "claimed" then
+        TP.Comm.BroadcastTrade(t)
+        n = n + 1
+        if n >= 5 then
+          break
+        end
       end
     end
   end

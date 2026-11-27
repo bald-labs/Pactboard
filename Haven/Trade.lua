@@ -16,7 +16,7 @@ function TP.Trade.List()
 end
 
 function TP.Trade.Post(item, price, note)
-  item = tostring(item or ""):gsub("^%s+", ""):gsub("%s+$", "")
+  item = TP.Util and TP.Util.TrimItem(item, 180) or tostring(item or ""):gsub("^%s+", ""):gsub("%s+$", "")
   if item == "" then
     TP.Print("Trade needs an item name or link.")
     return
@@ -25,7 +25,7 @@ function TP.Trade.Post(item, price, note)
   TP.EnsureDB()
   local entry = {
     id = TP.GenerateId("trade"),
-    item = item:sub(1, 100),
+    item = item,
     seller = TP.PlayerKey(),
     price = price,
     note = tostring(note or ""):sub(1, 120),
@@ -34,9 +34,10 @@ function TP.Trade.Post(item, price, note)
     created = TP.Now(),
   }
   table.insert(TP.db.trades, 1, entry)
-  TP.Print("Listed: " .. entry.item .. " (" .. entry.price .. ")")
+  local shown = (TP.Util and TP.Util.PlainItemName(entry.item)) or entry.item
+  TP.Print("Listed: " .. shown .. " (" .. entry.price .. ")")
   if TP.Settings and TP.Settings.Get("announceGuild") and TP.Roster and TP.Roster.Announce then
-    TP.Roster.Announce(string.format("[Haven] Trade: %s (%s) — /pact trade", entry.item, entry.price))
+    TP.Roster.Announce(string.format("[Haven] Trade: %s (%s) — /pact trade", shown, entry.price))
   end
   if TP.Comm then TP.Comm.BroadcastTrade(entry) end
   if TP.UI then TP.UI.Refresh() end
@@ -52,7 +53,14 @@ function TP.Trade.Claim(id)
       end
       t.status = "claimed"
       t.buyer = TP.PlayerKey()
-      TP.Print("Claimed: " .. t.item)
+      local shown = (TP.Util and TP.Util.PlainItemName(t.item)) or t.item
+      TP.Print("Claimed: " .. shown)
+      if t.seller and TP.Roster then
+        TP.Roster.Whisper(t.seller, string.format("[Haven] I claimed your trade: %s", shown))
+      end
+      if TP.Comm and TP.Comm.BroadcastAlert then
+        TP.Comm.BroadcastAlert("trade", t.seller, shown, t.buyer)
+      end
       if TP.Comm then TP.Comm.BroadcastTrade(t) end
       if TP.UI then TP.UI.Refresh() end
       return

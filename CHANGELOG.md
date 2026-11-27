@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.3.0
+- Gold spade crest as logo + minimap button
+- Shift-click item links into Craft/Trade (Other…)
+- Claim alerts via addon messages + auto open the board
+- Board search filter; class-colored roster names
+- Draggable minimap button; export week standings to guild (`/pact export`)
+- SYNCREQ pushes open crafts/trades to newcomers
+
 ## 2.2.0
 - Whisper from craft/trade cards; claim auto-whispers the requester
 - Online markers in roster pickers; searchable as before

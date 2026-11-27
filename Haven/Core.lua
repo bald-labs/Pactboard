@@ -2,7 +2,7 @@ Haven = Haven or {}
 local TP = Haven
 
 TP.ADDON_NAME = "Haven"
-TP.VERSION = "2.2.0"
+TP.VERSION = "2.3.0"
 TP.PREFIX = "Haven1"
 
 function TP.After(seconds, fn)
@@ -317,10 +317,14 @@ local function handleSlash(msg)
     TP.Print("Guild announce " .. (TP.Settings.Get("announceGuild") and "ON" or "OFF"))
     return
   end
+  if cmd == "export" or cmd == "standings" then
+    TP.Week.ExportStandings(tonumber(rest) or 10)
+    return
+  end
   if cmd == "help" then
     TP.Print("/pact · /pact welcome|atlas|craft|trade|week|lead|discord|settings")
     TP.Print("/pact bonus Name 5 · /pact promote Name · /pact verify Main Alt")
-    TP.Print("/pact announce — toggle guild chat posts")
+    TP.Print("/pact announce · /pact export [n] — post standings to guild")
     return
   end
   TP.Print("Unknown. Try /pact help")

@@ -68,3 +68,32 @@ function TP.Week.Reset()
   TP.db.week = { weekId = TP.WeekId(), scores = {}, events = {} }
   if TP.UI then TP.UI.Refresh() end
 end
+
+function TP.Week.ExportStandings(limit)
+  if not IsInGuild() then
+    TP.Print("Not in a guild.")
+    return
+  end
+  limit = tonumber(limit) or 10
+  local rows = TP.Week.Scores()
+  if #rows == 0 then
+    TP.Print("No standings to export.")
+    return
+  end
+  TP.Roster.Announce(string.format("[Haven] Week %s standings:", TP.Week.Id()))
+  for i, row in ipairs(rows) do
+    if i > limit then
+      break
+    end
+    TP.Roster.Announce(
+      string.format(
+        "%d. %s — week %d · life %d (%s)",
+        i,
+        TP.ShortName(row.person),
+        row.week,
+        row.life,
+        row.rankName or "?"
+      )
+    )
+  end
+end

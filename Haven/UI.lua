@@ -25,7 +25,8 @@ local INK = { 0.03, 0.03, 0.03 }
 
 local frame, scroll, scrollChild, tabButtons, activeTab, picker, pickerCatcher
 local textPool, rowPool, editBoxes, chrome, picks = {}, {}, {}, {}, {}
-local filters = { craft = "open", trade = "open" }
+local filters = { craft = "open", trade = "open", craftQuery = "", tradeQuery = "" }
+local itemLinkTarget -- edit box waiting for shift-click item
 
 local WEIGHT_LABELS = {
   craftFulfilled = "Craft done",
@@ -221,12 +222,61 @@ local function getEdit(name, width)
     eb:SetTextColor(CREAM[1], CREAM[2], CREAM[3])
     eb:SetScript("OnEscapePressed", function(self)
       self:ClearFocus()
+      if itemLinkTarget == self then
+        itemLinkTarget = nil
+      end
+    end)
+    eb:SetScript("OnEditFocusGained", function(self)
+      if name == "craftOther" or name == "tradeOther" then
+        itemLinkTarget = self
+      end
+    end)
+    eb:SetScript("OnEditFocusLost", function(self)
+      if itemLinkTarget == self then
+        itemLinkTarget = nil
+      end
     end)
     wrap.edit = eb
     editBoxes[name] = wrap
   end
   editBoxes[name]:SetWidth(width or 200)
   return editBoxes[name]
+end
+
+local setPick
+
+function TP.UI.TryInsertItemLink(text)
+  if not text or text == "" then
+    return false
+  end
+  if not frame or not frame:IsShown() then
+    return false
+  end
+  if itemLinkTarget and itemLinkTarget:IsVisible() then
+    itemLinkTarget:SetText(text)
+    itemLinkTarget:SetFocus()
+    if itemLinkTarget:GetName() and itemLinkTarget:GetName():find("craftOther", 1, true) then
+      setPick("craftItem", "__other__", "Other…")
+    elseif itemLinkTarget:GetName() and itemLinkTarget:GetName():find("tradeOther", 1, true) then
+      setPick("tradeItem", "__other__", "Other…")
+    end
+    TP.Print("Item link inserted. Hit Request / List when ready.")
+    return true
+  end
+  -- Auto-open Other field on craft/trade tabs
+  if activeTab == "craft" or activeTab == "trade" then
+    local key = activeTab == "craft" and "craftOther" or "tradeOther"
+    local pickKey = activeTab == "craft" and "craftItem" or "tradeItem"
+    setPick(pickKey, "__other__", "Other…")
+    local other = getEdit(key, activeTab == "craft" and 220 or 180)
+    other:Show()
+    other.edit:SetText(text)
+    other.edit:SetFocus()
+    itemLinkTarget = other.edit
+    TP.Print("Item link caught — review and post.")
+    return true
+  end
+  return false
 end
 
 local closePicker
@@ -398,7 +448,7 @@ local function getPick(key, width, placeholder)
   return b
 end
 
-local function setPick(key, value, display)
+setPick = function(key, value, display)
   local b = picks[key]
   if not b then
     return
@@ -641,13 +691,18 @@ local function rosterOptions(excludeSelf)
   for _, m in ipairs(TP.Roster.Members({ excludeSelf = excludeSelf })) do
     local bits = {}
     if m.online then
-      table.insert(bits, "online")
+      table.insert(bits, "on")
     end
     if verified[m.key] then
       table.insert(bits, "linked")
     end
+    local name = m.short
+    if TP.Util and m.class then
+      name = TP.Util.ColoredName(m.key, m.class)
+      -- strip color for plain suffix readability in button text still shows color codes in WoW
+    end
     local suffix = #bits > 0 and (" (" .. table.concat(bits, ", ") .. ")") or ""
-    table.insert(opts, { label = m.short .. suffix, value = m.key })
+    table.insert(opts, { label = name .. suffix, value = m.key })
   end
   if #opts == 0 then
     table.insert(opts, { label = "(no guild roster yet)", value = "" })
@@ -725,24 +780,62 @@ local function addFilterRow(key, labels)
     x = x + 76
   end
   bump(30)
+  local qKey = key .. "Query"
+  local search = getEdit("search_" .. key, 220)
+  search:ClearAllPoints()
+  search:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+  search:Show()
+  search.edit:SetText(filters[qKey] or "")
+  if not search._havenSearch then
+    search._havenSearch = true
+    search.edit:SetScript("OnEnterPressed", function(self)
+      filters[qKey] = self:GetText() or ""
+      self:ClearFocus()
+      TP.UI.Refresh()
+    end)
+    search.edit:SetScript("OnTextChanged", function(self, user)
+      if user then
+        filters[qKey] = self:GetText() or ""
+      end
+    end)
+  end
+  local go = btn("searchgo_" .. key, "Search", 70)
+  go:ClearAllPoints()
+  go:SetPoint("LEFT", search, "RIGHT", 8, 0)
+  go:SetScript("OnClick", function()
+    filters[qKey] = search.edit:GetText() or ""
+    TP.UI.Refresh()
+  end)
+  go:Show()
+  bump(32)
+  addText("Filter text · Enter to apply", "GameFontDisableSmall", MUTED)
 end
 
 local function passesFilter(kind, entry, me)
   local f = filters[kind] or "open"
+  local ok = true
   if f == "all" then
-    return entry.status ~= "done" or (entry.doneAt and (TP.Now() - entry.doneAt) < 86400)
-  end
-  if f == "open" then
-    return entry.status == "open"
-  end
-  if f == "mine" then
+    ok = entry.status ~= "done" or (entry.doneAt and (TP.Now() - entry.doneAt) < 86400)
+  elseif f == "open" then
+    ok = entry.status == "open"
+  elseif f == "mine" then
     if kind == "craft" then
-      return entry.requester == me or entry.crafter == me
+      ok = entry.requester == me or entry.crafter == me
+    else
+      ok = entry.seller == me or entry.buyer == me
     end
-    return entry.seller == me or entry.buyer == me
+  elseif f == "active" then
+    ok = entry.status == "open" or entry.status == "claimed"
   end
-  if f == "active" then
-    return entry.status == "open" or entry.status == "claimed"
+  if not ok then
+    return false
+  end
+  local q = (filters[kind .. "Query"] or ""):lower()
+  if q ~= "" then
+    local hay = (tostring(entry.item or "") .. " " .. tostring(entry.note or "")):lower()
+    if not hay:find(q, 1, true) then
+      return false
+    end
   end
   return true
 end
@@ -1041,7 +1134,8 @@ local function renderCraft()
     end
   end)
   req:Show()
-  bump(40)
+  bump(34)
+  addText("Tip: shift-click an item to fill Other…", "GameFontDisableSmall", MUTED)
 
   addFilterRow("craft", {
     { "open", "Open" },
@@ -1319,6 +1413,16 @@ local function renderWeek()
       })
     end
   end
+
+  bump(6)
+  local exp = btn("exportWeek", "Post standings to guild", 180)
+  exp:ClearAllPoints()
+  exp:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+  exp:SetScript("OnClick", function()
+    TP.Week.ExportStandings(10)
+  end)
+  exp:Show()
+  bump(32)
   finish()
 end
 
@@ -1673,8 +1777,14 @@ function TP.UI.Init()
     close:SetPoint("TOPRIGHT", -2, -2)
     close:HookScript("OnClick", closePicker)
 
+    frame.logo = frame:CreateTexture(nil, "ARTWORK")
+    frame.logo:SetTexture("Interface\\AddOns\\Haven\\Media\\Spade")
+    frame.logo:SetSize(36, 36)
+    frame.logo:SetPoint("TOPLEFT", 12, -8)
+    frame.logo:SetTexCoord(0, 1, 0, 1)
+
     frame.brand = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    frame.brand:SetPoint("TOPLEFT", 16, -10)
+    frame.brand:SetPoint("LEFT", frame.logo, "RIGHT", 8, 4)
     frame.brand:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
 
     frame.guild = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
@@ -1748,19 +1858,59 @@ function TP.UI.Init()
     local mini = CreateFrame("Button", "HavenMinimapButton", Minimap or UIParent)
     mini:SetSize(32, 32)
     mini:SetFrameStrata("MEDIUM")
-    if Minimap then
-      mini:SetPoint("BOTTOMLEFT", Minimap, "BOTTOMLEFT", -10, -8)
-    else
-      mini:SetPoint("CENTER", UIParent, "CENTER", 220, 0)
+    mini:SetMovable(true)
+    mini:EnableMouse(true)
+    mini:RegisterForDrag("LeftButton")
+    local angle = (TP.db and TP.db.settings and TP.db.settings.minimapAngle) or 220
+    local function placeMini(deg)
+      if not Minimap then
+        mini:SetPoint("CENTER", UIParent, "CENTER", 220, 0)
+        return
+      end
+      local rad = math.rad(deg or 220)
+      local r = (Minimap:GetWidth() / 2) + 8
+      mini:ClearAllPoints()
+      mini:SetPoint("CENTER", Minimap, "CENTER", math.cos(rad) * r, math.sin(rad) * r)
     end
-    mini:SetNormalTexture("Interface\\Buttons\\UI-SquareButton-Up")
-    mini:SetPushedTexture("Interface\\Buttons\\UI-SquareButton-Down")
+    placeMini(angle)
+    local miniDragged = false
+    mini:SetScript("OnDragStart", function(self)
+      miniDragged = false
+      self:SetScript("OnUpdate", function(s)
+        miniDragged = true
+        if not Minimap then
+          return
+        end
+        local mx, my = Minimap:GetCenter()
+        local cx, cy = GetCursorPosition()
+        local scale = Minimap:GetEffectiveScale()
+        cx, cy = cx / scale, cy / scale
+        local deg = math.deg(math.atan2(cy - my, cx - mx))
+        TP.EnsureDB()
+        TP.db.settings.minimapAngle = deg
+        placeMini(deg)
+      end)
+    end)
+    mini:SetScript("OnDragStop", function(self)
+      self:SetScript("OnUpdate", nil)
+    end)
+    mini:SetNormalTexture("Interface\\AddOns\\Haven\\Media\\Spade")
+    mini:SetPushedTexture("Interface\\AddOns\\Haven\\Media\\Spade")
     mini:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
-    local label = mini:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    label:SetPoint("CENTER")
-    label:SetText("|cffffd100Hv|r")
+    local nt = mini:GetNormalTexture()
+    if nt then
+      nt:SetTexCoord(0, 1, 0, 1)
+    end
+    local pt = mini:GetPushedTexture()
+    if pt then
+      pt:SetTexCoord(0.05, 0.95, 0.05, 0.95)
+    end
     mini:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     mini:SetScript("OnClick", function(_, button)
+      if miniDragged then
+        miniDragged = false
+        return
+      end
       if button == "RightButton" then
         TP.UI.ShowTab("welcome")
       else
@@ -1770,12 +1920,15 @@ function TP.UI.Init()
     mini:SetScript("OnEnter", function(self)
       GameTooltip:SetOwner(self, "ANCHOR_LEFT")
       GameTooltip:AddLine("Haven", 1, 0.82, 0.22)
-      GameTooltip:AddLine("/pact  ·  Right-click Welcome", 0.8, 0.8, 0.8)
+      GameTooltip:AddLine("Drag to move · Left /pact · Right Welcome", 0.8, 0.8, 0.8)
       GameTooltip:Show()
     end)
     mini:SetScript("OnLeave", function()
       GameTooltip:Hide()
     end)
+    if TP.Util then
+      TP.Util.HookItemLinks()
+    end
     TP.UI.ApplyMinimap()
   end)
 

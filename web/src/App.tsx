@@ -194,17 +194,16 @@ export default function App() {
     <div className="mx-auto flex min-h-screen max-w-5xl flex-col px-4 py-6 sm:px-6 sm:py-10">
       <header className="mb-6 flex flex-col gap-5 sm:mb-8 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-4">
-          <div className="tabard-frame relative shrink-0 overflow-hidden rounded-lg bg-panel">
+          <div className="tabard-frame relative shrink-0 overflow-hidden rounded-lg bg-panel ring-1 ring-gold/35">
             <img
-              src="/tabard.png"
-              alt="Guild tabard with gold spade crest"
-              className="h-24 w-20 object-cover object-[center_20%] sm:h-28 sm:w-24"
+              src="/spade.png"
+              alt="Haven gold spade crest"
+              className="h-24 w-24 object-cover sm:h-28 sm:w-28"
             />
-            <div className="pointer-events-none absolute inset-0 ring-1 ring-inset ring-gold/30" />
           </div>
           <div>
             <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.22em] text-gold">
-              <SpadeIcon className="size-3.5 text-gold" />
+              <img src="/spade.png" alt="" className="size-4 rounded-sm object-cover" />
               Haven
             </p>
             <h1 className="font-display text-4xl font-semibold tracking-tight text-ink sm:text-5xl">

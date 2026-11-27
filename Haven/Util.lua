@@ -1,0 +1,69 @@
+Haven = Haven or {}
+local TP = Haven
+TP.Util = {}
+
+local CLASS_COLORS = RAID_CLASS_COLORS
+  or {
+    WARRIOR = { r = 0.78, g = 0.61, b = 0.43 },
+    PALADIN = { r = 0.96, g = 0.55, b = 0.73 },
+    HUNTER = { r = 0.67, g = 0.83, b = 0.45 },
+    ROGUE = { r = 1.0, g = 0.96, b = 0.41 },
+    PRIEST = { r = 1.0, g = 1.0, b = 1.0 },
+    SHAMAN = { r = 0.0, g = 0.44, b = 0.87 },
+    MAGE = { r = 0.41, g = 0.8, b = 0.94 },
+    WARLOCK = { r = 0.58, g = 0.51, b = 0.79 },
+    DRUID = { r = 1.0, g = 0.49, b = 0.04 },
+  }
+
+function TP.Util.ClassColor(classFile)
+  if not classFile then
+    return 0.95, 0.78, 0.20
+  end
+  local c = CLASS_COLORS[classFile]
+  if c then
+    return c.r or c[1], c.g or c[2], c.b or c[3]
+  end
+  return 0.93, 0.90, 0.84
+end
+
+function TP.Util.ColoredName(playerKey, classFile)
+  local short = TP.ShortName(playerKey)
+  local r, g, b = TP.Util.ClassColor(classFile)
+  return string.format("|cff%02x%02x%02x%s|r", r * 255, g * 255, b * 255, short)
+end
+
+-- Keep WoW item links intact while trimming plain text.
+function TP.Util.TrimItem(text, maxLen)
+  text = tostring(text or ""):gsub("^%s+", ""):gsub("%s+$", "")
+  maxLen = maxLen or 180
+  if text:find("|Hitem:", 1, true) then
+    return text:sub(1, math.min(#text, 255))
+  end
+  return text:sub(1, maxLen)
+end
+
+function TP.Util.PlainItemName(text)
+  text = tostring(text or "")
+  local name = text:match("%[(.-)%]")
+  if name and name ~= "" then
+    return name
+  end
+  return text
+end
+
+function TP.Util.HookItemLinks()
+  if TP._itemLinkHooked then
+    return
+  end
+  TP._itemLinkHooked = true
+  local prev = ChatEdit_InsertLink
+  if not prev then
+    return
+  end
+  function ChatEdit_InsertLink(text)
+    if TP.UI and TP.UI.TryInsertItemLink and TP.UI.TryInsertItemLink(text) then
+      return true
+    end
+    return prev(text)
+  end
+end

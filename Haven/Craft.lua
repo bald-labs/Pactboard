@@ -16,7 +16,7 @@ function TP.Craft.List()
 end
 
 function TP.Craft.Post(item, matsReady, note)
-  item = tostring(item or ""):gsub("^%s+", ""):gsub("%s+$", "")
+  item = TP.Util and TP.Util.TrimItem(item, 180) or tostring(item or ""):gsub("^%s+", ""):gsub("%s+$", "")
   if item == "" then
     TP.Print("Craft request needs an item name or link.")
     return
@@ -24,7 +24,7 @@ function TP.Craft.Post(item, matsReady, note)
   TP.EnsureDB()
   local entry = {
     id = TP.GenerateId("craft"),
-    item = item:sub(1, 100),
+    item = item,
     requester = TP.PlayerKey(),
     matsReady = matsReady and true or false,
     note = tostring(note or ""):sub(1, 120),
@@ -33,9 +33,10 @@ function TP.Craft.Post(item, matsReady, note)
     created = TP.Now(),
   }
   table.insert(TP.db.crafts, 1, entry)
-  TP.Print("Craft requested: " .. entry.item)
+  local shown = (TP.Util and TP.Util.PlainItemName(entry.item)) or entry.item
+  TP.Print("Craft requested: " .. shown)
   if TP.Settings and TP.Settings.Get("announceGuild") and TP.Roster and TP.Roster.Announce then
-    TP.Roster.Announce(string.format("[Haven] Craft needed: %s — /pact craft", entry.item))
+    TP.Roster.Announce(string.format("[Haven] Craft needed: %s — /pact craft", shown))
   end
   if TP.Comm then TP.Comm.BroadcastCraft(entry) end
   if TP.UI then TP.UI.Refresh() end
@@ -47,12 +48,15 @@ function TP.Craft.Claim(id)
     if c.id == id and c.status == "open" then
       c.status = "claimed"
       c.crafter = TP.PlayerKey()
-      TP.Print("Claimed craft: " .. c.item)
-      if c.requester and c.requester ~= TP.PlayerKey() and TP.Roster then
-        TP.Roster.Whisper(
-          c.requester,
-          string.format("[Haven] I claimed your craft: %s", c.item)
-        )
+      local shown = (TP.Util and TP.Util.PlainItemName(c.item)) or c.item
+      TP.Print("Claimed craft: " .. shown)
+      if c.requester and c.requester ~= TP.PlayerKey() then
+        if TP.Roster then
+          TP.Roster.Whisper(c.requester, string.format("[Haven] I claimed your craft: %s", shown))
+        end
+        if TP.Comm and TP.Comm.BroadcastAlert then
+          TP.Comm.BroadcastAlert("craft", c.requester, shown, c.crafter)
+        end
       end
       if TP.Comm then TP.Comm.BroadcastCraft(c) end
       if TP.UI then TP.UI.Refresh() end
