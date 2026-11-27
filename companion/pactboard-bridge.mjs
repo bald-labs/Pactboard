@@ -33,6 +33,7 @@ const DEFAULTS = {
   memberRoleId: "",
   pendingRoleId: "",
   verifyPrefix: "!pact",
+  verifySecret: "MercPactVerify",
 };
 
 function loadJson(file, fallback) {
@@ -132,11 +133,44 @@ async function discordApi(cfg, method, apiPath, body) {
   return res.json();
 }
 
+const VERIFY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+/** Must match Pactboard Discord.MakeVerifyCode exactly. */
+function makeVerifyCode(secret, shortName, day) {
+  const s = `${String(secret || "MercPactVerify")}|${String(shortName || "")}|${day}`.toUpperCase();
+  let h = 0;
+  for (let i = 0; i < s.length; i++) {
+    h = (h * 33 + s.charCodeAt(i)) % 2147483647;
+  }
+  let out = "";
+  for (let i = 0; i < 6; i++) {
+    const idx = h % VERIFY_ALPHABET.length;
+    out += VERIFY_ALPHABET[idx];
+    h = Math.floor(h / VERIFY_ALPHABET.length);
+    if (h < 1) h = (h + 2147483647) % 2147483647;
+  }
+  return out;
+}
+
+function dayBucket(ts = Date.now()) {
+  return Math.floor(ts / 86400000);
+}
+
 function parseVerifyContent(content) {
-  // VERIFY|CODE|Name-Realm|Short
+  // VERIFY|CODE|Name-Realm|Short  (optional webhook notice from addon queue)
   const m = String(content || "").match(/^VERIFY\|([A-Z0-9]+)\|([^|]+)\|([^|]+)$/i);
   if (!m) return null;
   return { code: m[1].toUpperCase(), key: m[2], short: m[3] };
+}
+
+function codeValid(cfg, shortName, code) {
+  const want = String(code || "").toUpperCase();
+  const secret = cfg.verifySecret || "MercPactVerify";
+  const today = dayBucket();
+  for (const day of [today, today - 1, today + 1]) {
+    if (makeVerifyCode(secret, shortName, day) === want) return true;
+  }
+  return false;
 }
 
 async function postDiscord(webhookUrl, entry, username, dryRun) {
@@ -251,13 +285,11 @@ async function applyRoles(cfg, userId, dryRun) {
 
 async function pollVerifyChannel(cfg, state) {
   if (!botConfigured(cfg)) return { matched: 0 };
-  const pending = state.pendingVerifies || {};
-  if (Object.keys(pending).length === 0) return { matched: 0 };
 
   const messages = await discordApi(
     cfg,
     "GET",
-    `/channels/${cfg.verifyChannelId}/messages?limit=30`,
+    `/channels/${cfg.verifyChannelId}/messages?limit=40`,
   );
   let matched = 0;
   const prefix = (cfg.verifyPrefix || "!pact").toLowerCase();
@@ -265,16 +297,34 @@ async function pollVerifyChannel(cfg, state) {
 
   for (const msg of messages || []) {
     if (!msg?.id || state.handledMessageIds[msg.id]) continue;
+    if (msg.author?.bot) continue;
     const content = String(msg.content || "").trim();
     const lower = content.toLowerCase();
     if (!lower.startsWith(prefix)) continue;
-    const code = content.slice(prefix.length).trim().split(/\s+/)[0]?.toUpperCase();
-    if (!code || !pending[code]) continue;
 
-    const row = pending[code];
+    // !pact Name CODE   (preferred — works for every addon user)
+    // !pact CODE        (legacy queue-based)
+    const rest = content.slice(prefix.length).trim();
+    const parts = rest.split(/\s+/).filter(Boolean);
+    let shortName = null;
+    let code = null;
+    if (parts.length >= 2) {
+      shortName = parts[0];
+      code = parts[1].toUpperCase();
+    } else if (parts.length === 1) {
+      code = parts[0].toUpperCase();
+      const pending = state.pendingVerifies || {};
+      const row = pending[code];
+      if (row) shortName = row.short;
+    }
+    if (!code || !shortName) continue;
+    if (!codeValid(cfg, shortName, code)) {
+      continue;
+    }
+
     try {
       await applyRoles(cfg, msg.author.id, cfg.dryRun);
-      const reply = `Verified **${row.short}** ↔ <@${msg.author.id}>. Welcome to Mercenary Pact.`;
+      const reply = `Verified **${shortName}** ↔ <@${msg.author.id}>. Welcome to Mercenary Pact.`;
       if (!cfg.dryRun) {
         await discordApi(cfg, "POST", `/channels/${cfg.verifyChannelId}/messages`, {
           content: reply,
@@ -284,15 +334,14 @@ async function pollVerifyChannel(cfg, state) {
         console.log("[dry-run]", reply);
       }
       state.handledMessageIds[msg.id] = Date.now();
-      delete state.pendingVerifies[code];
+      if (state.pendingVerifies) delete state.pendingVerifies[code];
       matched += 1;
-      console.log(`Verified ${row.short} → Discord ${msg.author.username} (${msg.author.id})`);
+      console.log(`Verified ${shortName} → Discord ${msg.author.username} (${msg.author.id})`);
     } catch (err) {
       console.error("Verify failed:", err.message || err);
     }
   }
 
-  // prune handled ids
   for (const [id, at] of Object.entries(state.handledMessageIds)) {
     if (Date.now() - at > 7 * 86400000) delete state.handledMessageIds[id];
   }
@@ -301,14 +350,14 @@ async function pollVerifyChannel(cfg, state) {
 
 async function tick(cfg, state) {
   const luaPath = findSavedVariablesLua(cfg);
-  if (!luaPath) {
-    return { ok: false, reason: "Pactboard.lua not found — set wowDir or savedVariablesPath" };
+  let queue = [];
+  let svWebhook = "";
+  if (luaPath) {
+    const lua = fs.readFileSync(luaPath, "utf8");
+    ({ queue, webhook: svWebhook } = parseDiscordQueue(lua));
+    await ingestVerifyQueue(cfg, state, queue);
   }
-  const lua = fs.readFileSync(luaPath, "utf8");
-  const { queue, webhook: svWebhook } = parseDiscordQueue(lua);
   const webhookUrl = cfg.webhookUrl || svWebhook;
-
-  await ingestVerifyQueue(cfg, state, queue);
 
   let posted = 0;
   if (webhookUrl) {
@@ -332,8 +381,10 @@ async function tick(cfg, state) {
         delete state.sent[id];
       }
     }
-  } else if (!botConfigured(cfg)) {
-    return { ok: false, reason: "No webhookUrl / botToken — set companion/config.json" };
+  } else if (!botConfigured(cfg) && !webhookUrl) {
+    return { ok: false, reason: "Set botToken (+ role/channel IDs) and/or webhookUrl in config.json" };
+  } else if (!luaPath && botConfigured(cfg)) {
+    // Verify-only mode: no wowDir needed — every member verifies via !pact Name CODE
   }
 
   let verified = 0;
@@ -362,8 +413,10 @@ async function main() {
   console.log(`  poll ${cfg.pollMs}ms · dryRun=${!!cfg.dryRun}`);
   if (cfg.webhookUrl) console.log("  webhook: (from config.json)");
   else console.log("  webhook: (will use in-game /pact bridge <url> if set)");
-  if (botConfigured(cfg)) console.log("  verify bot: ON · !pact CODE in verify channel");
-  else console.log("  verify bot: OFF (set botToken, guildId, verifyChannelId, memberRoleId)");
+  if (botConfigured(cfg)) {
+    console.log("  verify bot: ON · members paste !pact Name CODE (no wowDir required)");
+    console.log(`  verifySecret: ${(cfg.verifySecret || "MercPactVerify").slice(0, 4)}…`);
+  } else console.log("  verify bot: OFF (set botToken, guildId, verifyChannelId, memberRoleId)");
 
   const loop = async () => {
     try {

@@ -441,7 +441,7 @@ local function replyToSyncReq()
   end
 
   local live = TP.Profile and TP.Profile.Live() or {}
-  for _, key in ipairs({ "discordInvite", "tagline", "craftPolicy", "tradePolicy", "guildName" }) do
+  for _, key in ipairs({ "discordInvite", "verifySecret", "tagline", "craftPolicy", "tradePolicy", "guildName" }) do
     if live[key] and tostring(live[key]) ~= "" then
       send(string.format("PROF;%s;%d;%s", key, live._updated or 0, enc(tostring(live[key]):sub(1, 160))))
     end

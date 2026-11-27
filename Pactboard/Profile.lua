@@ -7,6 +7,7 @@ local DEFAULT_KEYS = {
   "tagline",
   "discordInvite",
   "discordLabel",
+  "verifySecret",
   "craftPolicy",
   "tradePolicy",
 }

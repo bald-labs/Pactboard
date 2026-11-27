@@ -6,6 +6,10 @@ TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
+  ["3.6.1"] = {
+    "Discord verify works for every member — paste !pact Name CODE (no /reload / wowDir)",
+    "One companion bot for the guild; shared verifySecret on Lead",
+  },
   ["3.6.0"] = {
     "Discord Verify button — paste !pact CODE in Discord; companion bot assigns Mercenary Pact / clears Pending Verify",
     "Guild tenure + offline duration for officers · optional days-in-guild gates on ranks (Lead)",

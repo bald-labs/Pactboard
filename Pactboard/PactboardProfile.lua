@@ -11,6 +11,8 @@ PactboardProfile = {
 
   discordInvite = "https://discord.gg/NftGBw9r",
   discordLabel = "Discord",
+  -- Must match companion/config.json verifySecret. Officers can change on Lead (syncs to guild).
+  verifySecret = "MercPactVerify",
 
   craftPolicy = "Mats unless the crafter offers otherwise. Tips welcome, never required.",
   tradePolicy = "Members first. Mark Free to guild when you can.",

@@ -201,18 +201,54 @@ function TP.Discord.Test()
   return entry
 end
 
-local function randomCode()
-  local alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+local ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+local function verifySecret()
+  local profile = (TP.Profile and TP.Profile.Get and TP.Profile.Get()) or PactboardProfile or {}
+  local s = tostring(profile.verifySecret or cfg().verifySecret or "MercPactVerify")
+  s = s:gsub("^%s+", ""):gsub("%s+$", "")
+  if s == "" then
+    s = "MercPactVerify"
+  end
+  return s
+end
+
+local function dayBucket(ts)
+  return math.floor((ts or TP.Now()) / 86400)
+end
+
+--- Must match companion makeVerifyCode() exactly.
+function TP.Discord.MakeVerifyCode(shortName, day)
+  shortName = tostring(shortName or ""):gsub("%s+", "")
+  if shortName == "" then
+    return nil
+  end
+  day = tonumber(day) or dayBucket()
+  local s = string.upper(verifySecret() .. "|" .. shortName .. "|" .. tostring(day))
+  local h = 0
+  for i = 1, #s do
+    h = (h * 33 + string.byte(s, i)) % 2147483647
+  end
   local out = {}
   for i = 1, 6 do
-    local idx = math.random(1, #alphabet)
-    out[i] = alphabet:sub(idx, idx)
+    local idx = (h % #ALPHABET) + 1
+    out[i] = ALPHABET:sub(idx, idx)
+    h = math.floor(h / #ALPHABET)
+    if h < 1 then
+      h = (h + 2147483647) % 2147483647
+    end
   end
   return table.concat(out)
 end
 
---- Start Discord character verify. Player then pastes the code in #verify.
---- Companion bot assigns Mercenary Pact role and removes Pending Verify.
+function TP.Discord.VerifyCommand(shortName, code)
+  shortName = TP.ShortName(shortName or TP.PlayerKey())
+  code = code or TP.Discord.MakeVerifyCode(shortName)
+  return string.format("!pact %s %s", shortName, code)
+end
+
+--- Start Discord character verify. Works for every member — no /reload, no wowDir.
+--- Paste "!pact Name CODE" in #get-verified; the always-on companion bot flips roles.
 function TP.Discord.StartVerify()
   local d = cfg()
   local me = TP.PlayerKey()
@@ -220,39 +256,35 @@ function TP.Discord.StartVerify()
     TP.Print("Could not read your character name yet — try again in a moment.")
     return nil
   end
-  local code = randomCode()
   local short = TP.ShortName(me)
+  local code = TP.Discord.MakeVerifyCode(short)
+  local cmd = TP.Discord.VerifyCommand(short, code)
   d.verify = d.verify or {}
   d.verify.pendingCode = code
   d.verify.pendingKey = me
   d.verify.pendingAt = TP.Now()
   d.verify.linked = d.verify.linked or {}
 
-  local line = string.format(
-    "VERIFY|%s|%s|%s",
-    code,
-    me,
-    short
-  )
-  enqueue("verify", line, {
+  -- Optional notice for webhook dashboards (not required for the bot to work)
+  enqueue("verify", string.format("VERIFY|%s|%s|%s", code, me, short), {
     title = "Character verify",
-    description = string.format("%s started Discord verify. Code `%s`", short, code),
+    description = string.format("%s — paste `%s` in #get-verified", short, cmd),
     color = 0x5865f2,
   })
 
-  local instruct = string.format(
-    "Discord verify code: |cffffd100%s|r\nIn your guild Discord verify channel, type:\n|cffffff00!pact %s|r\nThen |cffffff00/reload|r so the companion can pick it up.",
-    code,
-    code
+  TP.Print(
+    string.format(
+      "Discord verify — paste this in |cffffd100#get-verified|r:\n|cffffff00%s|r",
+      cmd
+    )
   )
-  TP.Print(instruct)
   if StaticPopup_Show and StaticPopupDialogs then
     StaticPopupDialogs["PACTBOARD_VERIFY"] = StaticPopupDialogs["PACTBOARD_VERIFY"]
       or {
         text = "%s",
         button1 = OKAY,
         hasEditBox = true,
-        editBoxWidth = 280,
+        editBoxWidth = 320,
         timeout = 0,
         whileDead = true,
         hideOnEscape = true,
@@ -275,14 +307,14 @@ function TP.Discord.StartVerify()
       }
     StaticPopup_Show(
       "PACTBOARD_VERIFY",
-      "Paste this in Discord verify:\n!pact " .. code,
+      "Paste in Discord #get-verified:",
       nil,
-      "!pact " .. code
+      cmd
     )
   end
   if CopyToClipboard then
-    CopyToClipboard("!pact " .. code)
-    TP.Print("Copied |cffffff00!pact " .. code .. "|r to clipboard.")
+    CopyToClipboard(cmd)
+    TP.Print("Copied to clipboard.")
   end
   if TP.UI and TP.UI.Refresh then
     TP.UI.Refresh()

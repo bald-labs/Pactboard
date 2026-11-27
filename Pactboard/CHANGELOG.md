@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.6.1
+- Discord verify is guild-wide: shared secret codes (`!pact Name CODE`); one always-on companion bot; no per-player wowDir
+- Lead: Discord verify secret field (must match companion config)
+
 ## 3.6.0
 - Discord character verify: in-addon button → `!pact CODE` in Discord; companion bot adds Mercenary Pact role, removes Pending Verify
 - Guild tenure tracking (first seen + officer-set days) and offline duration on Atlas/Week

@@ -1335,7 +1335,7 @@ local function renderWelcome()
   vBtn:Show()
   bump(28)
   addText(
-    "Verify links this character to Discord (companion bot assigns Mercenary Pact / clears Pending Verify).",
+    "Verify: paste !pact Name CODE in #get-verified — bot assigns Mercenary Pact / clears Pending Verify.",
     "GameFontDisableSmall",
     MUTED
   )
@@ -1507,11 +1507,17 @@ local function renderSettings()
   if TP.Discord and TP.Discord.VerifyStatus then
     vStatus, vDetail = TP.Discord.VerifyStatus()
   end
-  local vBody = "Click Verify, /reload, then paste !pact CODE in Discord #verify.\nCompanion bot assigns Mercenary Pact and removes Pending Verify."
+  local vBody =
+    "Click Verify, then paste !pact Name CODE in Discord #get-verified.\nWorks for every member — one companion bot stays online."
   if vStatus == "verified" then
     vBody = "This character is marked verified in Pactboard."
   elseif vStatus == "pending" then
-    vBody = "Pending code |cffffd100" .. tostring(vDetail) .. "|r — paste !pact " .. tostring(vDetail) .. " in Discord, after /reload."
+    local me = TP.ShortName(TP.PlayerKey())
+    vBody = "Paste in #get-verified: |cffffff00!pact "
+      .. me
+      .. " "
+      .. tostring(vDetail)
+      .. "|r"
   end
   addCard({
     title = vStatus == "verified" and "Discord linked" or "Link this character",
@@ -2633,6 +2639,12 @@ local function renderLead()
   field("Guild name", "guildName", 380)
   field("Tagline", "tagline", 380)
   field("Discord invite URL", "discordInvite", 380)
+  field("Discord verify secret", "verifySecret", 380)
+  addText(
+    "Must match companion config.json verifySecret. Same for all members.",
+    "GameFontDisableSmall",
+    MUTED
+  )
   field("Craft policy", "craftPolicy", 380)
   field("Trade policy", "tradePolicy", 380)
 
