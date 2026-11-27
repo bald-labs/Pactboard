@@ -1,89 +1,75 @@
 # Guildhaven
 
-Premier private guild addon for World of Warcraft: **Atlas**, **Craft**, **Trade**, **Welcome**, and **This Week** — with **contribution-based rank-ups**.
+Functional World of Warcraft **guild desk** addon for CurseForge / WowUp / manual install.
 
-Discord can keep voice and scheduling. Haven is the in-game guild desk.
+**Welcome · Atlas · Craft · Trade · This Week** — contribution ranks, Discord invite, officer promotes.
 
-A browser preview of the desk lives in [`web/`](web/) (`npm run dev` there). Discord invite: https://discord.gg/NftGBw9r
+Web preview (sample data): see [`web/`](web/).
 
-## Leader rule
+## Install (players)
 
-**More activity and contribution = rank up.**
+### CurseForge / WowUp
+1. Create/publish the project on CurseForge (officers — see below).
+2. Install **Guildhaven** with the CurseForge app or WowUp.
+3. `/reload` or restart the client.
+4. Type `/guildhaven` or `/gh`.
 
-Lifetime scoreboard points (and lifetime totals) come from:
+### Manual zip
+1. Copy the `Guildhaven/` folder into:
+   - Retail: `World of Warcraft/_retail_/Interface/AddOns/`
+   - Classic Era: `World of Warcraft/_classic_era_/Interface/AddOns/`
+   - (Same pattern for Cata / MoP clients.)
+2. Folder must be named exactly `Guildhaven` and contain `Guildhaven.toc`.
+3. Enable it on the character select AddOns screen if needed.
 
-| Action | Default points |
+## What it does
+
+| Tab | Purpose |
 | --- | --- |
-| Craft fulfilled | +3 |
-| Free-to-guild trade completed | +2 |
-| Priced trade completed | +1 |
-| Officer bonus (`/gh bonus`) | custom |
+| **Welcome** | Guild guide + Discord (opens first by default) |
+| **Atlas** | Mains / alts so credit sticks to the person |
+| **Craft** | Request / claim / complete crafts → contribution |
+| **Trade** | BoE / mat listings → contribution (Free to guild pays more) |
+| **This Week** | Standings, lifetime rank progress, officer **Promote** |
 
-Cross a lifetime threshold → unlock the next Haven rank → officers promote from the **This Week** tab (or `/gh promote Name`).
+Leader rule: **more activity and contribution = rank up.**
 
-## Install
+Discord button copies `https://discord.gg/NftGBw9r`.
 
-1. Copy this folder into `World of Warcraft/_retail_/Interface/AddOns/Guildhaven/`  
-   (or your Classic client’s `Interface/AddOns/Guildhaven/`).
-2. Restart the client (or `/reload`).
-3. Type `/guildhaven` or `/gh`.
+## Commands
 
-The folder name must be `Guildhaven` (matching `Guildhaven.toc`).
-
-## First officer setup
-
-Edit `GuildProfile.lua` before distributing:
-
-- `guildName`, `tagline`, welcome pages
-- `discordInvite` — your `https://discord.gg/...` link (powers the Discord button)
-- `craftPolicy` / `tradePolicy`
-- `weekWeights` — point values
-- `ranks` — ladder names, `minLifetime` thresholds, optional `blizzardIndex` mapping to your real guild ranks
-
-Redistribute the zip whenever you change the profile so everyone stays aligned.
-
-### Example rank ladder (defaults)
-
-| Rank | Lifetime |
+| Command | Action |
 | --- | --- |
-| Recruit | 0 |
-| Member | 25 |
-| Regular | 75 |
-| Veteran | 150 |
-| Elite | 300 |
-| Core | 500 |
+| `/guildhaven` `/gh` `/haven` | Open desk |
+| `/gh welcome\|atlas\|craft\|trade\|week` | Jump to tab |
+| `/gh discord` | Copy Discord invite |
+| `/gh bonus Name 5 [reason]` | Officer contribution bonus |
+| `/gh promote Name` | Officer: apply earned rank |
+| `/gh resetweek` | Officer: clear weekly board (lifetime kept) |
 
-Tune numbers to how hard your guild plays. Map `blizzardIndex` to **your** roster ranks (safe cap via `promoteMaxBlizzardIndex`).
+## Officer setup
 
-## Member commands
+1. Edit `Guildhaven/GuildProfile.lua` — guild name, policies, rank thresholds, Discord, welcome pages.
+2. Align `blizzardIndex` values with your real guild ranks (or leave nil).
+3. Redistribute via CurseForge update or zip.
 
-| Command | What it does |
-| --- | --- |
-| `/guildhaven` / `/gh` | Open the desk |
-| `/gh atlas\|craft\|trade\|welcome\|week` | Jump to a tab |
-| `/gh discord` | Copy / show the guild Discord invite |
-| `/haven` | Alias (from profile) |
+## Publish to CurseForge (maintainers)
 
-## Officer commands
+1. Create an addon project on [CurseForge](https://www.curseforge.com/) (WoW).
+2. Set `## X-Curse-Project-ID:` in `Guildhaven/Guildhaven.toc` to your project id.
+3. Add repo secret `CF_API_KEY` (CurseForge API token).
+4. Tag a release, e.g. `git tag 1.1.0 && git push origin 1.1.0`  
+   — GitHub Action **Package Addon** runs BigWigs packager (`-d Guildhaven`) and uploads.
 
-| Command | What it does |
-| --- | --- |
-| `/gh bonus Name 5 [reason]` | Grant contribution |
-| `/gh promote Name` | Mark promoted / apply mapped in-game rank |
-| `/gh resetweek` | Clear weekly board (lifetime kept) |
+Manual package without CI:
 
-## Tabs
+```bash
+# zip the folder players drop into AddOns
+cd Guildhaven/.. && zip -r Guildhaven-1.1.0.zip Guildhaven -x '*.DS_Store'
+```
 
-1. **Atlas** — mains/alts so credit sticks to the person  
-2. **Craft** — request / claim / complete (completion awards points)  
-3. **Trade** — list / claim / complete BoEs & mats  
-4. **Welcome** — your guild’s first-hour guide  
-5. **This Week** — standings, personal progress bar, promotion queue  
-
-## Privacy / distribution
-
-Designed as a **private guild addon** (zip or private CurseForge project), not a public one-size marketplace product. No external server; guild addon messages sync contribution snapshots.
+Upload that zip on the CurseForge project’s Files page.
 
 ## Version
 
-1.0.0
+**1.1.0** — see [CHANGELOG.md](CHANGELOG.md).

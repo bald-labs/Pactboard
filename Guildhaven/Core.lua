@@ -2,8 +2,25 @@ Guildhaven = Guildhaven or {}
 local GH = Guildhaven
 
 GH.ADDON_NAME = "Guildhaven"
-GH.VERSION = "1.0.0"
+GH.VERSION = "1.1.0"
 GH.PREFIX = "GHaven1"
+
+-- After() works even if C_Timer is missing on very old clients.
+function GH.After(seconds, fn)
+  if C_Timer and C_Timer.After then
+    C_Timer.After(seconds, fn)
+    return
+  end
+  local f = CreateFrame("Frame")
+  local elapsed = 0
+  f:SetScript("OnUpdate", function(self, e)
+    elapsed = elapsed + e
+    if elapsed >= seconds then
+      self:SetScript("OnUpdate", nil)
+      fn()
+    end
+  end)
+end
 
 local function trim(s)
   return (tostring(s or ""):gsub("^%s+", ""):gsub("%s+$", ""))

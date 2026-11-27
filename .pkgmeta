@@ -1,0 +1,11 @@
+package-as: Guildhaven
+
+ignore:
+  - web
+  - README.md
+  - CHANGELOG.md
+  - .github
+  - .pkgmeta
+  - .gitignore
+
+manual-changelog: CHANGELOG.md

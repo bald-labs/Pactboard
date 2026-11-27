@@ -2,12 +2,12 @@ Guildhaven = Guildhaven or {}
 local GH = Guildhaven
 GH.UI = {}
 
-local TAB_ORDER = { "atlas", "craft", "trade", "welcome", "week" }
+local TAB_ORDER = { "welcome", "atlas", "craft", "trade", "week" }
 local TAB_LABELS = {
+  welcome = "Welcome",
   atlas = "Atlas",
   craft = "Craft",
   trade = "Trade",
-  welcome = "Welcome",
   week = "This Week",
 }
 
@@ -600,7 +600,7 @@ function GH.UI.Toggle()
     frame:Hide()
   else
     frame:Show()
-    setTab(activeTab or "week")
+    setTab(activeTab or "welcome")
   end
 end
 
@@ -610,7 +610,7 @@ function GH.UI.Init()
   end
 
   frame = CreateFrame("Frame", "GuildhavenFrame", UIParent, "BasicFrameTemplateWithInset")
-  frame:SetSize(560, 520)
+  frame:SetSize(580, 540)
   frame:SetPoint("CENTER")
   frame:SetMovable(true)
   frame:EnableMouse(true)
@@ -622,29 +622,30 @@ function GH.UI.Init()
 
   frame.title = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   frame.title:SetPoint("TOP", frame, "TOP", 0, -4)
+  frame.title:SetTextColor(1, 0.82, 0.2)
 
   frame.subtitle = frame.Inset:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
   frame.subtitle:SetPoint("TOPLEFT", frame.Inset, "TOPLEFT", 10, -8)
-  frame.subtitle:SetTextColor(0.8, 0.8, 0.8)
+  frame.subtitle:SetTextColor(0.85, 0.82, 0.72)
 
   tabButtons = {}
-  local x = 10
+  local x = 8
   for _, id in ipairs(TAB_ORDER) do
     local btn = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-    btn:SetSize(84, 22)
+    btn:SetSize(86, 22)
     btn:SetPoint("TOPLEFT", frame.Inset, "TOPLEFT", x, -28)
     btn:SetText(TAB_LABELS[id])
     btn:SetScript("OnClick", function()
       setTab(id)
     end)
     tabButtons[id] = btn
-    x = x + 88
+    x = x + 90
   end
 
   -- Always-visible Discord invite button
   local discordBtn = CreateFrame("Button", nil, frame.Inset, "UIPanelButtonTemplate")
-  discordBtn:SetSize(80, 22)
-  discordBtn:SetPoint("TOPRIGHT", frame.Inset, "TOPRIGHT", -10, -28)
+  discordBtn:SetSize(78, 22)
+  discordBtn:SetPoint("TOPRIGHT", frame.Inset, "TOPRIGHT", -8, -28)
   discordBtn:SetText("Discord")
   discordBtn:SetScript("OnClick", function()
     GH.OpenDiscord()
@@ -652,10 +653,10 @@ function GH.UI.Init()
   discordBtn:SetScript("OnEnter", function(self)
     local url = GuildhavenProfile and GuildhavenProfile.discordInvite or ""
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-    GameTooltip:AddLine("Guild Discord")
+    GameTooltip:AddLine("Guild Discord", 1, 0.82, 0.2)
     GameTooltip:AddLine("Copy invite link", 0.8, 0.8, 0.8)
     if url ~= "" then
-      GameTooltip:AddLine(url, 0.35, 0.4, 0.95, true)
+      GameTooltip:AddLine(url, 0.9, 0.85, 0.5, true)
     end
     GameTooltip:Show()
   end)
@@ -669,29 +670,56 @@ function GH.UI.Init()
   content:SetPoint("BOTTOMRIGHT", frame.Inset, "BOTTOMRIGHT", -4, 4)
 
   paintHeader()
-  activeTab = "week"
+  activeTab = "welcome"
 
-  -- Minimap-style quick button near minimap if present
+  -- Minimap button
   local mini = CreateFrame("Button", "GuildhavenMinimapButton", Minimap or UIParent)
-  mini:SetSize(32, 32)
+  mini:SetSize(31, 31)
   mini:SetFrameStrata("MEDIUM")
+  mini:SetFrameLevel(8)
+  mini:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
   if Minimap then
-    mini:SetPoint("TOPLEFT", Minimap, "BOTTOMLEFT", 0, -4)
+    mini:SetPoint("TOPLEFT", Minimap, "BOTTOMLEFT", 2, -4)
   else
     mini:SetPoint("CENTER", UIParent, "CENTER", 200, 0)
   end
-  mini:SetNormalFontObject("GameFontNormal")
-  mini:SetText("GH")
-  mini:SetScript("OnClick", function()
-    GH.UI.Toggle()
+
+  local border = mini:CreateTexture(nil, "OVERLAY")
+  border:SetSize(53, 53)
+  border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+  border:SetPoint("TOPLEFT", mini, "TOPLEFT", 0, 0)
+
+  local bg = mini:CreateTexture(nil, "BACKGROUND")
+  bg:SetSize(20, 20)
+  bg:SetPoint("CENTER", mini, "CENTER", 0, 1)
+  bg:SetTexture("Interface\\Buttons\\WHITE8X8")
+  bg:SetVertexColor(0.05, 0.05, 0.05, 1)
+
+  local label = mini:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+  label:SetPoint("CENTER", mini, "CENTER", 0, 1)
+  label:SetText("|cffffd100♠|r")
+  local fontPath, _, fontFlags = label:GetFont()
+  if fontPath then
+    label:SetFont(fontPath, 14, fontFlags)
+  end
+
+  mini:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  mini:SetScript("OnClick", function(_, button)
+    if button == "RightButton" then
+      GH.UI.ShowTab("welcome")
+    else
+      GH.UI.Toggle()
+    end
   end)
   mini:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-    GameTooltip:AddLine("Guildhaven")
-    GameTooltip:AddLine("Open guild desk (/gh)", 0.8, 0.8, 0.8)
+    GameTooltip:AddLine("Guildhaven", 1, 0.82, 0.2)
+    GameTooltip:AddLine("Left-click: open desk (/gh)", 0.8, 0.8, 0.8)
+    GameTooltip:AddLine("Right-click: Welcome", 0.65, 0.65, 0.65)
     GameTooltip:Show()
   end)
   mini:SetScript("OnLeave", function()
     GameTooltip:Hide()
   end)
+  frame.minimapButton = mini
 end

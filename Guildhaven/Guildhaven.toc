@@ -1,0 +1,28 @@
+## Interface: 110200
+## Interface-Classic: 11507
+## Interface-Cata: 40402
+## Interface-MoP: 50500
+## Title: |cffffd100Guildhaven|r
+## Notes: Guild desk — Welcome, Atlas, Craft, Trade, and This Week with contribution ranks. /guildhaven
+## Author: Guildhaven
+## Version: 1.1.0
+## SavedVariables: GuildhavenDB
+## DefaultState: enabled
+## Category: Guild
+## X-Category: Guild
+## X-License: All Rights Reserved
+## X-Website: https://discord.gg/NftGBw9r
+## X-Curse-Project-ID: 0
+## X-Localizations: enUS
+
+GuildProfile.lua
+Core.lua
+DB.lua
+Comm.lua
+Atlas.lua
+Ranks.lua
+Craft.lua
+Trade.lua
+Welcome.lua
+Week.lua
+UI.lua

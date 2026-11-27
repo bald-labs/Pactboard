@@ -21,8 +21,8 @@ function GH.Welcome.MaybePrompt()
     return
   end
   -- Soft prompt once per character
-  C_Timer.After(5, function()
-    if not GuildhavenDB.settings.welcomeSeen[key] then
+  GH.After(5, function()
+    if GuildhavenDB and GuildhavenDB.settings and not GuildhavenDB.settings.welcomeSeen[key] then
       GH.Print("New here? Open the Welcome tab: |cffffff00/gh welcome|r")
     end
   end)
@@ -49,7 +49,7 @@ function GH.Welcome.OnSystemMessage(msg)
     local key = GH.PlayerKey()
     if key then
       GH.db.settings.welcomeSeen[key] = nil
-      C_Timer.After(3, function()
+      GH.After(3, function()
         GH.Print("Welcome to the guild — start with |cffffff00/gh welcome|r. Contribution earns rank.")
         if GH.UI then GH.UI.ShowTab("welcome") end
       end)
