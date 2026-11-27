@@ -76,6 +76,7 @@ export default function App() {
   const [craftItem, setCraftItem] = useState("");
   const [tradeItem, setTradeItem] = useState("");
   const [tradePrice, setTradePrice] = useState("Free to guild");
+  const [tradeDelivery, setTradeDelivery] = useState<"Meet" | "Mail" | "COD">("Meet");
   const [craftFilter, setCraftFilter] = useState<"open" | "active" | "mine" | "all">("open");
   const [tradeFilter, setTradeFilter] = useState<"open" | "active" | "mine" | "all">("open");
   const [toast, setToast] = useState<string | null>(null);
@@ -181,12 +182,14 @@ export default function App() {
         item: tradeItem.trim(),
         seller: "You",
         price: tradePrice.trim() || "Free to guild",
+        delivery: tradeDelivery,
         status: "open",
       },
       ...prev,
     ]);
     setTradeItem("");
     setTradePrice("Free to guild");
+    setTradeDelivery("Meet");
     flash("Listing posted.");
   }
 
@@ -211,7 +214,7 @@ export default function App() {
             </h1>
             <p className="mt-1 max-w-xl text-ink-dim">{PROFILE.tagline}</p>
             <p className="mt-2 text-xs text-ink-mute">
-              Web preview · Haven 2.5 · sample data · Discord is live
+              Web preview · Haven 2.6 · sample data · Discord is live
             </p>
           </div>
         </div>
@@ -425,6 +428,17 @@ export default function App() {
                   </option>
                 ))}
               </select>
+              <select
+                value={tradeDelivery}
+                onChange={(e) =>
+                  setTradeDelivery(e.target.value as "Meet" | "Mail" | "COD")
+                }
+                className="w-full rounded-md border border-line bg-panel-2 px-3 py-2 text-sm outline-none ring-gold/40 sm:w-28 focus:ring-2"
+              >
+                <option value="Meet">Meet</option>
+                <option value="Mail">Mail</option>
+                <option value="COD">COD</option>
+              </select>
               <button
                 type="button"
                 onClick={postTrade}
@@ -461,11 +475,14 @@ export default function App() {
                     </p>
                     <p className="font-medium">
                       {t.item}{" "}
-                      <span className="text-sm font-normal text-ink-dim">({t.price})</span>
+                      <span className="text-sm font-normal text-ink-dim">
+                        ({t.price} · {t.delivery || "Meet"})
+                      </span>
                     </p>
                     <p className="text-xs text-ink-mute">
                       {t.seller}
                       {t.buyer ? ` → ${t.buyer}` : ""}
+                      {t.note ? ` · ${t.note}` : ""}
                     </p>
                   </div>
                   <div className="flex gap-2">

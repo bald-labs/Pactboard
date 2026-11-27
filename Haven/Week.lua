@@ -69,6 +69,48 @@ function TP.Week.Reset()
   if TP.UI then TP.UI.Refresh() end
 end
 
+function TP.Week.Digest()
+  if not IsInGuild() then
+    TP.Print("Not in a guild.")
+    return
+  end
+  local openC, claimedC, staleC = 0, 0, 0
+  for _, c in ipairs(TP.Craft.List() or {}) do
+    if c.status == "open" then
+      openC = openC + 1
+    elseif c.status == "claimed" then
+      claimedC = claimedC + 1
+    end
+    if TP.Util and TP.Util.IsStale(c.created, c.status) then
+      staleC = staleC + 1
+    end
+  end
+  local openT, claimedT, staleT = 0, 0, 0
+  for _, t in ipairs(TP.Trade.List() or {}) do
+    if t.status == "open" then
+      openT = openT + 1
+    elseif t.status == "claimed" then
+      claimedT = claimedT + 1
+    end
+    if TP.Util and TP.Util.IsStale(t.created, t.status) then
+      staleT = staleT + 1
+    end
+  end
+  local scores = TP.Week.Scores()
+  local top = scores[1] and TP.ShortName(scores[1].person) or "—"
+  TP.Roster.Announce(
+    string.format(
+      "[Haven] Digest · crafts %d open/%d claimed · trades %d open/%d claimed · stale %d · week lead %s",
+      openC,
+      claimedC,
+      openT,
+      claimedT,
+      staleC + staleT,
+      top
+    )
+  )
+end
+
 function TP.Week.ExportStandings(limit)
   if not IsInGuild() then
     TP.Print("Not in a guild.")

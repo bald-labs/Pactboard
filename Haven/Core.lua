@@ -2,7 +2,7 @@ Haven = Haven or {}
 local TP = Haven
 
 TP.ADDON_NAME = "Haven"
-TP.VERSION = "2.5.0"
+TP.VERSION = "2.6.0"
 
 BINDING_HEADER_HAVEN = "Haven"
 BINDING_NAME_HAVEN_TOGGLE = "Toggle Haven"
@@ -239,11 +239,19 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
       TP.Ranks.CheckSelfProgress(true)
     end
     TP.Print("Loaded v" .. TP.VERSION .. ". Type |cffffff00/pact|r")
+    if TP.WhatsNew and TP.WhatsNew.MaybeAnnounce then
+      TP.WhatsNew.MaybeAnnounce()
+    end
     if TP.Atlas and TP.Atlas.PendingForMe then
       local pending = TP.Atlas.PendingForMe()
       if #pending > 0 then
         TP.Print(string.format("%d alt link(s) waiting — |cffffff00/pact atlas|r", #pending))
       end
+    end
+    if IsInGuild() and TP.Comm and TP.Comm.RequestSync then
+      TP.After(3, function()
+        TP.Comm.RequestSync()
+      end)
     end
   elseif event == "PLAYER_GUILD_UPDATE" then
     if IsInGuild() and TP.Comm then
@@ -327,10 +335,40 @@ local function handleSlash(msg)
     TP.Week.ExportStandings(tonumber(rest) or 10)
     return
   end
+  if cmd == "digest" then
+    if TP.IsOfficer() or (TP.CanManagePact and TP.CanManagePact()) then
+      TP.Week.Digest()
+    else
+      TP.Print("Officers only.")
+    end
+    return
+  end
+  if cmd == "sync" or cmd == "resync" then
+    if TP.Comm and TP.Comm.RequestSync then
+      TP.Comm.RequestSync()
+      TP.Print("Requested guild sync.")
+      if TP.Comm.MarkSync then
+        TP.Comm.MarkSync()
+      end
+    end
+    return
+  end
+  if cmd == "purge" then
+    if not TP.IsOfficer() and not (TP.CanManagePact and TP.CanManagePact()) then
+      TP.Print("Officers only.")
+      return
+    end
+    TP.Util.Confirm("Purge done and stale crafts/trades?", function()
+      local n = (TP.Craft.Purge({ done = true, stale = true }) or 0)
+        + (TP.Trade.Purge({ done = true, stale = true }) or 0)
+      TP.Print("Board purge finished (" .. n .. " removed).")
+    end)
+    return
+  end
   if cmd == "help" then
     TP.Print("/pact · /pact welcome|atlas|craft|trade|week|lead|discord|settings")
     TP.Print("/pact bonus Name 5 · /pact promote Name · /pact verify Main Alt")
-    TP.Print("/pact announce · /pact export [n] — post standings to guild")
+    TP.Print("/pact announce · /pact export [n] · /pact digest · /pact sync · /pact purge")
     return
   end
   TP.Print("Unknown. Try /pact help")

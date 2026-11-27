@@ -9,6 +9,9 @@ local DEFAULTS = {
   compactCards = false,
   alertSound = true,
   alertToast = true,
+  staleDays = 7,
+  lastSeenVersion = "",
+  lastSyncAt = 0,
 }
 
 function TP.Settings.All()

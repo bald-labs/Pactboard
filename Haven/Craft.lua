@@ -115,3 +115,37 @@ function TP.Craft.Cancel(id)
     end
   end
 end
+
+-- Officers: remove done and/or stale open/claimed crafts.
+function TP.Craft.Purge(opts)
+  if not TP.IsOfficer() and not (TP.CanManagePact and TP.CanManagePact()) then
+    TP.Print("Officers only.")
+    return 0
+  end
+  opts = opts or { done = true, stale = true }
+  TP.EnsureDB()
+  local removed = 0
+  local keep = {}
+  for _, c in ipairs(TP.db.crafts) do
+    local drop = false
+    if opts.done and c.status == "done" then
+      drop = true
+    elseif opts.stale and TP.Util and TP.Util.IsStale(c.created, c.status) then
+      drop = true
+    end
+    if drop then
+      removed = removed + 1
+      if TP.Comm and TP.Comm.BroadcastCraftDel then
+        TP.Comm.BroadcastCraftDel(c.id)
+      end
+    else
+      table.insert(keep, c)
+    end
+  end
+  TP.db.crafts = keep
+  TP.Print(string.format("Purged %d craft(s).", removed))
+  if TP.UI then
+    TP.UI.Refresh()
+  end
+  return removed
+end

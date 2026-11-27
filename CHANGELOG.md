@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.6.0
+- Guild sync status + Resync (Welcome / Lead / `/pact sync`)
+- Optional notes on craft and trade posts
+- Trade delivery: Meet / Mail / COD
+- Stale badges + officer purge (`Lead` or `/pact purge`)
+- Specialty crafter hints; `/pact digest`; What's New on upgrade
+- Packaging script `scripts/package-haven.sh`
+
 ## 2.5.0
 - Claim toast banner + optional sound/toast toggles
 - Craft/Trade sort (Newest / Mine first / A–Z) + relative timestamps

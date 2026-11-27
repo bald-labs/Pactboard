@@ -1036,10 +1036,50 @@ local function renderWelcome()
     b:Show()
     bump(28)
   end
+  local lastSync = (TP.Comm and TP.Comm.LastSyncAt and TP.Comm.LastSyncAt()) or 0
+  local syncLabel = lastSync > 0 and ("Last sync · " .. (TP.Util.RelativeTime(lastSync) or "?"))
+    or "Last sync · never"
+  addCard({
+    title = "Guild sync",
+    body = syncLabel .. "\nPulls open crafts/trades and ranks from other Haven users.",
+    badge = lastSync > 0 and "OK" or "IDLE",
+    badgeColor = lastSync > 0 and GOOD or MUTED,
+    btn = "Resync",
+    onClick = function()
+      if TP.Comm and TP.Comm.RequestSync then
+        TP.Comm.RequestSync()
+        if TP.Comm.MarkSync then
+          TP.Comm.MarkSync()
+        end
+        TP.Print("Requested guild sync.")
+        TP.UI.Refresh()
+      end
+    end,
+  })
+
   toggleSetting("announceGuild", "set_announce", "Guild announce: ON", "Guild announce: OFF", 200)
   toggleSetting("showMinimap", "set_mini", "Minimap button: ON", "Minimap button: OFF", 200)
   toggleSetting("alertSound", "set_sound", "Claim sound: ON", "Claim sound: OFF", 180)
   toggleSetting("alertToast", "set_toast", "Claim toast: ON", "Claim toast: OFF", 180)
+
+  local staleDays = TP.Util and TP.Util.StaleDays() or 7
+  local staleBtn = btn("set_stale", "Stale after: " .. staleDays .. "d", 160)
+  staleBtn:ClearAllPoints()
+  staleBtn:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+  staleBtn:SetScript("OnClick", function()
+    local opts = {
+      { label = "3 days", value = 3 },
+      { label = "7 days", value = 7 },
+      { label = "14 days", value = 14 },
+      { label = "30 days", value = 30 },
+    }
+    openPicker(staleBtn, "Stale after", opts, function(value, label)
+      TP.Settings.Set("staleDays", value)
+      TP.Print("Stale threshold: " .. label)
+    end)
+  end)
+  staleBtn:Show()
+  bump(28)
 
   local defPick = getPick("defaultTab", 160, "Welcome")
   local tabNames = {
@@ -1348,9 +1388,16 @@ local function renderCraft()
           editBoxes.craftOther:Hide()
         end
       end
+      TP.UI.Refresh()
     end)
   end)
   craftPick:Show()
+  if picks.craftItem and picks.craftItem.value == "__other__" then
+    local other = getEdit("craftOther", 220)
+    other:ClearAllPoints()
+    other:SetPoint("TOPLEFT", craftPick, "BOTTOMLEFT", 0, -6)
+    other:Show()
+  end
 
   local matsPick = getPick("craftMats", 120, "Mats ready")
   if matsPick.value == nil then
@@ -1358,7 +1405,6 @@ local function renderCraft()
   end
   matsPick:ClearAllPoints()
   matsPick:SetPoint("LEFT", craftPick, "RIGHT", 8, 0)
-  -- One-click cycle — no typo, no extra menu
   matsPick:SetScript("OnClick", function()
     local cur = picks.craftMats and picks.craftMats.value
     if cur then
@@ -1385,14 +1431,35 @@ local function renderCraft()
     if mats == nil then
       mats = true
     end
-    TP.Craft.Post(item, mats, "")
+    local note = editBoxes.craftNote and editBoxes.craftNote.edit:GetText() or ""
+    TP.Craft.Post(item, mats, note)
     setPick("craftItem", nil, "Pick craft…")
     if editBoxes.craftOther then
       editBoxes.craftOther:Hide()
     end
+    if editBoxes.craftNote then
+      editBoxes.craftNote.edit:SetText("")
+    end
   end)
   req:Show()
   bump(34)
+
+  addText("Note (optional)", "GameFontDisableSmall", MUTED)
+  local craftNote = getEdit("craftNote", 360)
+  craftNote:ClearAllPoints()
+  craftNote:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+  craftNote:Show()
+  bump(30)
+
+  local hintItem = picks.craftItem and picks.craftItem.value
+  if hintItem and hintItem ~= "__other__" and TP.Atlas and TP.Atlas.CraftersForItem then
+    local names, tag = TP.Atlas.CraftersForItem(hintItem, 4)
+    if tag and #names > 0 then
+      addText("Likely " .. tag .. ": " .. table.concat(names, ", "), "GameFontHighlightSmall", GOOD)
+    elseif tag then
+      addText("Specialty " .. tag .. " — no Atlas tags yet.", "GameFontDisableSmall", MUTED)
+    end
+  end
   addText("Tip: shift-click an item to fill Other…", "GameFontDisableSmall", MUTED)
 
   addFilterRow("craft", {
@@ -1461,14 +1528,21 @@ local function renderCraft()
           .. " › "
           .. ((TP.Roster and TP.Roster.Colored and TP.Roster.Colored(c.crafter)) or TP.ShortName(c.crafter))
       end
+      if c.note and c.note ~= "" then
+        who = who .. "\n" .. c.note
+      end
       local ago = TP.Util and TP.Util.RelativeTime(c.created) or ""
+      local stale = TP.Util and TP.Util.IsStale(c.created, c.status)
       local meta = (c.matsReady and "Mats ready" or "Mats TBD") .. (ago ~= "" and (" · " .. ago) or "")
+      local badge = stale and "STALE" or string.upper(c.status)
+      local badgeColor = stale and WARN
+        or (c.status == "open" and GOOD or (c.status == "claimed" and WARN or MUTED))
       addCard({
         title = shown,
         body = who,
         meta = meta,
-        badge = string.upper(c.status),
-        badgeColor = c.status == "open" and GOOD or (c.status == "claimed" and WARN or MUTED),
+        badge = badge,
+        badgeColor = badgeColor,
         icon = TP.Util and TP.Util.ItemIcon(c.item),
         tipTitle = shown,
         tipItem = c.item,
@@ -1476,7 +1550,8 @@ local function renderCraft()
           .. "Requester: "
           .. TP.ShortName(c.requester)
           .. (c.crafter and ("\nCrafter: " .. TP.ShortName(c.crafter)) or "")
-          .. (ago ~= "" and ("\nPosted " .. ago) or ""),
+          .. (ago ~= "" and ("\nPosted " .. ago) or "")
+          .. (stale and "\nStale — consider canceling or Say" or ""),
         btn = label,
         onClick = handler,
         btn2 = label2,
@@ -1536,8 +1611,14 @@ local function renderTrade()
     end)
   end)
   itemPick:Show()
+  if picks.tradeItem and picks.tradeItem.value == "__other__" then
+    local other = getEdit("tradeOther", 180)
+    other:ClearAllPoints()
+    other:SetPoint("TOPLEFT", itemPick, "BOTTOMLEFT", 0, -6)
+    other:Show()
+  end
 
-  local pricePick = getPick("tradePrice", 130, "Free to guild")
+  local pricePick = getPick("tradePrice", 120, "Free to guild")
   if not pricePick.value then
     setPick("tradePrice", "Free to guild", "Free to guild")
   end
@@ -1550,28 +1631,59 @@ local function renderTrade()
   end)
   pricePick:Show()
 
-  local listBtn = btn("tradeList", "List", 70)
+  local delPick = getPick("tradeDelivery", 80, "Meet")
+  if not delPick.value then
+    setPick("tradeDelivery", "Meet", "Meet")
+  end
+  delPick:ClearAllPoints()
+  delPick:SetPoint("LEFT", pricePick, "RIGHT", 8, 0)
+  delPick:SetScript("OnClick", function(self)
+    openPicker(self, "Delivery", {
+      { label = "Meet", value = "Meet" },
+      { label = "Mail", value = "Mail" },
+      { label = "COD", value = "COD" },
+    }, function(value, label)
+      setPick("tradeDelivery", value, label)
+    end)
+  end)
+  delPick:Show()
+
+  local listBtn = btn("tradeList", "List", 64)
   listBtn:ClearAllPoints()
-  listBtn:SetPoint("LEFT", pricePick, "RIGHT", 8, 0)
+  listBtn:SetPoint("LEFT", delPick, "RIGHT", 8, 0)
   listBtn:SetScript("OnClick", function()
     local item = picks.tradeItem and picks.tradeItem.value
     if item == "__other__" then
       item = editBoxes.tradeOther and editBoxes.tradeOther.edit:GetText() or ""
     end
     local price = (picks.tradePrice and picks.tradePrice.value) or "Free to guild"
+    local delivery = (picks.tradeDelivery and picks.tradeDelivery.value) or "Meet"
+    local note = editBoxes.tradeNote and editBoxes.tradeNote.edit:GetText() or ""
     if not item or item == "" then
       TP.Print("Pick an item from the list.")
       return
     end
-    TP.Trade.Post(item, price, "")
+    TP.Trade.Post(item, price, note, delivery)
     setPick("tradeItem", nil, "Pick item…")
     setPick("tradePrice", "Free to guild", "Free to guild")
+    setPick("tradeDelivery", "Meet", "Meet")
     if editBoxes.tradeOther then
       editBoxes.tradeOther:Hide()
     end
+    if editBoxes.tradeNote then
+      editBoxes.tradeNote.edit:SetText("")
+    end
   end)
   listBtn:Show()
-  bump(40)
+  bump(34)
+
+  addText("Note (optional)", "GameFontDisableSmall", MUTED)
+  local tradeNote = getEdit("tradeNote", 360)
+  tradeNote:ClearAllPoints()
+  tradeNote:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+  tradeNote:Show()
+  bump(30)
+  addText("Delivery: Meet in world · Mail · COD", "GameFontDisableSmall", MUTED)
 
   addFilterRow("trade", {
     { "open", "Open" },
@@ -1607,8 +1719,16 @@ local function renderTrade()
         if t.seller == me then
           local sayFn = function()
             local shown = (TP.Util and TP.Util.PlainItemName(t.item)) or t.item
+            local delivery = (TP.Trade and TP.Trade.NormalizeDelivery and TP.Trade.NormalizeDelivery(t.delivery))
+              or t.delivery
+              or "Meet"
             TP.Roster.Announce(
-              string.format("[Haven] Trade: %s (%s) — /pact trade", shown, tostring(t.price or ""))
+              string.format(
+                "[Haven] Trade: %s (%s · %s) — /pact trade",
+                shown,
+                tostring(t.price or ""),
+                delivery
+              )
             )
           end
           if not label2 then
@@ -1636,14 +1756,24 @@ local function renderTrade()
           .. " › "
           .. ((TP.Roster and TP.Roster.Colored and TP.Roster.Colored(t.buyer)) or TP.ShortName(t.buyer))
       end
+      local delivery = (TP.Trade and TP.Trade.NormalizeDelivery and TP.Trade.NormalizeDelivery(t.delivery))
+        or t.delivery
+        or "Meet"
+      who = who .. " · " .. delivery
+      if t.note and t.note ~= "" then
+        who = who .. "\n" .. t.note
+      end
       local ago = TP.Util and TP.Util.RelativeTime(t.created) or ""
+      local stale = TP.Util and TP.Util.IsStale(t.created, t.status)
       local meta = tostring(t.price or "") .. (ago ~= "" and (" · " .. ago) or "")
+      local badge = stale and "STALE" or string.upper(t.status)
+      local badgeColor = stale and WARN or (t.status == "open" and GOOD or WARN)
       addCard({
         title = shown,
         body = who,
         meta = meta,
-        badge = string.upper(t.status),
-        badgeColor = t.status == "open" and GOOD or WARN,
+        badge = badge,
+        badgeColor = badgeColor,
         icon = TP.Util and TP.Util.ItemIcon(t.item),
         tipTitle = shown,
         tipItem = t.item,
@@ -1651,7 +1781,11 @@ local function renderTrade()
           .. TP.ShortName(t.seller)
           .. "\nPrice: "
           .. tostring(t.price)
-          .. (ago ~= "" and ("\nListed " .. ago) or ""),
+          .. "\nDelivery: "
+          .. delivery
+          .. (t.note and t.note ~= "" and ("\n" .. t.note) or "")
+          .. (ago ~= "" and ("\nListed " .. ago) or "")
+          .. (stale and "\nStale — cancel or Say" or ""),
         btn = label,
         onClick = handler,
         btn2 = label2,
@@ -1764,13 +1898,22 @@ local function renderWeek()
   end
 
   bump(6)
-  local exp = btn("exportWeek", "Post standings to guild", 180)
+  local exp = btn("exportWeek", "Post standings", 130)
   exp:ClearAllPoints()
   exp:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
   exp:SetScript("OnClick", function()
     TP.Week.ExportStandings(10)
   end)
   exp:Show()
+  if TP.IsOfficer() or (TP.CanManagePact and TP.CanManagePact()) then
+    local dig = btn("weekDigest", "Digest", 80)
+    dig:ClearAllPoints()
+    dig:SetPoint("LEFT", exp, "RIGHT", 8, 0)
+    dig:SetScript("OnClick", function()
+      TP.Week.Digest()
+    end)
+    dig:Show()
+  end
   bump(32)
   finish()
 end
@@ -1788,6 +1931,45 @@ local function renderLead()
   addText("Lead · " .. TP.Officers.RoleLabel(), "GameFontNormalLarge", GOLD)
   addText("Live settings sync to members on Haven.", "GameFontHighlight", CREAM)
   addRule()
+
+  addText("Board maintenance", "GameFontNormal", GOLD)
+  local purge = btn("leadPurge", "Purge done + stale", 160)
+  purge:ClearAllPoints()
+  purge:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+  purge:SetScript("OnClick", function()
+    TP.Util.Confirm("Remove done and stale crafts/trades for the guild?", function()
+      local n = (TP.Craft.Purge({ done = true, stale = true }) or 0)
+        + (TP.Trade.Purge({ done = true, stale = true }) or 0)
+      TP.Print("Purged " .. n .. " board row(s).")
+    end)
+  end)
+  purge:Show()
+  local digest = btn("leadDigest", "Post digest", 110)
+  digest:ClearAllPoints()
+  digest:SetPoint("LEFT", purge, "RIGHT", 8, 0)
+  digest:SetScript("OnClick", function()
+    TP.Week.Digest()
+  end)
+  digest:Show()
+  local syncLead = btn("leadSync", "Resync", 80)
+  syncLead:ClearAllPoints()
+  syncLead:SetPoint("LEFT", digest, "RIGHT", 8, 0)
+  syncLead:SetScript("OnClick", function()
+    if TP.Comm and TP.Comm.RequestSync then
+      TP.Comm.RequestSync()
+      if TP.Comm.MarkSync then
+        TP.Comm.MarkSync()
+      end
+      TP.Print("Requested guild sync.")
+    end
+  end)
+  syncLead:Show()
+  bump(32)
+  addText(
+    "Stale = open/claimed older than " .. ((TP.Util and TP.Util.StaleDays()) or 7) .. " days (Welcome setting).",
+    "GameFontDisableSmall",
+    MUTED
+  )
 
   local function field(label, key, width)
     addText(label, "GameFontNormalSmall", GOLD)

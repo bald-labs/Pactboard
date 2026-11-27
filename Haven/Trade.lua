@@ -15,7 +15,24 @@ function TP.Trade.List()
   return TP.db.trades
 end
 
-function TP.Trade.Post(item, price, note)
+local VALID_DELIVERY = { Mail = true, Meet = true, COD = true }
+
+function TP.Trade.NormalizeDelivery(v)
+  v = tostring(v or "Meet")
+  if VALID_DELIVERY[v] then
+    return v
+  end
+  local lower = v:lower()
+  if lower:find("mail", 1, true) then
+    return "Mail"
+  end
+  if lower:find("cod", 1, true) then
+    return "COD"
+  end
+  return "Meet"
+end
+
+function TP.Trade.Post(item, price, note, delivery)
   item = TP.Util and TP.Util.TrimItem(item, 180) or tostring(item or ""):gsub("^%s+", ""):gsub("%s+$", "")
   if item == "" then
     TP.Print("Trade needs an item name or link.")
@@ -29,15 +46,18 @@ function TP.Trade.Post(item, price, note)
     seller = TP.PlayerKey(),
     price = price,
     note = tostring(note or ""):sub(1, 120),
+    delivery = TP.Trade.NormalizeDelivery(delivery),
     status = "open", -- open | claimed | done
     buyer = nil,
     created = TP.Now(),
   }
   table.insert(TP.db.trades, 1, entry)
   local shown = (TP.Util and TP.Util.PlainItemName(entry.item)) or entry.item
-  TP.Print("Listed: " .. shown .. " (" .. entry.price .. ")")
+  TP.Print("Listed: " .. shown .. " (" .. entry.price .. ", " .. entry.delivery .. ")")
   if TP.Settings and TP.Settings.Get("announceGuild") and TP.Roster and TP.Roster.Announce then
-    TP.Roster.Announce(string.format("[Haven] Trade: %s (%s) — /pact trade", shown, entry.price))
+    TP.Roster.Announce(
+      string.format("[Haven] Trade: %s (%s · %s) — /pact trade", shown, entry.price, entry.delivery)
+    )
   end
   if TP.Comm then TP.Comm.BroadcastTrade(entry) end
   if TP.UI then TP.UI.Refresh() end
@@ -121,4 +141,37 @@ function TP.Trade.Cancel(id)
       return
     end
   end
+end
+
+function TP.Trade.Purge(opts)
+  if not TP.IsOfficer() and not (TP.CanManagePact and TP.CanManagePact()) then
+    TP.Print("Officers only.")
+    return 0
+  end
+  opts = opts or { done = true, stale = true }
+  TP.EnsureDB()
+  local removed = 0
+  local keep = {}
+  for _, t in ipairs(TP.db.trades) do
+    local drop = false
+    if opts.done and t.status == "done" then
+      drop = true
+    elseif opts.stale and TP.Util and TP.Util.IsStale(t.created, t.status) then
+      drop = true
+    end
+    if drop then
+      removed = removed + 1
+      if TP.Comm and TP.Comm.BroadcastTradeDel then
+        TP.Comm.BroadcastTradeDel(t.id)
+      end
+    else
+      table.insert(keep, t)
+    end
+  end
+  TP.db.trades = keep
+  TP.Print(string.format("Purged %d trade(s).", removed))
+  if TP.UI then
+    TP.UI.Refresh()
+  end
+  return removed
 end

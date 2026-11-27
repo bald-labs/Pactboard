@@ -92,6 +92,8 @@ export type TradeListing = {
   price: string;
   status: "open" | "claimed" | "done";
   buyer?: string;
+  delivery?: "Meet" | "Mail" | "COD";
+  note?: string;
 };
 
 export const INITIAL_CRAFTS: CraftRequest[] = [
@@ -127,6 +129,8 @@ export const INITIAL_TRADES: TradeListing[] = [
     seller: "Thalorin",
     price: "Free to guild",
     status: "open",
+    delivery: "Mail",
+    note: "SW mailbox OK",
   },
   {
     id: "t2",
@@ -135,6 +139,7 @@ export const INITIAL_TRADES: TradeListing[] = [
     price: "12g each",
     status: "claimed",
     buyer: "Mirae",
+    delivery: "Meet",
   },
   {
     id: "t3",
@@ -143,6 +148,7 @@ export const INITIAL_TRADES: TradeListing[] = [
     price: "Free to guild",
     status: "done",
     buyer: "Bram",
+    delivery: "COD",
   },
 ];
 

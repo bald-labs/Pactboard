@@ -349,3 +349,69 @@ end
 function TP.Atlas.ClaimAlt(altName)
   TP.Atlas.RequestAltLink(altName)
 end
+
+-- Map common craft names → specialty tags for "who can craft this?"
+local CRAFT_TAG_HINTS = {
+  crusader = "Enchanting",
+  fiery = "Enchanting",
+  lifestealing = "Enchanting",
+  enchant = "Enchanting",
+  flask = "Alchemy",
+  pot = "Alchemy",
+  alchemy = "Alchemy",
+  arcanite = "Alchemy",
+  mooncloth = "Tailoring",
+  bag = "Tailoring",
+  tailor = "Tailoring",
+  hide = "Leatherworking",
+  leather = "Leatherworking",
+  engineer = "Engineering",
+  bar = "Blacksmithing",
+  weapon = "Blacksmithing",
+  herb = "Herbalism",
+  ore = "Mining",
+  skin = "Skinning",
+}
+
+function TP.Atlas.GuessSpecialty(itemName)
+  local hay = tostring(itemName or ""):lower()
+  for needle, tag in pairs(CRAFT_TAG_HINTS) do
+    if hay:find(needle, 1, true) then
+      return tag
+    end
+  end
+  return nil
+end
+
+function TP.Atlas.BySpecialty(tag)
+  tag = tostring(tag or "")
+  if tag == "" then
+    return {}
+  end
+  local out = {}
+  local tagLower = tag:lower()
+  for _, row in ipairs(TP.Atlas.List() or {}) do
+    local t = tostring(row.tags or "")
+    if t:lower() == tagLower or t:lower():find(tagLower, 1, true) then
+      table.insert(out, row)
+    end
+  end
+  return out
+end
+
+function TP.Atlas.CraftersForItem(itemName, limit)
+  limit = limit or 4
+  local tag = TP.Atlas.GuessSpecialty(itemName)
+  if not tag then
+    return {}, nil
+  end
+  local rows = TP.Atlas.BySpecialty(tag)
+  local names = {}
+  for i, row in ipairs(rows) do
+    if i > limit then
+      break
+    end
+    table.insert(names, TP.ShortName(row.main))
+  end
+  return names, tag
+end

@@ -81,6 +81,30 @@ function TP.Util.RelativeTime(ts)
   return string.format("%dw ago", math.floor(ago / 604800))
 end
 
+function TP.Util.StaleDays()
+  local d = TP.Settings and TP.Settings.Get("staleDays")
+  d = tonumber(d) or 7
+  if d < 1 then
+    d = 1
+  end
+  if d > 90 then
+    d = 90
+  end
+  return d
+end
+
+function TP.Util.IsStale(created, status)
+  if status and status ~= "open" and status ~= "claimed" then
+    return false
+  end
+  created = tonumber(created)
+  if not created then
+    return false
+  end
+  local limit = TP.Util.StaleDays() * 86400
+  return ((TP.Now and TP.Now() or time()) - created) >= limit
+end
+
 function TP.Util.Confirm(title, onAccept)
   StaticPopupDialogs["HAVEN_CONFIRM"] = StaticPopupDialogs["HAVEN_CONFIRM"]
     or {

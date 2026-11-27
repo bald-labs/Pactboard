@@ -45,9 +45,16 @@ function TP.Comm.BroadcastRankPromote(personKey, rankId)
 end
 
 local function upsertById(list, entry, maxKeep)
-  maxKeep = maxKeep or 40
+  maxKeep = maxKeep or 60
   for i, existing in ipairs(list) do
     if existing.id == entry.id then
+      -- Keep richer local fields when remote omits them
+      if (not entry.delivery or entry.delivery == "") and existing.delivery then
+        entry.delivery = existing.delivery
+      end
+      if (not entry.note or entry.note == "") and existing.note then
+        entry.note = existing.note
+      end
       list[i] = entry
       return
     end
@@ -56,6 +63,21 @@ local function upsertById(list, entry, maxKeep)
   while #list > maxKeep do
     table.remove(list)
   end
+end
+
+local function markSync()
+  TP.EnsureDB()
+  TP.db.settings = TP.db.settings or {}
+  TP.db.settings.lastSyncAt = TP.Now()
+end
+
+function TP.Comm.MarkSync()
+  markSync()
+end
+
+function TP.Comm.LastSyncAt()
+  TP.EnsureDB()
+  return (TP.db.settings and TP.db.settings.lastSyncAt) or 0
 end
 
 function TP.Comm.BroadcastCraft(entry)
@@ -80,9 +102,12 @@ end
 
 function TP.Comm.BroadcastTrade(entry)
   if entry then
+    local delivery = (TP.Trade and TP.Trade.NormalizeDelivery and TP.Trade.NormalizeDelivery(entry.delivery))
+      or entry.delivery
+      or "Meet"
     send(
       string.format(
-        "TRADE;%s;%s;%s;%s;%s;%d;%s;%s",
+        "TRADE;%s;%s;%s;%s;%s;%d;%s;%s;%s",
         entry.id,
         entry.status or "open",
         entry.seller or "",
@@ -90,7 +115,8 @@ function TP.Comm.BroadcastTrade(entry)
         enc(entry.price),
         entry.created or TP.Now(),
         enc(entry.item),
-        enc(entry.note)
+        enc(entry.note),
+        enc(delivery)
       )
     )
   else
@@ -149,8 +175,9 @@ function TP.Comm.OnAddonMessage(prefix, message, channel, sender)
     return
   end
 
-  local kind, a, b, c, d, e, f, g, h = strsplit(";", message)
+  local kind, a, b, c, d, e, f, g, h, i = strsplit(";", message)
   TP.EnsureDB()
+  markSync()
 
   if kind == "CRAFT" and a and b then
     local entry = {
@@ -180,6 +207,7 @@ function TP.Comm.OnAddonMessage(prefix, message, channel, sender)
       created = tonumber(f) or TP.Now(),
       item = g or "?",
       note = h or "",
+      delivery = (TP.Trade and TP.Trade.NormalizeDelivery and TP.Trade.NormalizeDelivery(i)) or (i or "Meet"),
     }
     if entry.status == "done" then
       entry.doneAt = TP.Now()
@@ -347,26 +375,33 @@ function TP.Comm.OnAddonMessage(prefix, message, channel, sender)
         send(string.format("PROF;%s;%d;%s", key, live._updated or 0, enc(live[key])))
       end
     end
-    -- push a few open board rows so newcomers catch up
-    local n = 0
+    -- push open board rows so newcomers catch up (stagger to avoid chat throttle)
+    local pushList = {}
     for _, c in ipairs(TP.db.crafts or {}) do
       if c.status == "open" or c.status == "claimed" then
-        TP.Comm.BroadcastCraft(c)
-        n = n + 1
-        if n >= 5 then
-          break
-        end
+        table.insert(pushList, { kind = "craft", row = c })
       end
     end
-    n = 0
     for _, t in ipairs(TP.db.trades or {}) do
       if t.status == "open" or t.status == "claimed" then
-        TP.Comm.BroadcastTrade(t)
-        n = n + 1
-        if n >= 5 then
-          break
-        end
+        table.insert(pushList, { kind = "trade", row = t })
       end
     end
+    local maxPush = 20
+    for idx, item in ipairs(pushList) do
+      if idx > maxPush then
+        break
+      end
+      local delay = (idx - 1) * 0.15
+      local kind, row = item.kind, item.row
+      TP.After(delay, function()
+        if kind == "craft" then
+          TP.Comm.BroadcastCraft(row)
+        else
+          TP.Comm.BroadcastTrade(row)
+        end
+      end)
+    end
+    markSync()
   end
 end

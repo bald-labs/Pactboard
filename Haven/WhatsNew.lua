@@ -1,0 +1,49 @@
+--[[ Changelog blurbs shown once per client version. ]]
+
+Haven = Haven or {}
+local TP = Haven
+TP.WhatsNew = {}
+
+-- Newest first; only the current VERSION block is shown on upgrade.
+TP.WhatsNew.NOTES = {
+  ["2.6.0"] = {
+    "Resync + last-sync status on Welcome",
+    "Optional notes on craft/trade posts",
+    "Trade delivery: Mail / Meet / COD",
+    "Stale badges + officer purge on Lead",
+    "Specialty crafter hints · /pact digest",
+  },
+  ["2.5.0"] = {
+    "Claim toast + board sort + Say re-announce",
+    "Atlas search and specialty filter",
+  },
+}
+
+function TP.WhatsNew.LinesFor(version)
+  return TP.WhatsNew.NOTES[version or TP.VERSION] or {}
+end
+
+function TP.WhatsNew.MaybeAnnounce()
+  TP.EnsureDB()
+  local s = TP.db.settings
+  local seen = s.lastSeenVersion or ""
+  if seen == TP.VERSION then
+    return
+  end
+  local lines = TP.WhatsNew.LinesFor(TP.VERSION)
+  if #lines == 0 then
+    s.lastSeenVersion = TP.VERSION
+    return
+  end
+  TP.After(2.5, function()
+    TP.Print("|cffffd100Haven " .. TP.VERSION .. "|r — what's new:")
+    for _, line in ipairs(lines) do
+      TP.Print("  · " .. line)
+    end
+    if TP.UI and TP.UI.Toast then
+      TP.UI.Toast("Haven " .. TP.VERSION .. " — see chat for what's new", 5)
+    end
+    TP.EnsureDB()
+    TP.db.settings.lastSeenVersion = TP.VERSION
+  end)
+end

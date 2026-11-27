@@ -1,6 +1,6 @@
 # Haven
 
-Guild desk for **Mercenary Pact** on **WoW Forever** (`Interface: 16001`). Version **2.5.0**.
+Guild desk for **Mercenary Pact** on **WoW Forever** (`Interface: 16001`). Version **2.6.0**.
 
 A focused in-game HQ: verified alts, craft queue, trade board, weekly contribution ranks, and officer tools — black and gold, built for Forever.
 
@@ -41,6 +41,9 @@ Saved data migrates from The Pact automatically.
 - Keybinds for Toggle / Craft / Trade / Week
 - Atlas specialty tags
 - Claim toast + board sort + Say re-announce
+- Guild Resync + last-sync status
+- Post notes; trade Meet/Mail/COD; stale purge
+- Specialty crafter hints; `/pact digest`; What's New
 - Live sync over guild addon messages
 
 ## Slash
@@ -49,6 +52,9 @@ Saved data migrates from The Pact automatically.
 /pact
 /pact welcome|atlas|craft|trade|week|lead|discord|settings
 /pact announce
+/pact sync
+/pact digest
+/pact purge
 /pact bonus Name 5
 /pact promote Name
 /pact verify Main Alt
@@ -64,6 +70,7 @@ Alias: `/haven`
 - SavedVariables: `HavenDB`
 - License: All Rights Reserved (see `LICENSE`)
 - Set `X-Curse-Project-ID` in the TOC when the Curse project exists
+- Build a Curse-ready zip: `./scripts/package-haven.sh` → `dist/Haven-<ver>.zip`
 
 ## Officers
 
