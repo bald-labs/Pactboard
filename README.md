@@ -1,6 +1,6 @@
 # Pactboard
 
-Guild desk for **Mercenary Pact** on **WoW Forever** (`Interface: 16001`). Version **3.0.0**.
+Guild desk for **Mercenary Pact** on **WoW Forever** (`Interface: 16001`). Version **3.1.0**.
 
 A focused in-game HQ: verified alts, craft queue, trade board, weekly contribution ranks, and officer tools — black and gold, built for Forever.
 
@@ -19,11 +19,11 @@ World of Warcraft\_forever_\Interface\AddOns\Pactboard
 ## Features
 
 - **Welcome** — guild intro + Discord bridge status
-- **Atlas** — main/alt linking with officer verify
-- **Craft** — request queue, claim, specialty filters
-- **Trade** — BoE / mats board with delivery notes
+- **Atlas** — main/alt linking, online dots, officer verify
+- **Craft** — request queue, claim, pin, specialty filters
+- **Trade** — BoE / mats board with delivery notes and pins
 - **Week** — contribution ladder and digests
-- **Lead** — officer tools: ranks CRUD, import guild ranks, pending alts, purge
+- **Lead** — officer tools: ranks CRUD, Pact names, import guild ranks, pending alts, purge
 
 ## Discord bridge
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.1.0
+- Pin / unpin crafts and trades (poster or officer); pinned sync over guild messages
+- Atlas online/offline indicators, Online/Offline filter, Whisper from roster cards
+- Live board search as you type
+- Default contribution ranks: Hireling → Bound → Blade → Veteran → Elite → Pactsworn
+- Lead: **Pact names** applies thematic names without wiping thresholds
+
 ## 3.0.0
 - Renamed addon to **Pactboard** (folder `Pactboard/`, SavedVariables `PactboardDB`)
 - Migrates `HavenDB` and older DBs on load

@@ -2,7 +2,7 @@ Pactboard = Pactboard or {}
 local TP = Pactboard
 
 TP.ADDON_NAME = "Pactboard"
-TP.VERSION = "3.0.0"
+TP.VERSION = "3.1.0"
 
 BINDING_HEADER_PACTBOARD = "Pactboard"
 BINDING_NAME_PACTBOARD_TOGGLE = "Toggle Pactboard"
@@ -318,6 +318,10 @@ local function handleSlash(msg)
       TP.Ranks.ImportFromGuild()
       return
     end
+    if rest == "names" or rest == "pact" then
+      TP.Ranks.ApplyDefaultNames()
+      return
+    end
     TP.Print("Pactboard ranks:")
     for _, r in ipairs(TP.Ranks.List()) do
       local g = TP.Ranks.GuildRankName(r.blizzardIndex)
@@ -330,7 +334,7 @@ local function handleSlash(msg)
         )
       )
     end
-    TP.Print("/pact ranks import — replace ladder with guild ranks (officers)")
+    TP.Print("/pact ranks import — guild ranks · /pact ranks names — Hireling→Pactsworn")
     return
   end
   if cmd == "resetweek" then

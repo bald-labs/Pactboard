@@ -268,6 +268,58 @@ function TP.Ranks.Delete(rankId)
   return false
 end
 
+--- Rename ladder rows to Mercenary Pact defaults (Hireling → Pactsworn) by id.
+function TP.Ranks.ApplyDefaultNames()
+  if not TP.CanManagePact or not TP.CanManagePact() then
+    TP.Print("Officers only.")
+    return false
+  end
+  local defaults = cloneDefaults()
+  local byId = {}
+  for _, r in ipairs(defaults) do
+    byId[r.id] = r.name
+  end
+  local ranks = TP.Ranks.EnsureLive()
+  local changed = 0
+  for _, r in ipairs(ranks) do
+    local want = byId[r.id]
+    if want and r.name ~= want then
+      r.name = want
+      changed = changed + 1
+      if TP.Comm and TP.Comm.BroadcastRankUpsert then
+        TP.Comm.BroadcastRankUpsert(r)
+      end
+    end
+  end
+  if changed == 0 then
+    -- No matching ids — seed from defaults if ladder empty-ish
+    if #ranks == 0 then
+      local live = TP.Profile.Live()
+      live.ranks = cloneDefaults()
+      live._updated = TP.Now()
+      for _, r in ipairs(live.ranks) do
+        if TP.Comm and TP.Comm.BroadcastRankUpsert then
+          TP.Comm.BroadcastRankUpsert(r)
+        end
+      end
+      TP.Print("Loaded Pactboard default ranks (Hireling → Pactsworn).")
+      if TP.UI then
+        TP.UI.Refresh()
+      end
+      return true
+    end
+    TP.Print("No default-id ranks to rename. Edit names on Lead, or Import guild ranks.")
+    return false
+  end
+  local live = TP.Profile.Live()
+  live._updated = TP.Now()
+  TP.Print(string.format("Applied Pact names to %d rank(s).", changed))
+  if TP.UI then
+    TP.UI.Refresh()
+  end
+  return true
+end
+
 --- Replace Pactboard ladder with current guild ranks (keeps mins when names match).
 function TP.Ranks.ImportFromGuild()
   if not TP.CanManagePact or not TP.CanManagePact() then

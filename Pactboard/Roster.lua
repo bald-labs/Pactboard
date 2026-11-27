@@ -66,6 +66,30 @@ function TP.Roster.IsOnline(playerKey)
   return false
 end
 
+--- One guild roster pass → { [playerKey]=bool, [short]=bool }
+function TP.Roster.OnlineMap()
+  local map = {}
+  for _, m in ipairs(TP.Roster.Members()) do
+    map[m.key] = m.online and true or false
+    map[m.short] = map[m.key]
+  end
+  return map
+end
+
+function TP.Roster.OnlineDot(playerKey, onlineMap)
+  local on
+  if onlineMap then
+    local key = TP.NormalizeKey(playerKey) or playerKey
+    on = onlineMap[key] or onlineMap[TP.ShortName(key)]
+  else
+    on = TP.Roster.IsOnline(playerKey)
+  end
+  if on then
+    return "|cff55d46a●|r "
+  end
+  return "|cff666666●|r "
+end
+
 function TP.Roster.Class(playerKey)
   playerKey = TP.NormalizeKey(playerKey) or playerKey
   local short = TP.ShortName(playerKey)

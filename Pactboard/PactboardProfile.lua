@@ -81,12 +81,12 @@ PactboardProfile = {
   },
 
   ranks = {
-    { id = "recruit", name = "Recruit", minLifetime = 0, blizzardIndex = 9 },
-    { id = "member", name = "Member", minLifetime = 25, blizzardIndex = 8 },
-    { id = "regular", name = "Regular", minLifetime = 75, blizzardIndex = 7 },
+    { id = "recruit", name = "Hireling", minLifetime = 0, blizzardIndex = 9 },
+    { id = "member", name = "Bound", minLifetime = 25, blizzardIndex = 8 },
+    { id = "regular", name = "Blade", minLifetime = 75, blizzardIndex = 7 },
     { id = "veteran", name = "Veteran", minLifetime = 150, blizzardIndex = 6 },
     { id = "elite", name = "Elite", minLifetime = 300, blizzardIndex = 5 },
-    { id = "core", name = "Core", minLifetime = 500, blizzardIndex = 4 },
+    { id = "core", name = "Pactsworn", minLifetime = 500, blizzardIndex = 4 },
   },
 
   autoSuggestPromotions = true,

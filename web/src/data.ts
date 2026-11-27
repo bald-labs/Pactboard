@@ -10,12 +10,12 @@ export const PROFILE = {
 };
 
 export const RANKS = [
-  { id: "recruit", name: "Recruit", minLifetime: 0 },
-  { id: "member", name: "Member", minLifetime: 25 },
-  { id: "regular", name: "Regular", minLifetime: 75 },
+  { id: "recruit", name: "Hireling", minLifetime: 0 },
+  { id: "member", name: "Bound", minLifetime: 25 },
+  { id: "regular", name: "Blade", minLifetime: 75 },
   { id: "veteran", name: "Veteran", minLifetime: 150 },
   { id: "elite", name: "Elite", minLifetime: 300 },
-  { id: "core", name: "Core", minLifetime: 500 },
+  { id: "core", name: "Pactsworn", minLifetime: 500 },
 ] as const;
 
 export type AltLink = { name: string; verified: boolean };
@@ -83,6 +83,7 @@ export type CraftRequest = {
   status: "open" | "claimed" | "done";
   crafter?: string;
   matsReady: boolean;
+  pinned?: boolean;
 };
 
 export type TradeListing = {
@@ -94,6 +95,7 @@ export type TradeListing = {
   buyer?: string;
   delivery?: "Meet" | "Mail" | "COD";
   note?: string;
+  pinned?: boolean;
 };
 
 export const INITIAL_CRAFTS: CraftRequest[] = [
@@ -103,6 +105,7 @@ export const INITIAL_CRAFTS: CraftRequest[] = [
     requester: "Bram",
     status: "open",
     matsReady: true,
+    pinned: true,
   },
   {
     id: "c2",

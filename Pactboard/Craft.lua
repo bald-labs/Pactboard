@@ -6,6 +6,10 @@ function TP.Craft.List()
   TP.EnsureDB()
   local order = { open = 1, claimed = 2, done = 3 }
   table.sort(TP.db.crafts, function(a, b)
+    local ap, bp = a.pinned and 1 or 0, b.pinned and 1 or 0
+    if ap ~= bp then
+      return ap > bp
+    end
     local ao, bo = order[a.status] or 9, order[b.status] or 9
     if ao == bo then
       return (a.created or 0) > (b.created or 0)
@@ -13,6 +17,39 @@ function TP.Craft.List()
     return ao < bo
   end)
   return TP.db.crafts
+end
+
+function TP.Craft.CanPin(entry)
+  if not entry then
+    return false
+  end
+  local me = TP.PlayerKey()
+  if me and entry.requester == me then
+    return true
+  end
+  return (TP.CanManagePact and TP.CanManagePact()) or TP.IsOfficer()
+end
+
+function TP.Craft.TogglePin(id)
+  TP.EnsureDB()
+  for _, c in ipairs(TP.db.crafts) do
+    if c.id == id then
+      if not TP.Craft.CanPin(c) then
+        TP.Print("Only the requester or an officer can pin.")
+        return
+      end
+      c.pinned = not c.pinned
+      TP.Print(c.pinned and "Pinned craft to top of the board." or "Unpinned craft.")
+      if TP.Comm then
+        TP.Comm.BroadcastCraft(c)
+      end
+      if TP.UI then
+        TP.UI.Refresh()
+      end
+      return
+    end
+  end
+  TP.Print("Craft not found.")
 end
 
 function TP.Craft.Post(item, matsReady, note)

@@ -99,21 +99,27 @@ export default function App() {
   );
 
   const filteredCrafts = useMemo(() => {
-    return crafts.filter((c) => {
-      if (craftFilter === "open") return c.status === "open";
-      if (craftFilter === "active") return c.status === "open" || c.status === "claimed";
-      if (craftFilter === "mine") return c.requester === "You" || c.crafter === "You";
-      return true;
-    });
+    return crafts
+      .filter((c) => {
+        if (craftFilter === "open") return c.status === "open";
+        if (craftFilter === "active") return c.status === "open" || c.status === "claimed";
+        if (craftFilter === "mine") return c.requester === "You" || c.crafter === "You";
+        return true;
+      })
+      .slice()
+      .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned));
   }, [crafts, craftFilter]);
 
   const filteredTrades = useMemo(() => {
-    return trades.filter((t) => {
-      if (tradeFilter === "open") return t.status === "open";
-      if (tradeFilter === "active") return t.status === "open" || t.status === "claimed";
-      if (tradeFilter === "mine") return t.seller === "You" || t.buyer === "You";
-      return true;
-    });
+    return trades
+      .filter((t) => {
+        if (tradeFilter === "open") return t.status === "open";
+        if (tradeFilter === "active") return t.status === "open" || t.status === "claimed";
+        if (tradeFilter === "mine") return t.seller === "You" || t.buyer === "You";
+        return true;
+      })
+      .slice()
+      .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned));
   }, [trades, tradeFilter]);
 
   const openCrafts = crafts.filter((c) => c.status === "open").length;
@@ -133,6 +139,20 @@ export default function App() {
       ),
     );
     flash("Claimed — requester gets a whisper in-game.");
+  }
+
+  function togglePinCraft(id: string) {
+    setCrafts((prev) =>
+      prev.map((c) => (c.id === id ? { ...c, pinned: !c.pinned } : c)),
+    );
+    flash("Pin toggled (syncs to guild in-game).");
+  }
+
+  function togglePinTrade(id: string) {
+    setTrades((prev) =>
+      prev.map((t) => (t.id === id ? { ...t, pinned: !t.pinned } : t)),
+    );
+    flash("Pin toggled (syncs to guild in-game).");
   }
 
   function completeCraft(id: string) {
@@ -220,7 +240,7 @@ export default function App() {
             </h1>
             <p className="mt-1 max-w-xl text-ink-dim">{PROFILE.tagline}</p>
             <p className="mt-2 text-xs text-ink-mute">
-              Web preview · Pactboard 3.0 · rank editor + Discord bridge
+              Web preview · Pactboard 3.1 · pins, online Atlas, Pact ranks
             </p>
           </div>
         </div>
@@ -371,9 +391,13 @@ export default function App() {
                 >
                   <div>
                     <p className={`text-xs font-semibold uppercase ${statusClass(c.status)}`}>
+                      {c.pinned ? "pinned · " : ""}
                       {c.status}
                     </p>
-                    <p className="font-medium">{c.item}</p>
+                    <p className="font-medium">
+                      {c.pinned ? <span className="text-gold">★ </span> : null}
+                      {c.item}
+                    </p>
                     <p className="text-xs text-ink-mute">
                       {c.requester}
                       {c.crafter ? ` → ${c.crafter}` : ""}
@@ -381,6 +405,13 @@ export default function App() {
                     </p>
                   </div>
                   <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => togglePinCraft(c.id)}
+                      className="rounded-md border border-gold/40 px-3 py-1.5 text-sm text-gold-soft hover:bg-gold/10"
+                    >
+                      {c.pinned ? "Unpin" : "Pin"}
+                    </button>
                     {c.status === "open" && (
                       <button
                         type="button"
@@ -477,9 +508,11 @@ export default function App() {
                 >
                   <div>
                     <p className={`text-xs font-semibold uppercase ${statusClass(t.status)}`}>
+                      {t.pinned ? "pinned · " : ""}
                       {t.status}
                     </p>
                     <p className="font-medium">
+                      {t.pinned ? <span className="text-gold">★ </span> : null}
                       {t.item}{" "}
                       <span className="text-sm font-normal text-ink-dim">
                         ({t.price} · {t.delivery || "Meet"})
@@ -492,6 +525,13 @@ export default function App() {
                     </p>
                   </div>
                   <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => togglePinTrade(t.id)}
+                      className="rounded-md border border-gold/40 px-3 py-1.5 text-sm text-gold-soft hover:bg-gold/10"
+                    >
+                      {t.pinned ? "Unpin" : "Pin"}
+                    </button>
                     {t.status === "open" && t.seller !== "You" && (
                       <button
                         type="button"

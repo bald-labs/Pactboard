@@ -34,9 +34,37 @@ local filters = {
   tradeSort = "newest",
   atlasQuery = "",
   atlasTag = "all",
+  atlasOnline = "all",
 }
 local itemLinkTarget -- edit box waiting for shift-click item
 local toastFrame
+local searchRefreshPending = false
+
+local function scheduleSearchRefresh()
+  if searchRefreshPending then
+    return
+  end
+  searchRefreshPending = true
+  TP.After(0.3, function()
+    searchRefreshPending = false
+    if TP.UI then
+      TP.UI.Refresh()
+    end
+  end)
+end
+
+local function assignAction(slots, label, handler)
+  if not label or not handler then
+    return
+  end
+  if not slots.label then
+    slots.label, slots.handler = label, handler
+  elseif not slots.label2 then
+    slots.label2, slots.handler2 = label, handler
+  elseif not slots.label3 then
+    slots.label3, slots.handler3 = label, handler
+  end
+end
 
 local WEIGHT_LABELS = {
   craftFulfilled = "Craft done",
@@ -880,6 +908,7 @@ local function addFilterRow(key, labels)
     search.edit:SetScript("OnTextChanged", function(self, user)
       if user then
         filters[qKey] = self:GetText() or ""
+        scheduleSearchRefresh()
       end
     end)
   end
@@ -892,7 +921,7 @@ local function addFilterRow(key, labels)
   end)
   go:Show()
   bump(32)
-  addText("Filter text · Enter to apply", "GameFontDisableSmall", MUTED)
+  addText("Filter as you type · Enter to apply now", "GameFontDisableSmall", MUTED)
 
   local sortKey = key .. "Sort"
   local sortPick = getPick(sortKey, 140, "Newest")
@@ -900,6 +929,7 @@ local function addFilterRow(key, labels)
     newest = "Newest",
     mine = "Mine first",
     name = "A–Z",
+    pinned = "Pinned first",
   }
   local curSort = filters[sortKey] or "newest"
   setPick(sortKey, curSort, sortLabels[curSort] or "Newest")
@@ -908,6 +938,7 @@ local function addFilterRow(key, labels)
   sortPick:SetScript("OnClick", function(self)
     openPicker(self, "Sort", {
       { label = "Newest", value = "newest" },
+      { label = "Pinned first", value = "pinned" },
       { label = "Mine first", value = "mine" },
       { label = "A–Z", value = "name" },
     }, function(value, label)
@@ -927,6 +958,13 @@ local function sortedBoard(kind, list, me)
   end
   local mode = filters[kind .. "Sort"] or "newest"
   table.sort(rows, function(a, b)
+    -- Pinned always float unless sorting A–Z only
+    if mode ~= "name" then
+      local ap, bp = a.pinned and 1 or 0, b.pinned and 1 or 0
+      if ap ~= bp then
+        return ap > bp
+      end
+    end
     if mode == "mine" then
       local function mineScore(e)
         if kind == "craft" then
@@ -1360,6 +1398,28 @@ local function renderAtlas()
     end)
   end)
   tagFilter:Show()
+
+  local onlineFilter = getPick("atlasOnlineFilter", 110, "All")
+  local curOnline = filters.atlasOnline or "all"
+  setPick(
+    "atlasOnlineFilter",
+    curOnline,
+    curOnline == "online" and "Online" or (curOnline == "offline" and "Offline" or "All")
+  )
+  onlineFilter:ClearAllPoints()
+  onlineFilter:SetPoint("LEFT", tagFilter, "RIGHT", 8, 0)
+  onlineFilter:SetScript("OnClick", function(self)
+    openPicker(self, "Presence", {
+      { label = "All", value = "all" },
+      { label = "Online", value = "online" },
+      { label = "Offline", value = "offline" },
+    }, function(value, label)
+      filters.atlasOnline = value
+      setPick("atlasOnlineFilter", value, label)
+      TP.UI.Refresh()
+    end)
+  end)
+  onlineFilter:Show()
   bump(30)
 
   local atlasSearch = getEdit("search_atlas", 220)
@@ -1373,6 +1433,12 @@ local function renderAtlas()
       filters.atlasQuery = self:GetText() or ""
       self:ClearFocus()
       TP.UI.Refresh()
+    end)
+    atlasSearch.edit:SetScript("OnTextChanged", function(self, user)
+      if user then
+        filters.atlasQuery = self:GetText() or ""
+        scheduleSearchRefresh()
+      end
     end)
   end
   local atlasGo = btn("searchgo_atlas", "Search", 70)
@@ -1388,67 +1454,93 @@ local function renderAtlas()
   local list = TP.Atlas.List()
   local q = (filters.atlasQuery or ""):lower()
   local tagWant = filters.atlasTag or "all"
+  local onlineWant = filters.atlasOnline or "all"
+  local onlineMap = (TP.Roster and TP.Roster.OnlineMap and TP.Roster.OnlineMap()) or {}
   local shown = 0
   if #list == 0 then
-    addCard({ title = "Empty", body = "Request an alt link to start your card." })
+    addCard({
+      title = "Empty Atlas",
+      body = "Request an alt link above to start your card — or wait for guild sync.",
+      btn = "Resync",
+      onClick = function()
+        if TP.Comm and TP.Comm.RequestSync then
+          TP.Comm.RequestSync()
+        end
+      end,
+    })
   else
     for _, row in ipairs(list) do
       if tagWant ~= "all" and (row.tags or "") ~= tagWant then
         -- skip
       else
-        local hay = (
-          TP.ShortName(row.main)
-          .. " "
-          .. tostring(row.tags or "")
-          .. " "
-          .. tostring(row.publicNote or "")
-        ):lower()
-        for _, a in ipairs(row.alts) do
-          hay = hay .. " " .. TP.ShortName(a.key):lower()
-        end
-        if q == "" or hay:find(q, 1, true) then
-          shown = shown + 1
-          local prog = TP.Ranks.Progress(row.main)
-          local bits = {}
+        local isOnline = onlineMap[row.main] or onlineMap[TP.ShortName(row.main)]
+        if onlineWant == "online" and not isOnline then
+          -- skip
+        elseif onlineWant == "offline" and isOnline then
+          -- skip
+        else
+          local hay = (
+            TP.ShortName(row.main)
+            .. " "
+            .. tostring(row.tags or "")
+            .. " "
+            .. tostring(row.publicNote or "")
+          ):lower()
           for _, a in ipairs(row.alts) do
-            table.insert(bits, TP.ShortName(a.key) .. (a.verified and " ok" or " ?"))
+            hay = hay .. " " .. TP.ShortName(a.key):lower()
           end
-          local body = (row.tags and row.tags ~= "" and ("Specialty: " .. row.tags .. "\n") or "")
-            .. (row.publicNote ~= "" and row.publicNote .. "\n" or "")
-            .. (#bits > 0 and table.concat(bits, " · ") or "No alts")
-          if TP.CanManagePact and TP.CanManagePact() and row.officerNote ~= "" then
-            body = body .. "\nOfficer: " .. row.officerNote
-          end
-          local allVerified = true
-          for _, a in ipairs(row.alts) do
-            if not a.verified then
-              allVerified = false
-              break
+          if q == "" or hay:find(q, 1, true) then
+            shown = shown + 1
+            local prog = TP.Ranks.Progress(row.main)
+            local bits = {}
+            for _, a in ipairs(row.alts) do
+              local altDot = (TP.Roster and TP.Roster.OnlineDot and TP.Roster.OnlineDot(a.key, onlineMap)) or ""
+              table.insert(bits, altDot .. TP.ShortName(a.key) .. (a.verified and " ok" or " ?"))
             end
+            local body = (row.tags and row.tags ~= "" and ("Specialty: " .. row.tags .. "\n") or "")
+              .. (row.publicNote ~= "" and row.publicNote .. "\n" or "")
+              .. (#bits > 0 and table.concat(bits, " · ") or "No alts")
+            if TP.CanManagePact and TP.CanManagePact() and row.officerNote ~= "" then
+              body = body .. "\nOfficer: " .. row.officerNote
+            end
+            local allVerified = true
+            for _, a in ipairs(row.alts) do
+              if not a.verified then
+                allVerified = false
+                break
+              end
+            end
+            local badge = isOnline and "ONLINE" or ((#row.alts == 0 and "MAIN") or (allVerified and "OK" or "CHECK"))
+            local badgeColor = isOnline and GOOD or (allVerified and MUTED or WARN)
+            local mainDot = (TP.Roster and TP.Roster.OnlineDot and TP.Roster.OnlineDot(row.main, onlineMap)) or ""
+            local mainName = (TP.Roster and TP.Roster.Colored and TP.Roster.Colored(row.main))
+              or TP.ShortName(row.main)
+            addCard({
+              title = mainDot .. mainName .. " · " .. (prog.current and prog.current.name or "?"),
+              body = body,
+              meta = prog.score .. " life" .. (isOnline and " · online" or " · offline"),
+              badge = badge,
+              badgeColor = badgeColor,
+              tipTitle = TP.ShortName(row.main),
+              tipBody = body .. (isOnline and "\nOnline now" or "\nOffline"),
+              btn = "Whisper",
+              onClick = function()
+                TP.Roster.Whisper(row.main)
+              end,
+            })
           end
-          local badge = (#row.alts == 0 and "MAIN") or (allVerified and "OK" or "CHECK")
-          local mainName = (TP.Roster and TP.Roster.Colored and TP.Roster.Colored(row.main))
-            or TP.ShortName(row.main)
-          addCard({
-            title = mainName .. " · " .. (prog.current and prog.current.name or "?"),
-            body = body,
-            meta = prog.score .. " life",
-            badge = badge,
-            badgeColor = allVerified and GOOD or WARN,
-            tipTitle = TP.ShortName(row.main),
-            tipBody = body,
-          })
         end
       end
     end
     if shown == 0 then
       addCard({
         title = "No matches",
-        body = "Try clearing search or specialty filter.",
+        body = "Try clearing search, specialty, or online filter.",
         btn = "Clear",
         onClick = function()
           filters.atlasQuery = ""
           filters.atlasTag = "all"
+          filters.atlasOnline = "all"
           TP.UI.Refresh()
         end,
       })
@@ -1573,62 +1665,59 @@ local function renderCraft()
   })
 
   local me = TP.PlayerKey()
+  local onlineMap = (TP.Roster and TP.Roster.OnlineMap and TP.Roster.OnlineMap()) or {}
   local any = false
   for _, c in ipairs(sortedBoard("craft", TP.Craft.List(), me)) do
     if passesFilter("craft", c, me) then
       any = true
-      local label, handler, label2, handler2, label3, handler3
+      local slots = {}
       if c.status == "open" then
         if c.requester ~= me then
-          label, handler = "Claim", function()
+          assignAction(slots, "Claim", function()
             TP.Craft.Claim(c.id)
-          end
+          end)
         end
         if c.requester == me or TP.IsOfficer() then
-          local cancelFn = function()
+          assignAction(slots, "Cancel", function()
             TP.Util.Confirm("Cancel this craft request?", function()
               TP.Craft.Cancel(c.id)
             end)
-          end
-          if label then
-            label2, handler2 = "Cancel", cancelFn
-          else
-            label, handler = "Cancel", cancelFn
-          end
+          end)
         end
         if c.requester == me then
-          local sayFn = function()
+          assignAction(slots, "Say", function()
             local shown = (TP.Util and TP.Util.PlainItemName(c.item)) or c.item
             TP.Roster.Announce(string.format("[Pactboard] Still need craft: %s — /pact craft", shown))
-          end
-          if not label2 then
-            label2, handler2 = "Say", sayFn
-          else
-            label3, handler3 = "Say", sayFn
-          end
+          end)
         end
       elseif c.status == "claimed" then
-        label, handler = "Done", function()
+        assignAction(slots, "Done", function()
           TP.Craft.Complete(c.id)
-        end
+        end)
+      end
+      if TP.Craft.CanPin and TP.Craft.CanPin(c) then
+        assignAction(slots, c.pinned and "Unpin" or "Pin", function()
+          TP.Craft.TogglePin(c.id)
+        end)
       end
       local whisperTarget = c.status == "claimed" and c.requester or (c.crafter or c.requester)
       if whisperTarget == me then
         whisperTarget = c.requester ~= me and c.requester or c.crafter
       end
-      if whisperTarget and not label3 then
-        label3, handler3 = "Whisper", function()
+      if whisperTarget then
+        assignAction(slots, "Whisper", function()
           TP.Roster.Whisper(whisperTarget)
-        end
-      elseif whisperTarget and label3 == "Say" then
-        -- keep Say; whisper available via tip / roster
+        end)
       end
       local shown = (TP.Util and TP.Util.PlainItemName(c.item)) or c.item
-      local who = (TP.Roster and TP.Roster.Colored and TP.Roster.Colored(c.requester))
-        or TP.ShortName(c.requester)
+      local whoDot = (TP.Roster and TP.Roster.OnlineDot and TP.Roster.OnlineDot(c.requester, onlineMap)) or ""
+      local who = whoDot
+        .. ((TP.Roster and TP.Roster.Colored and TP.Roster.Colored(c.requester)) or TP.ShortName(c.requester))
       if c.crafter then
+        local cDot = (TP.Roster and TP.Roster.OnlineDot and TP.Roster.OnlineDot(c.crafter, onlineMap)) or ""
         who = who
           .. " › "
+          .. cDot
           .. ((TP.Roster and TP.Roster.Colored and TP.Roster.Colored(c.crafter)) or TP.ShortName(c.crafter))
       end
       if c.note and c.note ~= "" then
@@ -1636,12 +1725,14 @@ local function renderCraft()
       end
       local ago = TP.Util and TP.Util.RelativeTime(c.created) or ""
       local stale = TP.Util and TP.Util.IsStale(c.created, c.status)
-      local meta = (c.matsReady and "Mats ready" or "Mats TBD") .. (ago ~= "" and (" · " .. ago) or "")
-      local badge = stale and "STALE" or string.upper(c.status)
-      local badgeColor = stale and WARN
-        or (c.status == "open" and GOOD or (c.status == "claimed" and WARN or MUTED))
+      local meta = (c.matsReady and "Mats ready" or "Mats TBD")
+        .. (c.pinned and " · pinned" or "")
+        .. (ago ~= "" and (" · " .. ago) or "")
+      local badge = c.pinned and "PIN" or (stale and "STALE" or string.upper(c.status))
+      local badgeColor = c.pinned and GOLD
+        or (stale and WARN or (c.status == "open" and GOOD or (c.status == "claimed" and WARN or MUTED)))
       addCard({
-        title = shown,
+        title = (c.pinned and "|cffffd100★|r " or "") .. shown,
         body = who,
         meta = meta,
         badge = badge,
@@ -1654,23 +1745,30 @@ local function renderCraft()
           .. TP.ShortName(c.requester)
           .. (c.crafter and ("\nCrafter: " .. TP.ShortName(c.crafter)) or "")
           .. (ago ~= "" and ("\nPosted " .. ago) or "")
+          .. (c.pinned and "\nPinned to top" or "")
           .. (stale and "\nStale — consider canceling or Say" or ""),
-        btn = label,
-        onClick = handler,
-        btn2 = label2,
-        onClick2 = handler2,
-        btn3 = label3,
-        onClick3 = handler3,
+        btn = slots.label,
+        onClick = slots.handler,
+        btn2 = slots.label2,
+        onClick2 = slots.handler2,
+        btn3 = slots.label3,
+        onClick3 = slots.handler3,
       })
     end
   end
   if not any then
     addCard({
-      title = "Nothing here",
-      body = "No crafts match this filter.",
+      title = "Board is quiet",
+      body = "No crafts match this filter. Request one above, or clear filters.",
       btn = "Show Open",
       onClick = function()
         filters.craft = "open"
+        filters.craftQuery = ""
+        TP.UI.Refresh()
+      end,
+      btn2 = "All",
+      onClick2 = function()
+        filters.craft = "all"
         filters.craftQuery = ""
         TP.UI.Refresh()
       end,
@@ -1799,31 +1897,27 @@ local function renderTrade()
   })
 
   local me = TP.PlayerKey()
+  local onlineMap = (TP.Roster and TP.Roster.OnlineMap and TP.Roster.OnlineMap()) or {}
   local any = false
   for _, t in ipairs(sortedBoard("trade", TP.Trade.List(), me)) do
     if passesFilter("trade", t, me) then
       any = true
-      local label, handler, label2, handler2, label3, handler3
+      local slots = {}
       if t.status == "open" then
         if t.seller ~= me then
-          label, handler = "Claim", function()
+          assignAction(slots, "Claim", function()
             TP.Trade.Claim(t.id)
-          end
+          end)
         end
         if t.seller == me or TP.IsOfficer() then
-          local cancelFn = function()
+          assignAction(slots, "Cancel", function()
             TP.Util.Confirm("Remove this trade listing?", function()
               TP.Trade.Cancel(t.id)
             end)
-          end
-          if label then
-            label2, handler2 = "Cancel", cancelFn
-          else
-            label, handler = "Cancel", cancelFn
-          end
+          end)
         end
         if t.seller == me then
-          local sayFn = function()
+          assignAction(slots, "Say", function()
             local shown = (TP.Util and TP.Util.PlainItemName(t.item)) or t.item
             local delivery = (TP.Trade and TP.Trade.NormalizeDelivery and TP.Trade.NormalizeDelivery(t.delivery))
               or t.delivery
@@ -1836,30 +1930,33 @@ local function renderTrade()
                 delivery
               )
             )
-          end
-          if not label2 then
-            label2, handler2 = "Say", sayFn
-          else
-            label3, handler3 = "Say", sayFn
-          end
+          end)
         end
       elseif t.status == "claimed" then
-        label, handler = "Done", function()
+        assignAction(slots, "Done", function()
           TP.Trade.Complete(t.id)
-        end
+        end)
+      end
+      if TP.Trade.CanPin and TP.Trade.CanPin(t) then
+        assignAction(slots, t.pinned and "Unpin" or "Pin", function()
+          TP.Trade.TogglePin(t.id)
+        end)
       end
       local whisperTarget = t.seller ~= me and t.seller or t.buyer
-      if whisperTarget and not label3 then
-        label3, handler3 = "Whisper", function()
+      if whisperTarget then
+        assignAction(slots, "Whisper", function()
           TP.Roster.Whisper(whisperTarget)
-        end
+        end)
       end
       local shown = (TP.Util and TP.Util.PlainItemName(t.item)) or t.item
-      local who = (TP.Roster and TP.Roster.Colored and TP.Roster.Colored(t.seller))
-        or TP.ShortName(t.seller)
+      local whoDot = (TP.Roster and TP.Roster.OnlineDot and TP.Roster.OnlineDot(t.seller, onlineMap)) or ""
+      local who = whoDot
+        .. ((TP.Roster and TP.Roster.Colored and TP.Roster.Colored(t.seller)) or TP.ShortName(t.seller))
       if t.buyer then
+        local bDot = (TP.Roster and TP.Roster.OnlineDot and TP.Roster.OnlineDot(t.buyer, onlineMap)) or ""
         who = who
           .. " › "
+          .. bDot
           .. ((TP.Roster and TP.Roster.Colored and TP.Roster.Colored(t.buyer)) or TP.ShortName(t.buyer))
       end
       local delivery = (TP.Trade and TP.Trade.NormalizeDelivery and TP.Trade.NormalizeDelivery(t.delivery))
@@ -1871,11 +1968,13 @@ local function renderTrade()
       end
       local ago = TP.Util and TP.Util.RelativeTime(t.created) or ""
       local stale = TP.Util and TP.Util.IsStale(t.created, t.status)
-      local meta = tostring(t.price or "") .. (ago ~= "" and (" · " .. ago) or "")
-      local badge = stale and "STALE" or string.upper(t.status)
-      local badgeColor = stale and WARN or (t.status == "open" and GOOD or WARN)
+      local meta = tostring(t.price or "")
+        .. (t.pinned and " · pinned" or "")
+        .. (ago ~= "" and (" · " .. ago) or "")
+      local badge = t.pinned and "PIN" or (stale and "STALE" or string.upper(t.status))
+      local badgeColor = t.pinned and GOLD or (stale and WARN or (t.status == "open" and GOOD or WARN))
       addCard({
-        title = shown,
+        title = (t.pinned and "|cffffd100★|r " or "") .. shown,
         body = who,
         meta = meta,
         badge = badge,
@@ -1891,23 +1990,30 @@ local function renderTrade()
           .. delivery
           .. (t.note and t.note ~= "" and ("\n" .. t.note) or "")
           .. (ago ~= "" and ("\nListed " .. ago) or "")
+          .. (t.pinned and "\nPinned to top" or "")
           .. (stale and "\nStale — cancel or Say" or ""),
-        btn = label,
-        onClick = handler,
-        btn2 = label2,
-        onClick2 = handler2,
-        btn3 = label3,
-        onClick3 = handler3,
+        btn = slots.label,
+        onClick = slots.handler,
+        btn2 = slots.label2,
+        onClick2 = slots.handler2,
+        btn3 = slots.label3,
+        onClick3 = slots.handler3,
       })
     end
   end
   if not any then
     addCard({
-      title = "Nothing here",
-      body = "No listings match this filter.",
+      title = "Board is quiet",
+      body = "No listings match this filter. List something above, or clear filters.",
       btn = "Show Open",
       onClick = function()
         filters.trade = "open"
+        filters.tradeQuery = ""
+        TP.UI.Refresh()
+      end,
+      btn2 = "All",
+      onClick2 = function()
+        filters.trade = "all"
         filters.tradeQuery = ""
         TP.UI.Refresh()
       end,
@@ -2157,6 +2263,15 @@ local function renderLead()
     end)
   end)
   importBtn:Show()
+  local pactNames = btn("rankPactNames", "Pact names", 110)
+  pactNames:ClearAllPoints()
+  pactNames:SetPoint("LEFT", importBtn, "RIGHT", 8, 0)
+  pactNames:SetScript("OnClick", function()
+    TP.Util.Confirm("Rename ladder to Hireling → Pactsworn (keeps thresholds)?", function()
+      TP.Ranks.ApplyDefaultNames()
+    end)
+  end)
+  pactNames:Show()
   bump(30)
 
   local guildRanks = TP.Ranks.GuildRanks() or {}

@@ -6,6 +6,12 @@ TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
+  ["3.1.0"] = {
+    "Pin crafts & trades to the top (poster or officer) — syncs to the guild",
+    "Atlas: online/offline dots + Online filter; Whisper from cards",
+    "Live search as you type; Mercenary Pact rank names (Hireling → Pactsworn)",
+    "Lead: Pact names button applies thematic ladder names",
+  },
   ["3.0.0"] = {
     "Renamed to Pactboard (folder Pactboard/, SavedVariables PactboardDB)",
     "Migrates HavenDB / older DBs automatically; slash /pact · /pactboard · /haven",

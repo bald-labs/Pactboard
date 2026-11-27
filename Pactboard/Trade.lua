@@ -6,6 +6,10 @@ function TP.Trade.List()
   TP.EnsureDB()
   local order = { open = 1, claimed = 2, done = 3 }
   table.sort(TP.db.trades, function(a, b)
+    local ap, bp = a.pinned and 1 or 0, b.pinned and 1 or 0
+    if ap ~= bp then
+      return ap > bp
+    end
     local ao, bo = order[a.status] or 9, order[b.status] or 9
     if ao == bo then
       return (a.created or 0) > (b.created or 0)
@@ -13,6 +17,39 @@ function TP.Trade.List()
     return ao < bo
   end)
   return TP.db.trades
+end
+
+function TP.Trade.CanPin(entry)
+  if not entry then
+    return false
+  end
+  local me = TP.PlayerKey()
+  if me and entry.seller == me then
+    return true
+  end
+  return (TP.CanManagePact and TP.CanManagePact()) or TP.IsOfficer()
+end
+
+function TP.Trade.TogglePin(id)
+  TP.EnsureDB()
+  for _, t in ipairs(TP.db.trades) do
+    if t.id == id then
+      if not TP.Trade.CanPin(t) then
+        TP.Print("Only the seller or an officer can pin.")
+        return
+      end
+      t.pinned = not t.pinned
+      TP.Print(t.pinned and "Pinned trade to top of the board." or "Unpinned trade.")
+      if TP.Comm then
+        TP.Comm.BroadcastTrade(t)
+      end
+      if TP.UI then
+        TP.UI.Refresh()
+      end
+      return
+    end
+  end
+  TP.Print("Trade not found.")
 end
 
 local VALID_DELIVERY = { Mail = true, Meet = true, COD = true }

@@ -55,6 +55,10 @@ local function upsertById(list, entry, maxKeep)
       if (not entry.note or entry.note == "") and existing.note then
         entry.note = existing.note
       end
+      -- Older clients omit pin; keep local pin unless remote sent an explicit flag
+      if entry.pinned == nil and existing.pinned then
+        entry.pinned = existing.pinned
+      end
       list[i] = entry
       return
     end
@@ -84,7 +88,7 @@ function TP.Comm.BroadcastCraft(entry)
   if entry then
     send(
       string.format(
-        "CRAFT;%s;%s;%s;%s;%d;%d;%s;%s",
+        "CRAFT;%s;%s;%s;%s;%d;%d;%s;%s;%d",
         entry.id,
         entry.status or "open",
         entry.requester or "",
@@ -92,7 +96,8 @@ function TP.Comm.BroadcastCraft(entry)
         entry.matsReady and 1 or 0,
         entry.created or TP.Now(),
         enc(entry.item),
-        enc(entry.note)
+        enc(entry.note),
+        entry.pinned and 1 or 0
       )
     )
   else
@@ -107,7 +112,7 @@ function TP.Comm.BroadcastTrade(entry)
       or "Meet"
     send(
       string.format(
-        "TRADE;%s;%s;%s;%s;%s;%d;%s;%s;%s",
+        "TRADE;%s;%s;%s;%s;%s;%d;%s;%s;%s;%d",
         entry.id,
         entry.status or "open",
         entry.seller or "",
@@ -116,7 +121,8 @@ function TP.Comm.BroadcastTrade(entry)
         entry.created or TP.Now(),
         enc(entry.item),
         enc(entry.note),
-        enc(delivery)
+        enc(delivery),
+        entry.pinned and 1 or 0
       )
     )
   else
@@ -194,7 +200,7 @@ function TP.Comm.OnAddonMessage(prefix, message, channel, sender)
     return
   end
 
-  local kind, a, b, c, d, e, f, g, h, i = strsplit(";", message)
+  local kind, a, b, c, d, e, f, g, h, i, j = strsplit(";", message)
   TP.EnsureDB()
   markSync()
 
@@ -209,6 +215,10 @@ function TP.Comm.OnAddonMessage(prefix, message, channel, sender)
       item = g or "?",
       note = h or "",
     }
+    -- nil when older clients omit the pin field (preserve local pin on upsert)
+    if i ~= nil and i ~= "" then
+      entry.pinned = (tonumber(i) or 0) == 1
+    end
     if entry.status == "done" then
       entry.doneAt = TP.Now()
     end
@@ -228,6 +238,9 @@ function TP.Comm.OnAddonMessage(prefix, message, channel, sender)
       note = h or "",
       delivery = (TP.Trade and TP.Trade.NormalizeDelivery and TP.Trade.NormalizeDelivery(i)) or (i or "Meet"),
     }
+    if j ~= nil and j ~= "" then
+      entry.pinned = (tonumber(j) or 0) == 1
+    end
     if entry.status == "done" then
       entry.doneAt = TP.Now()
     end
