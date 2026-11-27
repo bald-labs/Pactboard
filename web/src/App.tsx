@@ -1,5 +1,5 @@
 import { ExternalLink, Hammer, ScrollText, Store, Users, Trophy } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type SVGProps } from "react";
 import {
   DISCORD_INVITE,
   EVENTS,
@@ -16,15 +16,23 @@ import {
   type TradeListing,
 } from "./data";
 
-type Tab = "atlas" | "craft" | "trade" | "welcome" | "week";
+type Tab = "welcome" | "atlas" | "craft" | "trade" | "week";
 
 const TABS: { id: Tab; label: string; icon: typeof Users }[] = [
+  { id: "welcome", label: "Welcome", icon: ScrollText },
   { id: "atlas", label: "Atlas", icon: Users },
   { id: "craft", label: "Craft", icon: Hammer },
   { id: "trade", label: "Trade", icon: Store },
-  { id: "welcome", label: "Welcome", icon: ScrollText },
   { id: "week", label: "This Week", icon: Trophy },
 ];
+
+function SpadeIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" {...props}>
+      <path d="M12 2C8.2 7 3.5 10.6 3.5 14.8c0 3.5 2.7 6 5.8 6 1.2 0 2.3-.4 2.7-1.1v.1c-.5 1.9-1.8 3.3-3.3 4h7.6c-1.5-.7-2.8-2.1-3.3-4v-.1c.4.7 1.5 1.1 2.7 1.1 3.1 0 5.8-2.5 5.8-6C20.5 10.6 15.8 7 12 2z" />
+    </svg>
+  );
+}
 
 function statusClass(status: string) {
   if (status === "open") return "text-moss";
@@ -38,7 +46,7 @@ function DiscordButton({ className = "" }: { className?: string }) {
       href={DISCORD_INVITE}
       target="_blank"
       rel="noreferrer"
-      className={`inline-flex items-center justify-center gap-2 rounded-md bg-[#5865F2] px-3 py-2 text-sm font-semibold text-white transition hover:brightness-110 ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-md border border-gold/40 bg-plum px-3 py-2 text-sm font-semibold text-ink transition hover:bg-plum-bright hover:border-gold/60 ${className}`}
     >
       Discord
       <ExternalLink className="size-3.5 opacity-80" />
@@ -58,7 +66,7 @@ function ProgressBar({ pct }: { pct: number }) {
 }
 
 export default function App() {
-  const [tab, setTab] = useState<Tab>("week");
+  const [tab, setTab] = useState<Tab>("welcome");
   const [crafts, setCrafts] = useState<CraftRequest[]>(INITIAL_CRAFTS);
   const [trades, setTrades] = useState<TradeListing[]>(INITIAL_TRADES);
   const [craftItem, setCraftItem] = useState("");
@@ -157,21 +165,34 @@ export default function App() {
 
   return (
     <div className="mx-auto flex min-h-screen max-w-5xl flex-col px-4 py-6 sm:px-6 sm:py-10">
-      <header className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold">
-            Guildhaven
-          </p>
-          <h1 className="font-display text-4xl font-semibold tracking-tight text-ink sm:text-5xl">
-            {PROFILE.guildName}
-          </h1>
-          <p className="mt-1 max-w-xl text-ink-dim">{PROFILE.tagline}</p>
-          <p className="mt-2 text-xs text-ink-mute">
-            Web preview of the in-game addon · sample data · Discord is live
-          </p>
+      <header className="mb-6 flex flex-col gap-5 sm:mb-8 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-start gap-4">
+          <div className="tabard-frame relative shrink-0 overflow-hidden rounded-lg bg-panel">
+            <img
+              src="/tabard.png"
+              alt="Guild tabard with gold spade crest"
+              className="h-24 w-20 object-cover object-[center_20%] sm:h-28 sm:w-24"
+            />
+            <div className="pointer-events-none absolute inset-0 ring-1 ring-inset ring-gold/30" />
+          </div>
+          <div>
+            <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.22em] text-gold">
+              <SpadeIcon className="size-3.5 text-gold" />
+              Guildhaven
+            </p>
+            <h1 className="font-display text-4xl font-semibold tracking-tight text-ink sm:text-5xl">
+              {PROFILE.guildName}
+            </h1>
+            <p className="mt-1 max-w-xl text-ink-dim">{PROFILE.tagline}</p>
+            <p className="mt-2 text-xs text-ink-mute">
+              Web preview of the in-game addon · sample data · Discord is live
+            </p>
+          </div>
         </div>
         <DiscordButton className="self-start sm:self-auto" />
       </header>
+
+      <div className="filigree-edge mb-3 h-px w-full opacity-80" />
 
       <nav className="mb-4 flex flex-wrap gap-2">
         {TABS.map(({ id, label, icon: Icon }) => {
@@ -183,8 +204,8 @@ export default function App() {
               onClick={() => setTab(id)}
               className={`inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm font-medium transition ${
                 active
-                  ? "border-gold/50 bg-panel-2 text-gold-soft"
-                  : "border-line bg-panel text-ink-dim hover:border-gold/30 hover:text-ink"
+                  ? "border-gold/55 bg-panel-2 text-gold-soft shadow-[inset_0_0_0_1px_rgba(212,175,55,0.15)]"
+                  : "border-line/80 bg-panel text-ink-dim hover:border-plum-bright/50 hover:text-ink"
               }`}
             >
               <Icon className="size-4" />
@@ -194,7 +215,7 @@ export default function App() {
         })}
       </nav>
 
-      <main className="flex-1 rounded-xl border border-line bg-panel/90 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] sm:p-6">
+      <main className="tabard-frame flex-1 rounded-xl bg-panel/95 p-4 sm:p-6">
         {tab === "atlas" && (
           <section className="space-y-4">
             <h2 className="font-display text-2xl text-gold-soft">Atlas</h2>
@@ -360,7 +381,10 @@ export default function App() {
         {tab === "welcome" && (
           <section className="space-y-5">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-              <h2 className="font-display text-2xl text-gold-soft">Welcome</h2>
+              <div className="flex items-center gap-2">
+                <SpadeIcon className="size-5 text-gold" />
+                <h2 className="font-display text-2xl text-gold-soft">Welcome</h2>
+              </div>
               <DiscordButton />
             </div>
             {WELCOME_PAGES.map((page) => (
@@ -496,16 +520,20 @@ export default function App() {
         )}
       </main>
 
+      <div className="filigree-edge mt-3 h-px w-full opacity-70" />
+
       <footer className="mt-6 flex flex-col gap-2 text-xs text-ink-mute sm:flex-row sm:items-center sm:justify-between">
-        <p>
-          In-game install: drop the addon folder into <code className="text-ink-dim">Interface/AddOns/Guildhaven</code> ·{" "}
+        <p className="flex items-center gap-2">
+          <SpadeIcon className="size-3 text-gold" />
+          In-game install: drop the addon folder into{" "}
+          <code className="text-ink-dim">Interface/AddOns/Guildhaven</code> ·{" "}
           <code className="text-ink-dim">/guildhaven</code>
         </p>
         <a
           href={DISCORD_INVITE}
           target="_blank"
           rel="noreferrer"
-          className="text-[#8b9cf7] hover:underline"
+          className="text-plum-bright hover:text-gold-soft hover:underline"
         >
           discord.gg/NftGBw9r
         </a>
