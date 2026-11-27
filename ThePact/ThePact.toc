@@ -2,11 +2,11 @@
 ## Interface-Classic: 11507
 ## Interface-Cata: 40402
 ## Interface-MoP: 50500
-## Title: |cffffd100Guildhaven|r
-## Notes: Guild desk — Welcome, Atlas, Craft, Trade, and This Week with contribution ranks. /guildhaven
-## Author: Guildhaven
-## Version: 1.1.0
-## SavedVariables: GuildhavenDB
+## Title: |cffffd100The Pact|r
+## Notes: Guild desk for Mercenary Pact — Welcome, Atlas, Craft, Trade, This Week. /thepact
+## Author: Mercenary Pact
+## Version: 1.2.0
+## SavedVariables: ThePactDB
 ## DefaultState: enabled
 ## Category: Guild
 ## X-Category: Guild
@@ -15,7 +15,7 @@
 ## X-Curse-Project-ID: 0
 ## X-Localizations: enUS
 
-GuildProfile.lua
+ThePactProfile.lua
 Core.lua
 DB.lua
 Comm.lua

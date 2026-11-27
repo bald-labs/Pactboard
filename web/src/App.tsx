@@ -178,7 +178,7 @@ export default function App() {
           <div>
             <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.22em] text-gold">
               <SpadeIcon className="size-3.5 text-gold" />
-              Guildhaven
+              The Pact
             </p>
             <h1 className="font-display text-4xl font-semibold tracking-tight text-ink sm:text-5xl">
               {PROFILE.guildName}
@@ -526,8 +526,8 @@ export default function App() {
         <p className="flex items-center gap-2">
           <SpadeIcon className="size-3 text-gold" />
           In-game install: drop the addon folder into{" "}
-          <code className="text-ink-dim">Interface/AddOns/Guildhaven</code> ·{" "}
-          <code className="text-ink-dim">/guildhaven</code>
+          <code className="text-ink-dim">Interface/AddOns/ThePact</code> ·{" "}
+          <code className="text-ink-dim">/thepact</code>
         </p>
         <a
           href={DISCORD_INVITE}

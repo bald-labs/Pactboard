@@ -1,0 +1,101 @@
+ThePact = ThePact or {}
+local TP = ThePact
+TP.Trade = {}
+
+function TP.Trade.List()
+  TP.EnsureDB()
+  return TP.db.trades
+end
+
+function TP.Trade.Post(item, price, note)
+  item = tostring(item or ""):gsub("^%s+", ""):gsub("%s+$", "")
+  if item == "" then
+    TP.Print("Trade needs an item name or link.")
+    return
+  end
+  price = tostring(price or "Free to guild"):sub(1, 40)
+  TP.EnsureDB()
+  local entry = {
+    id = TP.GenerateId("trade"),
+    item = item:sub(1, 100),
+    seller = TP.PlayerKey(),
+    price = price,
+    note = tostring(note or ""):sub(1, 120),
+    status = "open", -- open | claimed | done
+    buyer = nil,
+    created = TP.Now(),
+  }
+  table.insert(TP.db.trades, 1, entry)
+  TP.Print("Listed: " .. entry.item .. " (" .. entry.price .. ")")
+  if TP.Comm then TP.Comm.BroadcastTrade() end
+  if TP.UI then TP.UI.Refresh() end
+end
+
+function TP.Trade.Claim(id)
+  TP.EnsureDB()
+  for _, t in ipairs(TP.db.trades) do
+    if t.id == id and t.status == "open" then
+      if t.seller == TP.PlayerKey() then
+        TP.Print("You cannot claim your own listing.")
+        return
+      end
+      t.status = "claimed"
+      t.buyer = TP.PlayerKey()
+      TP.Print("Claimed: " .. t.item)
+      if TP.Comm then TP.Comm.BroadcastTrade() end
+      if TP.UI then TP.UI.Refresh() end
+      return
+    end
+  end
+  TP.Print("Listing not found or already claimed.")
+end
+
+local function isFreePrice(price)
+  local p = tostring(price or ""):lower()
+  return p == "" or p:find("free", 1, true) ~= nil
+end
+
+function TP.Trade.Complete(id)
+  TP.EnsureDB()
+  local weights = (ThePactProfile and ThePactProfile.weekWeights) or {}
+  for _, t in ipairs(TP.db.trades) do
+    if t.id == id and t.status ~= "done" then
+      local me = TP.PlayerKey()
+      if me ~= t.seller and me ~= t.buyer and not TP.IsOfficer() then
+        TP.Print("Only seller, buyer, or an officer can complete this.")
+        return
+      end
+      t.status = "done"
+      t.doneAt = TP.Now()
+      local free = isFreePrice(t.price)
+      local pts = free and (weights.tradeFreeCompleted or 2) or (weights.tradePricedCompleted or 1)
+      -- Seller gets contribution for moving goods through the commons
+      TP.DB.AddContribution(t.seller, pts, free and "tradeFreeCompleted" or "tradePricedCompleted", {
+        item = t.item,
+        id = t.id,
+      })
+      TP.Print(string.format("Trade done: %s (+%d to %s)", t.item, pts, TP.ShortName(TP.PersonKeyForPlayer(t.seller))))
+      if TP.Comm then TP.Comm.BroadcastTrade() end
+      if TP.UI then TP.UI.Refresh() end
+      return
+    end
+  end
+  TP.Print("Listing not found.")
+end
+
+function TP.Trade.Cancel(id)
+  TP.EnsureDB()
+  for i, t in ipairs(TP.db.trades) do
+    if t.id == id then
+      local me = TP.PlayerKey()
+      if me ~= t.seller and not TP.IsOfficer() then
+        TP.Print("Only the seller or an officer can cancel.")
+        return
+      end
+      table.remove(TP.db.trades, i)
+      TP.Print("Listing removed.")
+      if TP.UI then TP.UI.Refresh() end
+      return
+    end
+  end
+end

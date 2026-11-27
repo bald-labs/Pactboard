@@ -1,17 +1,14 @@
 --[[
-  Guildhaven — Guild Profile
-  Officers: edit this file, then redistribute (or push a CurseForge update)
-  so the whole guild shares branding, policies, ranks, and Discord.
+  The Pact — Guild Profile (built for Mercenary Pact)
+  Officers: edit this file, then redistribute or push a CurseForge update.
 ]]
 
-GuildhavenProfile = {
-  guildName = "Your Guild",
-  tagline = "Activity and contribution earn your place.",
+ThePactProfile = {
+  guildName = "Mercenary Pact",
+  tagline = "Earn your keep.",
 
-  -- Extra slash commands beyond /guildhaven and /gh
-  slashAliases = { "haven" },
+  slashAliases = {},
 
-  -- Discord button copies this invite.
   discordInvite = "https://discord.gg/NftGBw9r",
   discordLabel = "Discord",
 
@@ -24,12 +21,6 @@ GuildhavenProfile = {
     tradePricedCompleted = 1,
   },
 
-  --[[
-    Contribution ranks — climb through activity on This Week.
-    minLifetime: lifetime points to unlock.
-    blizzardIndex: optional map to your real guild rank index (GetGuildRosterInfo style).
-    Leave blizzardIndex nil to track Haven ranks only.
-  ]]
   ranks = {
     { id = "recruit", name = "Recruit", minLifetime = 0,   blizzardIndex = 9 },
     { id = "member",  name = "Member",  minLifetime = 25,  blizzardIndex = 8 },
@@ -45,7 +36,7 @@ GuildhavenProfile = {
   welcomePages = {
     {
       title = "Welcome",
-      body = "You're in. Guildhaven is our in-game desk — Atlas, crafts, trades, and the weekly board that feeds rank-ups. Open with /guildhaven. Hit Discord anytime for voice and scheduling.",
+      body = "You're in Mercenary Pact. The Pact is our in-game desk — Atlas, crafts, trades, and the weekly board that feeds rank-ups. Open with /thepact. Hit Discord for voice and scheduling.",
     },
     {
       title = "How rank-ups work",
@@ -66,7 +57,7 @@ GuildhavenProfile = {
   },
 
   welcomeChecklist = {
-    "Open /guildhaven and skim every tab",
+    "Open /thepact and skim every tab",
     "Claim your main and alts on Atlas",
     "Read how rank-ups work on This Week",
     "Say hi in guild chat",

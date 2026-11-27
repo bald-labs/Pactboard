@@ -1,0 +1,92 @@
+ThePact = ThePact or {}
+local TP = ThePact
+TP.Craft = {}
+
+function TP.Craft.List()
+  TP.EnsureDB()
+  return TP.db.crafts
+end
+
+function TP.Craft.Post(item, matsReady, note)
+  item = tostring(item or ""):gsub("^%s+", ""):gsub("%s+$", "")
+  if item == "" then
+    TP.Print("Craft request needs an item name or link.")
+    return
+  end
+  TP.EnsureDB()
+  local entry = {
+    id = TP.GenerateId("craft"),
+    item = item:sub(1, 100),
+    requester = TP.PlayerKey(),
+    matsReady = matsReady and true or false,
+    note = tostring(note or ""):sub(1, 120),
+    status = "open", -- open | claimed | done
+    crafter = nil,
+    created = TP.Now(),
+  }
+  table.insert(TP.db.crafts, 1, entry)
+  TP.Print("Craft requested: " .. entry.item)
+  if TP.Comm then TP.Comm.BroadcastCraft() end
+  if TP.UI then TP.UI.Refresh() end
+end
+
+function TP.Craft.Claim(id)
+  TP.EnsureDB()
+  for _, c in ipairs(TP.db.crafts) do
+    if c.id == id and c.status == "open" then
+      c.status = "claimed"
+      c.crafter = TP.PlayerKey()
+      TP.Print("Claimed craft: " .. c.item)
+      if TP.Comm then TP.Comm.BroadcastCraft() end
+      if TP.UI then TP.UI.Refresh() end
+      return
+    end
+  end
+  TP.Print("Craft not found or already claimed.")
+end
+
+function TP.Craft.Complete(id)
+  TP.EnsureDB()
+  local weights = (ThePactProfile and ThePactProfile.weekWeights) or {}
+  local pts = weights.craftFulfilled or 3
+  for _, c in ipairs(TP.db.crafts) do
+    if c.id == id and c.status ~= "done" then
+      local actor = c.crafter or TP.PlayerKey()
+      -- Only crafter or requester/officer can complete
+      local me = TP.PlayerKey()
+      if me ~= actor and me ~= c.requester and not TP.IsOfficer() then
+        TP.Print("Only the crafter, requester, or an officer can complete this.")
+        return
+      end
+      c.status = "done"
+      c.doneAt = TP.Now()
+      if not c.crafter then
+        c.crafter = me
+        actor = me
+      end
+      TP.DB.AddContribution(actor, pts, "craftFulfilled", { item = c.item, id = c.id })
+      TP.Print(string.format("Craft done: %s (+%d contribution to %s)", c.item, pts, TP.ShortName(TP.PersonKeyForPlayer(actor))))
+      if TP.Comm then TP.Comm.BroadcastCraft() end
+      if TP.UI then TP.UI.Refresh() end
+      return
+    end
+  end
+  TP.Print("Craft not found.")
+end
+
+function TP.Craft.Cancel(id)
+  TP.EnsureDB()
+  for i, c in ipairs(TP.db.crafts) do
+    if c.id == id then
+      local me = TP.PlayerKey()
+      if me ~= c.requester and not TP.IsOfficer() then
+        TP.Print("Only the requester or an officer can cancel.")
+        return
+      end
+      table.remove(TP.db.crafts, i)
+      TP.Print("Craft request removed.")
+      if TP.UI then TP.UI.Refresh() end
+      return
+    end
+  end
+end

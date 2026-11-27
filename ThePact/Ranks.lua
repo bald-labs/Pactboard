@@ -1,9 +1,9 @@
-Guildhaven = Guildhaven or {}
-local GH = Guildhaven
-GH.Ranks = {}
+ThePact = ThePact or {}
+local TP = ThePact
+TP.Ranks = {}
 
 local function profileRanks()
-  local ranks = GuildhavenProfile and GuildhavenProfile.ranks
+  local ranks = ThePactProfile and ThePactProfile.ranks
   if not ranks or #ranks == 0 then
     return {
       { id = "recruit", name = "Recruit", minLifetime = 0 },
@@ -21,11 +21,11 @@ local function profileRanks()
   return copy
 end
 
-function GH.Ranks.List()
+function TP.Ranks.List()
   return profileRanks()
 end
 
-function GH.Ranks.GetForScore(score)
+function TP.Ranks.GetForScore(score)
   score = tonumber(score) or 0
   local ranks = profileRanks()
   local current = ranks[1]
@@ -39,7 +39,7 @@ function GH.Ranks.GetForScore(score)
   return current
 end
 
-function GH.Ranks.GetNext(score)
+function TP.Ranks.GetNext(score)
   score = tonumber(score) or 0
   local ranks = profileRanks()
   for _, rank in ipairs(ranks) do
@@ -50,11 +50,11 @@ function GH.Ranks.GetNext(score)
   return nil
 end
 
-function GH.Ranks.Progress(personKey)
-  personKey = GH.PersonKeyForPlayer(personKey)
-  local score = GH.DB.GetContribution(personKey)
-  local current = GH.Ranks.GetForScore(score)
-  local nextRank = GH.Ranks.GetNext(score)
+function TP.Ranks.Progress(personKey)
+  personKey = TP.PersonKeyForPlayer(personKey)
+  local score = TP.DB.GetContribution(personKey)
+  local current = TP.Ranks.GetForScore(score)
+  local nextRank = TP.Ranks.GetNext(score)
   local into = 0
   local span = 1
   local pct = 1
@@ -76,12 +76,12 @@ function GH.Ranks.Progress(personKey)
   }
 end
 
-function GH.Ranks.PromotionCandidates()
+function TP.Ranks.PromotionCandidates()
   local out = {}
-  GH.EnsureDB()
-  for personKey, score in pairs(GH.db.contribution) do
-    local prog = GH.Ranks.Progress(personKey)
-    local meta = GH.db.rankMeta[personKey] or {}
+  TP.EnsureDB()
+  for personKey, score in pairs(TP.db.contribution) do
+    local prog = TP.Ranks.Progress(personKey)
+    local meta = TP.db.rankMeta[personKey] or {}
     local earnedId = prog.current and prog.current.id
     if earnedId and meta.lastPromotedRankId ~= earnedId then
       -- Candidate if their earned Haven rank is above last promoted snapshot
@@ -103,9 +103,9 @@ function GH.Ranks.PromotionCandidates()
   return out
 end
 
-function GH.Ranks.OnContributionChanged(personKey, before, after)
-  local beforeRank = GH.Ranks.GetForScore(before)
-  local afterRank = GH.Ranks.GetForScore(after)
+function TP.Ranks.OnContributionChanged(personKey, before, after)
+  local beforeRank = TP.Ranks.GetForScore(before)
+  local afterRank = TP.Ranks.GetForScore(after)
   if not afterRank or (beforeRank and beforeRank.id == afterRank.id) then
     return
   end
@@ -113,49 +113,49 @@ function GH.Ranks.OnContributionChanged(personKey, before, after)
     return
   end
 
-  GH.EnsureDB()
-  local meta = GH.db.rankMeta[personKey] or {}
+  TP.EnsureDB()
+  local meta = TP.db.rankMeta[personKey] or {}
   if meta.lastNotifiedRankId ~= afterRank.id then
     meta.lastNotifiedRankId = afterRank.id
-    GH.db.rankMeta[personKey] = meta
-    local selfKey = GH.PersonKeyForPlayer(GH.PlayerKey())
+    TP.db.rankMeta[personKey] = meta
+    local selfKey = TP.PersonKeyForPlayer(TP.PlayerKey())
     if personKey == selfKey then
-      GH.Print(
+      TP.Print(
         string.format(
           "Rank unlocked: |cffffd100%s|r (lifetime %d). Officers can promote when ready.",
           afterRank.name,
           after
         )
       )
-    elseif GH.IsOfficer() then
-      GH.Print(
+    elseif TP.IsOfficer() then
+      TP.Print(
         string.format(
-          "%s earned |cffffd100%s|r (%d lifetime). /gh promote %s",
-          GH.ShortName(personKey),
+          "%s earned |cffffd100%s|r (%d lifetime). /tp promote %s",
+          TP.ShortName(personKey),
           afterRank.name,
           after,
-          GH.ShortName(personKey)
+          TP.ShortName(personKey)
         )
       )
     end
   end
-  if GH.UI then
-    GH.UI.Refresh()
+  if TP.UI then
+    TP.UI.Refresh()
   end
 end
 
-function GH.Ranks.CheckSelfProgress(silent)
-  local key = GH.PlayerKey()
+function TP.Ranks.CheckSelfProgress(silent)
+  local key = TP.PlayerKey()
   if not key then
     return
   end
-  local prog = GH.Ranks.Progress(key)
+  local prog = TP.Ranks.Progress(key)
   if silent then
     return prog
   end
   if prog.next then
     local need = prog.next.minLifetime - prog.score
-    GH.Print(
+    TP.Print(
       string.format(
         "You are |cffffd100%s|r — %d pts to %s.",
         prog.current.name,
@@ -164,23 +164,23 @@ function GH.Ranks.CheckSelfProgress(silent)
       )
     )
   else
-    GH.Print(string.format("You are |cffffd100%s|r — top contribution rank.", prog.current.name))
+    TP.Print(string.format("You are |cffffd100%s|r — top contribution rank.", prog.current.name))
   end
   return prog
 end
 
 local function findGuildRosterIndex(playerKey)
-  local short = GH.ShortName(playerKey)
-  local full = GH.NormalizeKey(playerKey)
+  local short = TP.ShortName(playerKey)
+  local full = TP.NormalizeKey(playerKey)
   local num = GetNumGuildMembers and GetNumGuildMembers() or 0
   for i = 1, num do
     local name = GetGuildRosterInfo(i)
     if name then
       local key = name
       if not name:find("-") then
-        key = GH.NormalizeKey(name)
+        key = TP.NormalizeKey(name)
       end
-      if key == full or GH.ShortName(name) == short then
+      if key == full or TP.ShortName(name) == short then
         return i, name
       end
     end
@@ -188,23 +188,23 @@ local function findGuildRosterIndex(playerKey)
   return nil
 end
 
-function GH.Ranks.PromoteToEarned(who)
-  if not GH.IsOfficer() then
-    GH.Print("Officers only.")
+function TP.Ranks.PromoteToEarned(who)
+  if not TP.IsOfficer() then
+    TP.Print("Officers only.")
     return false
   end
-  local personKey = GH.PersonKeyForPlayer(GH.NormalizeKey(who) or who)
-  local prog = GH.Ranks.Progress(personKey)
+  local personKey = TP.PersonKeyForPlayer(TP.NormalizeKey(who) or who)
+  local prog = TP.Ranks.Progress(personKey)
   local rank = prog.current
   if not rank then
-    GH.Print("No rank data.")
+    TP.Print("No rank data.")
     return false
   end
 
-  local profile = GuildhavenProfile or {}
+  local profile = ThePactProfile or {}
   local maxIdx = profile.promoteMaxBlizzardIndex
   if rank.blizzardIndex ~= nil and maxIdx ~= nil and rank.blizzardIndex < maxIdx then
-    GH.Print("That Haven rank maps above the promote safety cap. Promote manually in guild roster.")
+    TP.Print("That Haven rank maps above the promote safety cap. Promote manually in guild roster.")
     return false
   end
 
@@ -220,43 +220,43 @@ function GH.Ranks.PromoteToEarned(who)
       end
       appliedGameRank = ok and true or false
     else
-      GH.Print("Could not find " .. GH.ShortName(personKey) .. " on the guild roster (online/offline cache?).")
+      TP.Print("Could not find " .. TP.ShortName(personKey) .. " on the guild roster (online/offline cache?).")
     end
   end
 
-  GH.EnsureDB()
-  local meta = GH.db.rankMeta[personKey] or {}
+  TP.EnsureDB()
+  local meta = TP.db.rankMeta[personKey] or {}
   meta.lastPromotedRankId = rank.id
-  meta.lastPromotedAt = GH.Now()
-  GH.db.rankMeta[personKey] = meta
+  meta.lastPromotedAt = TP.Now()
+  TP.db.rankMeta[personKey] = meta
 
   if appliedGameRank then
-    GH.Print(string.format("Promoted %s to in-game rank for |cffffd100%s|r.", GH.ShortName(personKey), rank.name))
+    TP.Print(string.format("Promoted %s to in-game rank for |cffffd100%s|r.", TP.ShortName(personKey), rank.name))
   else
-    GH.Print(
+    TP.Print(
       string.format(
         "Marked %s as promoted to |cffffd100%s|r in Haven%s.",
-        GH.ShortName(personKey),
+        TP.ShortName(personKey),
         rank.name,
         rank.blizzardIndex ~= nil and " (apply the guild roster rank if needed)" or ""
       )
     )
   end
 
-  if GH.Comm then
-    GH.Comm.BroadcastRankPromote(personKey, rank.id)
+  if TP.Comm then
+    TP.Comm.BroadcastRankPromote(personKey, rank.id)
   end
-  if GH.UI then
-    GH.UI.Refresh()
+  if TP.UI then
+    TP.UI.Refresh()
   end
   return true
 end
 
-function GH.Ranks.MarkPromoted(personKey, rankId)
-  GH.EnsureDB()
-  personKey = GH.PersonKeyForPlayer(personKey)
-  local meta = GH.db.rankMeta[personKey] or {}
+function TP.Ranks.MarkPromoted(personKey, rankId)
+  TP.EnsureDB()
+  personKey = TP.PersonKeyForPlayer(personKey)
+  local meta = TP.db.rankMeta[personKey] or {}
   meta.lastPromotedRankId = rankId
-  meta.lastPromotedAt = GH.Now()
-  GH.db.rankMeta[personKey] = meta
+  meta.lastPromotedAt = TP.Now()
+  TP.db.rankMeta[personKey] = meta
 end

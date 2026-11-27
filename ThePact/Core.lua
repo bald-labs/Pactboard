@@ -1,12 +1,12 @@
-Guildhaven = Guildhaven or {}
-local GH = Guildhaven
+ThePact = ThePact or {}
+local TP = ThePact
 
-GH.ADDON_NAME = "Guildhaven"
-GH.VERSION = "1.1.0"
-GH.PREFIX = "GHaven1"
+TP.ADDON_NAME = "ThePact"
+TP.VERSION = "1.2.0"
+TP.PREFIX = "ThePact1"
 
 -- After() works even if C_Timer is missing on very old clients.
-function GH.After(seconds, fn)
+function TP.After(seconds, fn)
   if C_Timer and C_Timer.After then
     C_Timer.After(seconds, fn)
     return
@@ -26,7 +26,7 @@ local function trim(s)
   return (tostring(s or ""):gsub("^%s+", ""):gsub("%s+$", ""))
 end
 
-function GH.PlayerKey(unit)
+function TP.PlayerKey(unit)
   unit = unit or "player"
   local name, realm = UnitFullName(unit)
   if not name then
@@ -38,7 +38,7 @@ function GH.PlayerKey(unit)
   return name .. "-" .. realm
 end
 
-function GH.ShortName(playerKey)
+function TP.ShortName(playerKey)
   if not playerKey or playerKey == "" then
     return "?"
   end
@@ -46,7 +46,7 @@ function GH.ShortName(playerKey)
   return name or playerKey
 end
 
-function GH.NormalizeKey(input)
+function TP.NormalizeKey(input)
   if not input or input == "" then
     return nil
   end
@@ -58,23 +58,23 @@ function GH.NormalizeKey(input)
   return input
 end
 
-function GH.Now()
+function TP.Now()
   return time()
 end
 
-function GH.WeekId(ts)
+function TP.WeekId(ts)
   ts = ts or time()
   local d = date("*t", ts)
   local week = math.floor((d.yday - 1) / 7) + 1
   return string.format("%04d-W%02d", d.year, week)
 end
 
-function GH.GenerateId(prefix)
-  GH.db._seq = (GH.db._seq or 0) + 1
-  return string.format("%s-%d-%d", prefix, time(), GH.db._seq)
+function TP.GenerateId(prefix)
+  TP.db._seq = (TP.db._seq or 0) + 1
+  return string.format("%s-%d-%d", prefix, time(), TP.db._seq)
 end
 
-function GH.IsOfficer()
+function TP.IsOfficer()
   if not IsInGuild() then
     return false
   end
@@ -87,13 +87,13 @@ function GH.IsOfficer()
   return false
 end
 
-function GH.Print(msg)
-  local profile = GuildhavenProfile or {}
-  local label = profile.guildName or "Guildhaven"
+function TP.Print(msg)
+  local profile = ThePactProfile or {}
+  local label = profile.guildName or "The Pact"
   DEFAULT_CHAT_FRAME:AddMessage("|cffffd100[" .. label .. "]|r " .. tostring(msg))
 end
 
-StaticPopupDialogs["GUILDHAVEN_DISCORD"] = {
+StaticPopupDialogs["THEPACT_DISCORD"] = {
   text = "%s",
   button1 = OKAY,
   hasEditBox = true,
@@ -116,59 +116,69 @@ StaticPopupDialogs["GUILDHAVEN_DISCORD"] = {
   end,
 }
 
-function GH.OpenDiscord()
-  local profile = GuildhavenProfile or {}
+function TP.OpenDiscord()
+  local profile = ThePactProfile or {}
   local url = profile.discordInvite
   if not url or url == "" then
-    GH.Print("No Discord link set. Officers: set |cffffff00discordInvite|r in GuildProfile.lua")
+    TP.Print("No Discord link set. Officers: set |cffffff00discordInvite|r in ThePactProfile.lua")
     return
   end
 
   if CopyToClipboard then
     CopyToClipboard(url)
-    GH.Print("Discord invite copied to clipboard.")
+    TP.Print("Discord invite copied to clipboard.")
   else
-    GH.Print("Discord invite:")
+    TP.Print("Discord invite:")
   end
-  DEFAULT_CHAT_FRAME:AddMessage("|cff5865F2" .. url .. "|r")
+  DEFAULT_CHAT_FRAME:AddMessage("|cffffd100" .. url .. "|r")
 
-  local guild = profile.guildName or "Guild"
+  local guild = profile.guildName or "Mercenary Pact"
   StaticPopup_Show(
-    "GUILDHAVEN_DISCORD",
+    "THEPACT_DISCORD",
     guild .. " Discord — copy this invite into your browser:",
     nil,
     url
   )
 end
 
-function GH.EnsureDB()
-  if not GuildhavenDB then
-    GuildhavenDB = {}
+function TP.EnsureDB()
+  -- Migrate older SavedVariables names if present.
+  if not ThePactDB or not next(ThePactDB) then
+    if _G.BlackSpadeDB and next(_G.BlackSpadeDB) then
+      ThePactDB = _G.BlackSpadeDB
+    elseif _G.MercPactDB and next(_G.MercPactDB) then
+      ThePactDB = _G.MercPactDB
+    elseif _G.GuildhavenDB and next(_G.GuildhavenDB) then
+      ThePactDB = _G.GuildhavenDB
+    end
   end
-  local db = GuildhavenDB
+  if not ThePactDB then
+    ThePactDB = {}
+  end
+  local db = ThePactDB
   db.version = db.version or 1
   db.persons = db.persons or {}
   db.crafts = db.crafts or {}
   db.trades = db.trades or {}
   db.contribution = db.contribution or {} -- [personKey] = lifetime points
   db.rankMeta = db.rankMeta or {} -- [personKey] = { lastNotifiedRankId, lastPromotedRankId }
-  db.week = db.week or { weekId = GH.WeekId(), scores = {}, events = {} }
+  db.week = db.week or { weekId = TP.WeekId(), scores = {}, events = {} }
   db.settings = db.settings or { showMinimap = true, welcomeSeen = {} }
   db._seq = db._seq or 0
 
-  if db.week.weekId ~= GH.WeekId() then
+  if db.week.weekId ~= TP.WeekId() then
     -- Soft week rollover: keep lifetime contribution; refresh weekly board.
-    db.week = { weekId = GH.WeekId(), scores = {}, events = {} }
+    db.week = { weekId = TP.WeekId(), scores = {}, events = {} }
   end
 
-  GH.db = db
+  TP.db = db
   return db
 end
 
-function GH.PersonKeyForPlayer(playerKey)
-  playerKey = GH.NormalizeKey(playerKey) or playerKey
-  if GH.Atlas and GH.Atlas.ResolvePerson then
-    return GH.Atlas.ResolvePerson(playerKey)
+function TP.PersonKeyForPlayer(playerKey)
+  playerKey = TP.NormalizeKey(playerKey) or playerKey
+  if TP.Atlas and TP.Atlas.ResolvePerson then
+    return TP.Atlas.ResolvePerson(playerKey)
   end
   return playerKey
 end
@@ -183,27 +193,27 @@ eventFrame:RegisterEvent("CHAT_MSG_ADDON")
 eventFrame:SetScript("OnEvent", function(_, event, ...)
   if event == "ADDON_LOADED" then
     local name = ...
-    if name == "Guildhaven" then
-      GH.EnsureDB()
-      if GH.Comm and GH.Comm.Init then
-        GH.Comm.Init()
+    if name == "ThePact" then
+      TP.EnsureDB()
+      if TP.Comm and TP.Comm.Init then
+        TP.Comm.Init()
       end
     end
   elseif event == "PLAYER_LOGIN" then
-    GH.EnsureDB()
-    if GH.Atlas then GH.Atlas.EnsureSelf() end
-    if GH.UI then GH.UI.Init() end
-    if GH.Welcome then GH.Welcome.MaybePrompt() end
-    if GH.Ranks then GH.Ranks.CheckSelfProgress(true) end
-    GH.Print("Loaded v" .. GH.VERSION .. ". Type |cffffff00/guildhaven|r or |cffffff00/gh|r — contribution earns rank.")
+    TP.EnsureDB()
+    if TP.Atlas then TP.Atlas.EnsureSelf() end
+    if TP.UI then TP.UI.Init() end
+    if TP.Welcome then TP.Welcome.MaybePrompt() end
+    if TP.Ranks then TP.Ranks.CheckSelfProgress(true) end
+    TP.Print("Loaded v" .. TP.VERSION .. ". Type |cffffff00/thepact|r or |cffffff00/pact|r — contribution earns rank.")
   elseif event == "PLAYER_GUILD_UPDATE" then
-    if IsInGuild() and GH.Comm then
-      GH.Comm.RequestSync()
+    if IsInGuild() and TP.Comm then
+      TP.Comm.RequestSync()
     end
   elseif event == "CHAT_MSG_SYSTEM" then
-    if GH.Welcome then GH.Welcome.OnSystemMessage(...) end
+    if TP.Welcome then TP.Welcome.OnSystemMessage(...) end
   elseif event == "CHAT_MSG_ADDON" then
-    if GH.Comm then GH.Comm.OnAddonMessage(...) end
+    if TP.Comm then TP.Comm.OnAddonMessage(...) end
   end
 end)
 
@@ -214,60 +224,61 @@ local function handleSlash(msg)
   rest = trim(rest)
 
   if cmd == "" or cmd == "open" then
-    GH.UI.Toggle()
+    TP.UI.Toggle()
     return
   end
   if cmd == "atlas" or cmd == "craft" or cmd == "trade" or cmd == "welcome" or cmd == "week" then
-    GH.UI.ShowTab(cmd)
+    TP.UI.ShowTab(cmd)
     return
   end
   if cmd == "bonus" then
     local who, pts, reason = rest:match("^(%S+)%s+(%-?%d+)%s*(.*)$")
     if who and pts then
-      GH.Week.OfficerBonus(who, tonumber(pts), reason)
+      TP.Week.OfficerBonus(who, tonumber(pts), reason)
     else
-      GH.Print("Usage: /gh bonus Name 5 optional reason")
+      TP.Print("Usage: /tp bonus Name 5 optional reason")
     end
     return
   end
   if cmd == "promote" then
     if rest == "" then
-      GH.Print("Usage: /gh promote Name")
+      TP.Print("Usage: /tp promote Name")
       return
     end
-    GH.Ranks.PromoteToEarned(rest)
+    TP.Ranks.PromoteToEarned(rest)
     return
   end
   if cmd == "resetweek" then
-    if GH.IsOfficer() then
-      GH.Week.Reset()
-      GH.Print("Weekly scoreboard reset. Lifetime contribution kept.")
+    if TP.IsOfficer() then
+      TP.Week.Reset()
+      TP.Print("Weekly scoreboard reset. Lifetime contribution kept.")
     else
-      GH.Print("Officers only.")
+      TP.Print("Officers only.")
     end
     return
   end
   if cmd == "discord" or cmd == "disc" then
-    GH.OpenDiscord()
+    TP.OpenDiscord()
     return
   end
   if cmd == "help" then
-    GH.Print(" /gh · /gh atlas|craft|trade|welcome|week|discord")
-    GH.Print(" /gh bonus Name 5 [reason] · /gh promote Name · /gh resetweek")
+    TP.Print(" /tp · /tp atlas|craft|trade|welcome|week|discord")
+    TP.Print(" /tp bonus Name 5 [reason] · /tp promote Name · /tp resetweek")
     return
   end
-  GH.Print("Unknown command. Try /gh help")
+  TP.Print("Unknown command. Try /tp help")
 end
 
-SLASH_GUILDHAVEN1 = "/guildhaven"
-SLASH_GUILDHAVEN2 = "/gh"
-SlashCmdList.GUILDHAVEN = handleSlash
+SLASH_THEPACT1 = "/thepact"
+SLASH_THEPACT2 = "/pact"
+SLASH_THEPACT3 = "/tp"
+SlashCmdList.THEPACT = handleSlash
 
--- Profile aliases (/haven, etc.)
-local aliases = (GuildhavenProfile and GuildhavenProfile.slashAliases) or {}
+-- Extra aliases from ThePactProfile.slashAliases
+local aliases = (ThePactProfile and ThePactProfile.slashAliases) or {}
 for i, alias in ipairs(aliases) do
-  _G["SLASH_GUILDHAVENALT" .. i] = "/" .. alias
+  _G["SLASH_THEPACTALT" .. i] = "/" .. alias
 end
 if #aliases > 0 then
-  SlashCmdList.GUILDHAVENALT = handleSlash
+  SlashCmdList.THEPACTALT = handleSlash
 end

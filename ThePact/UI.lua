@@ -1,6 +1,6 @@
-Guildhaven = Guildhaven or {}
-local GH = Guildhaven
-GH.UI = {}
+ThePact = ThePact or {}
+local TP = ThePact
+TP.UI = {}
 
 local TAB_ORDER = { "welcome", "atlas", "craft", "trade", "week" }
 local TAB_LABELS = {
@@ -49,7 +49,7 @@ local function getEdit(name, parent, width)
   if editBoxes[name] then
     return editBoxes[name]
   end
-  local eb = CreateFrame("EditBox", "GuildhavenEdit_" .. name, parent, "InputBoxTemplate")
+  local eb = CreateFrame("EditBox", "ThePactEdit_" .. name, parent, "InputBoxTemplate")
   eb:SetAutoFocus(false)
   eb:SetHeight(20)
   eb:SetWidth(width or 160)
@@ -65,9 +65,9 @@ local function hideEdits()
 end
 
 local function paintHeader()
-  local profile = GuildhavenProfile or {}
-  frame.title:SetText(profile.guildName or "Guildhaven")
-  frame.subtitle:SetText(profile.tagline or "Premier guild desk")
+  local profile = ThePactProfile or {}
+  frame.title:SetText(profile.guildName or "Mercenary Pact")
+  frame.subtitle:SetText(profile.tagline or "Earn your keep.")
   if frame.discordBtn then
     frame.discordBtn:SetText(profile.discordLabel or "Discord")
     local url = profile.discordInvite
@@ -114,19 +114,19 @@ local function renderAtlas()
   claim:SetPoint("TOPLEFT", content, "TOPLEFT", 12, -28)
   claim:SetText("")
   claim:SetScript("OnEnterPressed", function(self)
-    GH.Atlas.ClaimAlt(self:GetText())
+    TP.Atlas.ClaimAlt(self:GetText())
     self:SetText("")
-    GH.UI.Refresh()
+    TP.UI.Refresh()
   end)
 
   local note = getEdit("atlasNote", content, 280)
   note:Show()
   note:ClearAllPoints()
   note:SetPoint("LEFT", claim, "RIGHT", 16, 0)
-  local me = GH.Atlas.Get(GH.PersonKeyForPlayer(GH.PlayerKey()))
+  local me = TP.Atlas.Get(TP.PersonKeyForPlayer(TP.PlayerKey()))
   note:SetText(me and me.publicNote or "")
   note:SetScript("OnEnterPressed", function(self)
-    GH.Atlas.SetPublicNote(self:GetText())
+    TP.Atlas.SetPublicNote(self:GetText())
     self:ClearFocus()
   end)
 
@@ -135,20 +135,20 @@ local function renderAtlas()
   add("|cffaaaaaaEnter alt name + Enter to claim. Note box + Enter saves your public blurb.|r")
   add(" ")
 
-  for _, row in ipairs(GH.Atlas.List()) do
+  for _, row in ipairs(TP.Atlas.List()) do
     local alts = #row.alts > 0 and (" |cff66ccffalts: " .. table.concat(
       (function()
         local t = {}
-        for _, a in ipairs(row.alts) do table.insert(t, GH.ShortName(a)) end
+        for _, a in ipairs(row.alts) do table.insert(t, TP.ShortName(a)) end
         return t
       end)(),
       ", "
     ) .. "|r") or ""
-    local prog = GH.Ranks.Progress(row.main)
+    local prog = TP.Ranks.Progress(row.main)
     add(
       string.format(
         "|cffffffff%s|r  |cffffd100%s|r (%d life)%s",
-        GH.ShortName(row.main),
+        TP.ShortName(row.main),
         prog.current and prog.current.name or "?",
         prog.score,
         alts
@@ -176,7 +176,7 @@ local function renderCraft()
     i = i + 1
   end
 
-  local policy = (GuildhavenProfile and GuildhavenProfile.craftPolicy) or ""
+  local policy = (ThePactProfile and ThePactProfile.craftPolicy) or ""
   add("|cffffd100Craft queue|r — fulfilling crafts earns contribution toward rank.")
   add("|cffaaaaaa" .. policy .. "|r")
 
@@ -195,7 +195,7 @@ local function renderCraft()
     b:SetSize(90, 22)
     b:SetText("Request")
     b:SetScript("OnClick", function()
-      GH.Craft.Post(item:GetText(), true, note:GetText())
+      TP.Craft.Post(item:GetText(), true, note:GetText())
       item:SetText("")
       note:SetText("")
     end)
@@ -218,8 +218,8 @@ local function renderCraft()
 
   local y = -95
   local actionIdx = 0
-  for _, c in ipairs(GH.Craft.List()) do
-    if c.status ~= "done" or (c.doneAt and (GH.Now() - c.doneAt) < 86400) then
+  for _, c in ipairs(TP.Craft.List()) do
+    if c.status ~= "done" or (c.doneAt and (TP.Now() - c.doneAt) < 86400) then
       local statusColor = c.status == "open" and "00ff88" or (c.status == "claimed" and "ffcc00" or "aaaaaa")
       add(
         string.format(
@@ -227,8 +227,8 @@ local function renderCraft()
           statusColor,
           c.status,
           c.item,
-          GH.ShortName(c.requester),
-          c.crafter and (" → " .. GH.ShortName(c.crafter)) or ""
+          TP.ShortName(c.requester),
+          c.crafter and (" → " .. TP.ShortName(c.crafter)) or ""
         )
       )
       actionIdx = actionIdx + 1
@@ -244,12 +244,12 @@ local function renderCraft()
       if c.status == "open" then
         btn:SetText("Claim")
         btn:SetScript("OnClick", function()
-          GH.Craft.Claim(c.id)
+          TP.Craft.Claim(c.id)
         end)
       elseif c.status == "claimed" then
         btn:SetText("Done")
         btn:SetScript("OnClick", function()
-          GH.Craft.Complete(c.id)
+          TP.Craft.Complete(c.id)
         end)
       else
         btn:SetText("OK")
@@ -274,7 +274,7 @@ local function renderTrade()
     i = i + 1
   end
 
-  local policy = (GuildhavenProfile and GuildhavenProfile.tradePolicy) or ""
+  local policy = (ThePactProfile and ThePactProfile.tradePolicy) or ""
   add("|cffffd100Trade board|r — Free to guild listings earn more contribution.")
   add("|cffaaaaaa" .. policy .. "|r")
 
@@ -299,7 +299,7 @@ local function renderTrade()
     b:SetSize(70, 22)
     b:SetText("List")
     b:SetScript("OnClick", function()
-      GH.Trade.Post(item:GetText(), price:GetText(), note:GetText())
+      TP.Trade.Post(item:GetText(), price:GetText(), note:GetText())
       item:SetText("")
       note:SetText("")
       price:SetText("Free to guild")
@@ -322,8 +322,8 @@ local function renderTrade()
 
   local y = -95
   local actionIdx = 0
-  for _, t in ipairs(GH.Trade.List()) do
-    if t.status ~= "done" or (t.doneAt and (GH.Now() - t.doneAt) < 86400) then
+  for _, t in ipairs(TP.Trade.List()) do
+    if t.status ~= "done" or (t.doneAt and (TP.Now() - t.doneAt) < 86400) then
       local statusColor = t.status == "open" and "00ff88" or (t.status == "claimed" and "ffcc00" or "aaaaaa")
       add(
         string.format(
@@ -331,9 +331,9 @@ local function renderTrade()
           statusColor,
           t.status,
           t.item,
-          GH.ShortName(t.seller),
+          TP.ShortName(t.seller),
           t.price,
-          t.buyer and (" → " .. GH.ShortName(t.buyer)) or ""
+          t.buyer and (" → " .. TP.ShortName(t.buyer)) or ""
         )
       )
       actionIdx = actionIdx + 1
@@ -349,13 +349,13 @@ local function renderTrade()
         btn:Show()
         btn:SetText("Claim")
         btn:SetScript("OnClick", function()
-          GH.Trade.Claim(t.id)
+          TP.Trade.Claim(t.id)
         end)
       elseif t.status == "claimed" then
         btn:Show()
         btn:SetText("Done")
         btn:SetScript("OnClick", function()
-          GH.Trade.Complete(t.id)
+          TP.Trade.Complete(t.id)
         end)
       else
         btn:Hide()
@@ -379,36 +379,36 @@ local function renderWelcome()
     i = i + 1
   end
 
-  local profile = GuildhavenProfile or {}
-  add("|cffffd100" .. (profile.guildName or "Guildhaven") .. " — Welcome|r")
+  local profile = ThePactProfile or {}
+  add("|cffffd100" .. (profile.guildName or "The Pact") .. " — Welcome|r")
   add(" ")
-  for _, page in ipairs(GH.Welcome.Pages()) do
+  for _, page in ipairs(TP.Welcome.Pages()) do
     add("|cffffd100" .. page.title .. "|r")
     add(page.body)
     add(" ")
   end
   add("|cffffd100Checklist|r")
-  for _, item in ipairs(GH.Welcome.Checklist()) do
+  for _, item in ipairs(TP.Welcome.Checklist()) do
     add("• " .. item)
   end
   add(" ")
-  add("|cffaaaaaaUse the Discord button (top right) or type /gh discord for the invite.|r")
+  add("|cffaaaaaaUse the Discord button (top right) or type /tp discord for the invite.|r")
 
   if not frame.welcomeDiscordBtn then
     local b = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
     b:SetSize(140, 24)
-    b:SetText((GuildhavenProfile and GuildhavenProfile.discordLabel) or "Join Discord")
+    b:SetText((ThePactProfile and ThePactProfile.discordLabel) or "Join Discord")
     b:SetScript("OnClick", function()
-      GH.OpenDiscord()
+      TP.OpenDiscord()
     end)
     frame.welcomeDiscordBtn = b
   end
   frame.welcomeDiscordBtn:Show()
   frame.welcomeDiscordBtn:ClearAllPoints()
   frame.welcomeDiscordBtn:SetPoint("BOTTOMLEFT", content, "BOTTOMLEFT", 12, 12)
-  frame.welcomeDiscordBtn:SetText((GuildhavenProfile and GuildhavenProfile.discordLabel) or "Join Discord")
+  frame.welcomeDiscordBtn:SetText((ThePactProfile and ThePactProfile.discordLabel) or "Join Discord")
 
-  GH.Welcome.MarkSeen()
+  TP.Welcome.MarkSeen()
   layoutLines(-8)
 end
 
@@ -425,13 +425,13 @@ local function renderWeek()
     i = i + 1
   end
 
-  local selfProg = GH.Ranks.Progress(GH.PlayerKey())
-  add("|cffffd100This Week|r  " .. GH.Week.Id() .. "  — activity feeds lifetime rank.")
+  local selfProg = TP.Ranks.Progress(TP.PlayerKey())
+  add("|cffffd100This Week|r  " .. TP.Week.Id() .. "  — activity feeds lifetime rank.")
   add(
     string.format(
       "You: |cffffd100%s|r · week %d · lifetime %d",
       selfProg.current and selfProg.current.name or "?",
-      (GH.db.week.scores[GH.PersonKeyForPlayer(GH.PlayerKey())] or 0),
+      (TP.db.week.scores[TP.PersonKeyForPlayer(TP.PlayerKey())] or 0),
       selfProg.score
     )
   )
@@ -455,7 +455,7 @@ local function renderWeek()
 
   -- Rank ladder legend
   add("|cffffd100Rank ladder|r")
-  for _, r in ipairs(GH.Ranks.List()) do
+  for _, r in ipairs(TP.Ranks.List()) do
     local mark = (selfProg.current and selfProg.current.id == r.id) and " |cff00ff88◀ you|r" or ""
     add(string.format("  %s — %d lifetime%s", r.name, r.minLifetime or 0, mark))
   end
@@ -467,8 +467,8 @@ local function renderWeek()
     b:Hide()
   end
 
-  if GH.IsOfficer() then
-    local candidates = GH.Ranks.PromotionCandidates()
+  if TP.IsOfficer() then
+    local candidates = TP.Ranks.PromotionCandidates()
     add("|cffffd100Promotion ready|r (officers)")
     if #candidates == 0 then
       add("  Nobody pending — keep encouraging the commons.")
@@ -479,7 +479,7 @@ local function renderWeek()
         add(
           string.format(
             "  %s earned |cffffd100%s|r (%d life)",
-            GH.ShortName(cand.personKey),
+            TP.ShortName(cand.personKey),
             cand.current.name,
             cand.score
           )
@@ -493,7 +493,7 @@ local function renderWeek()
         btn:Show()
         btn:SetText("Promote")
         btn:SetScript("OnClick", function()
-          GH.Ranks.PromoteToEarned(cand.personKey)
+          TP.Ranks.PromoteToEarned(cand.personKey)
         end)
       end
     end
@@ -502,7 +502,7 @@ local function renderWeek()
 
   add("|cffffd100Weekly standings|r")
   local rank = 0
-  for _, row in ipairs(GH.Week.Scores()) do
+  for _, row in ipairs(TP.Week.Scores()) do
     rank = rank + 1
     if rank > 15 then
       break
@@ -512,7 +512,7 @@ local function renderWeek()
       string.format(
         "  %2d. %-12s  week %3d  life %4d  |cffffd100%s|r%s",
         rank,
-        GH.ShortName(row.person),
+        TP.ShortName(row.person),
         row.week,
         row.life,
         row.rankName,
@@ -523,7 +523,7 @@ local function renderWeek()
 
   add(" ")
   add("|cffffd100Recent contribution|r")
-  for idx, ev in ipairs(GH.Week.Events()) do
+  for idx, ev in ipairs(TP.Week.Events()) do
     if idx > 8 then
       break
     end
@@ -531,7 +531,7 @@ local function renderWeek()
       string.format(
         "  %+d %s — %s",
         ev.points,
-        GH.ShortName(ev.person),
+        TP.ShortName(ev.person),
         tostring(ev.reason)
       )
     )
@@ -540,7 +540,7 @@ local function renderWeek()
   layoutLines(-8)
 
   -- Place promote buttons along the right after we know content; simple stack from top mid
-  if GH.IsOfficer() then
+  if TP.IsOfficer() then
     local y = -210
     for idx, btn in ipairs(frame.promoteButtons) do
       if btn:IsShown() then
@@ -574,7 +574,7 @@ local function setTab(tab)
   renderers[tab]()
 end
 
-function GH.UI.Refresh()
+function TP.UI.Refresh()
   if not frame or not frame:IsShown() then
     return
   end
@@ -584,17 +584,17 @@ function GH.UI.Refresh()
   end
 end
 
-function GH.UI.ShowTab(tab)
+function TP.UI.ShowTab(tab)
   if not frame then
-    GH.UI.Init()
+    TP.UI.Init()
   end
   frame:Show()
   setTab(tab)
 end
 
-function GH.UI.Toggle()
+function TP.UI.Toggle()
   if not frame then
-    GH.UI.Init()
+    TP.UI.Init()
   end
   if frame:IsShown() then
     frame:Hide()
@@ -604,12 +604,12 @@ function GH.UI.Toggle()
   end
 end
 
-function GH.UI.Init()
+function TP.UI.Init()
   if frame then
     return
   end
 
-  frame = CreateFrame("Frame", "GuildhavenFrame", UIParent, "BasicFrameTemplateWithInset")
+  frame = CreateFrame("Frame", "ThePactFrame", UIParent, "BasicFrameTemplateWithInset")
   frame:SetSize(580, 540)
   frame:SetPoint("CENTER")
   frame:SetMovable(true)
@@ -618,7 +618,7 @@ function GH.UI.Init()
   frame:SetScript("OnDragStart", frame.StartMoving)
   frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
   frame:Hide()
-  tinsert(UISpecialFrames, "GuildhavenFrame")
+  tinsert(UISpecialFrames, "ThePactFrame")
 
   frame.title = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   frame.title:SetPoint("TOP", frame, "TOP", 0, -4)
@@ -648,10 +648,10 @@ function GH.UI.Init()
   discordBtn:SetPoint("TOPRIGHT", frame.Inset, "TOPRIGHT", -8, -28)
   discordBtn:SetText("Discord")
   discordBtn:SetScript("OnClick", function()
-    GH.OpenDiscord()
+    TP.OpenDiscord()
   end)
   discordBtn:SetScript("OnEnter", function(self)
-    local url = GuildhavenProfile and GuildhavenProfile.discordInvite or ""
+    local url = ThePactProfile and ThePactProfile.discordInvite or ""
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
     GameTooltip:AddLine("Guild Discord", 1, 0.82, 0.2)
     GameTooltip:AddLine("Copy invite link", 0.8, 0.8, 0.8)
@@ -673,7 +673,7 @@ function GH.UI.Init()
   activeTab = "welcome"
 
   -- Minimap button
-  local mini = CreateFrame("Button", "GuildhavenMinimapButton", Minimap or UIParent)
+  local mini = CreateFrame("Button", "ThePactMinimapButton", Minimap or UIParent)
   mini:SetSize(31, 31)
   mini:SetFrameStrata("MEDIUM")
   mini:SetFrameLevel(8)
@@ -706,15 +706,15 @@ function GH.UI.Init()
   mini:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   mini:SetScript("OnClick", function(_, button)
     if button == "RightButton" then
-      GH.UI.ShowTab("welcome")
+      TP.UI.ShowTab("welcome")
     else
-      GH.UI.Toggle()
+      TP.UI.Toggle()
     end
   end)
   mini:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-    GameTooltip:AddLine("Guildhaven", 1, 0.82, 0.2)
-    GameTooltip:AddLine("Left-click: open desk (/gh)", 0.8, 0.8, 0.8)
+    GameTooltip:AddLine("The Pact", 1, 0.82, 0.2)
+    GameTooltip:AddLine("Left-click: open desk (/pact)", 0.8, 0.8, 0.8)
     GameTooltip:AddLine("Right-click: Welcome", 0.65, 0.65, 0.65)
     GameTooltip:Show()
   end)

@@ -21,9 +21,9 @@ jobs:
       - name: Package and release
         uses: BigWigsMods/packager@v2
         with:
-          # -d packages the Guildhaven/ folder as the addon root
-          # Set X-Curse-Project-ID in Guildhaven.toc and CF_API_KEY secret to upload to CurseForge
-          args: -d Guildhaven -g
+          # -d packages the ThePact/ folder as the addon root
+          # Set X-Curse-Project-ID in ThePact.toc and CF_API_KEY secret to upload to CurseForge
+          args: -d ThePact -g
         env:
           CF_API_KEY: ${{ secrets.CF_API_KEY }}
           GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}

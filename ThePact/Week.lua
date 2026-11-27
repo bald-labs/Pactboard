@@ -1,0 +1,70 @@
+ThePact = ThePact or {}
+local TP = ThePact
+TP.Week = {}
+
+function TP.Week.Id()
+  TP.EnsureDB()
+  return TP.db.week.weekId
+end
+
+function TP.Week.Scores()
+  TP.EnsureDB()
+  local rows = {}
+  for person, pts in pairs(TP.db.week.scores) do
+    table.insert(rows, { person = person, week = pts, life = TP.DB.GetContribution(person) })
+  end
+  -- Also include people with lifetime but no week points yet
+  for person, life in pairs(TP.db.contribution) do
+    local found = false
+    for _, r in ipairs(rows) do
+      if r.person == person then
+        found = true
+        break
+      end
+    end
+    if not found then
+      table.insert(rows, { person = person, week = 0, life = life })
+    end
+  end
+  table.sort(rows, function(a, b)
+    if a.week == b.week then
+      return a.life > b.life
+    end
+    return a.week > b.week
+  end)
+  for _, r in ipairs(rows) do
+    local prog = TP.Ranks.Progress(r.person)
+    r.rankName = prog.current and prog.current.name or "?"
+    r.nextName = prog.next and prog.next.name or nil
+    r.need = prog.next and (prog.next.minLifetime - prog.score) or 0
+    r.pct = prog.pct
+  end
+  return rows
+end
+
+function TP.Week.Events()
+  TP.EnsureDB()
+  return TP.db.week.events or {}
+end
+
+function TP.Week.OfficerBonus(who, points, reason)
+  if not TP.IsOfficer() then
+    TP.Print("Officers only.")
+    return
+  end
+  points = tonumber(points)
+  if not points then
+    TP.Print("Usage: /tp bonus Name 5 optional reason")
+    return
+  end
+  local key = TP.NormalizeKey(who) or who
+  reason = (reason and reason ~= "") and reason or "officerBonus"
+  TP.DB.AddContribution(key, points, reason)
+  TP.Print(string.format("Bonus %+d to %s (%s)", points, TP.ShortName(TP.PersonKeyForPlayer(key)), reason))
+end
+
+function TP.Week.Reset()
+  TP.EnsureDB()
+  TP.db.week = { weekId = TP.WeekId(), scores = {}, events = {} }
+  if TP.UI then TP.UI.Refresh() end
+end

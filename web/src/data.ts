@@ -1,8 +1,8 @@
 export const DISCORD_INVITE = "https://discord.gg/NftGBw9r";
 
 export const PROFILE = {
-  guildName: "Your Guild",
-  tagline: "Activity and contribution earn your place.",
+  guildName: "Mercenary Pact",
+  tagline: "The Pact — earn your keep.",
   craftPolicy:
     "Provide mats unless the crafter offers otherwise. Tips appreciated, never required.",
   tradePolicy:
@@ -137,7 +137,7 @@ export const INITIAL_TRADES: TradeListing[] = [
 export const WELCOME_PAGES = [
   {
     title: "Welcome",
-    body: "You're in. Guildhaven is our in-game desk — Atlas, crafts, trades, and the weekly board that feeds rank-ups. Discord is for voice and scheduling.",
+    body: "You're in Mercenary Pact. The Pact is our in-game desk — Atlas, crafts, trades, and the weekly board that feeds rank-ups. Discord is for voice and scheduling.",
   },
   {
     title: "How rank-ups work",
@@ -150,7 +150,7 @@ export const WELCOME_PAGES = [
 ];
 
 export const WELCOME_CHECKLIST = [
-  "Skim every tab in Guildhaven",
+  "Skim every tab in The Pact",
   "Claim your main and alts on Atlas",
   "Read how rank-ups work on This Week",
   "Say hi in guild chat",
