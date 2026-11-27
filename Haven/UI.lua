@@ -77,11 +77,18 @@ local function hideAll(pool)
   end
 end
 
-local function styleBtn(b)
-  if b._haven then
-    return
+-- Forever/classic hit-testing needs a real normal texture. Empty "" makes buttons dead.
+local function setInvisibleHitTex(b, setter, getter)
+  setter(b, "Interface\\Buttons\\WHITE8X8")
+  local tex = getter(b)
+  if tex then
+    tex:SetVertexColor(1, 1, 1, 0)
+    tex:SetAlpha(0)
+    tex:SetAllPoints()
   end
-  b._haven = true
+end
+
+local function styleBtn(b)
   if not b.SetBackdrop then
     Mixin(b, BackdropTemplateMixin)
   end
@@ -100,26 +107,54 @@ local function styleBtn(b)
     fs:SetPoint("CENTER")
   end
   fs:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
-  b:SetNormalTexture("")
-  b:SetPushedTexture("")
-  b:SetHighlightTexture("")
-  b:SetDisabledTexture("")
-  b:HookScript("OnEnter", function(self)
-    if self:IsEnabled() then
-      self:SetBackdropColor(0.2, 0.15, 0.06, 1)
-    end
-  end)
-  b:HookScript("OnLeave", function(self)
-    if self:IsEnabled() then
-      self:SetBackdropColor(0.13, 0.10, 0.05, 1)
-    end
-  end)
+  b:EnableMouse(true)
+  if b.RegisterForClicks then
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  end
+  setInvisibleHitTex(b, b.SetNormalTexture, b.GetNormalTexture)
+  setInvisibleHitTex(b, b.SetPushedTexture, b.GetPushedTexture)
+  setInvisibleHitTex(b, b.SetHighlightTexture, b.GetHighlightTexture)
+  setInvisibleHitTex(b, b.SetDisabledTexture, b.GetDisabledTexture)
+  if not b._havenHooks then
+    b._havenHooks = true
+    b:HookScript("OnEnter", function(self)
+      if self:IsEnabled() then
+        self:SetBackdropColor(0.2, 0.15, 0.06, 1)
+      end
+    end)
+    b:HookScript("OnLeave", function(self)
+      if self:IsEnabled() then
+        self:SetBackdropColor(0.13, 0.10, 0.05, 1)
+      end
+    end)
+  end
+  b._haven = true
 end
 
 local function makeBtn(parent)
   local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
   styleBtn(b)
+  -- Stay above parent frames that also take mouse (card rows, scroll chrome)
+  local parentLevel = parent and parent.GetFrameLevel and parent:GetFrameLevel() or 1
+  b:SetFrameLevel(parentLevel + 25)
   return b
+end
+
+local function armBtn(btn, label, handler)
+  if label and handler then
+    styleBtn(btn)
+    btn:SetText(label)
+    btn:SetScript("OnClick", handler)
+    btn:EnableMouse(true)
+    local parent = btn:GetParent()
+    if parent and parent.GetFrameLevel then
+      btn:SetFrameLevel(parent:GetFrameLevel() + 25)
+    end
+    btn:Show()
+  else
+    btn:SetScript("OnClick", nil)
+    btn:Hide()
+  end
 end
 
 local function getText(i, template)
@@ -199,7 +234,11 @@ local function getRow(i)
     row.btn3:SetPoint("RIGHT", row.btn2, "LEFT", -5, 0)
     row.btn3:Hide()
 
+    -- Hover tooltips only — do not steal clicks from child buttons (Forever)
     row:EnableMouse(true)
+    if row.SetMouseClickEnabled then
+      row:SetMouseClickEnabled(false)
+    end
     row:SetScript("OnEnter", function(self)
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
       GameTooltip:ClearLines()
@@ -317,8 +356,20 @@ local function ensurePicker()
   pickerCatcher:SetFrameLevel(1)
   pickerCatcher:Hide()
   pickerCatcher:EnableMouse(true)
+  if pickerCatcher.RegisterForClicks then
+    pickerCatcher:RegisterForClicks("AnyUp")
+  end
+  -- Transparent hit tex so Forever registers clicks to dismiss the picker
+  setInvisibleHitTex(pickerCatcher, pickerCatcher.SetNormalTexture, pickerCatcher.GetNormalTexture)
   pickerCatcher:SetScript("OnClick", function()
     closePicker()
+  end)
+  pickerCatcher:SetScript("OnHide", function()
+    -- belt-and-suspenders: never leave a full-screen blocker up
+    pickerCatcher:EnableMouse(false)
+  end)
+  pickerCatcher:SetScript("OnShow", function()
+    pickerCatcher:EnableMouse(true)
   end)
 
   picker = CreateFrame("Frame", "HavenPicker", UIParent, "BackdropTemplate")
@@ -468,8 +519,14 @@ local function getPick(key, width, placeholder)
     picks[key] = b
   end
   local b = picks[key]
+  styleBtn(b)
+  b:EnableMouse(true)
   b:SetWidth(width or 180)
+  b:SetHeight(26)
   b:SetText(b.display or b.label or "Choose…")
+  if scrollChild and scrollChild.GetFrameLevel then
+    b:SetFrameLevel(scrollChild:GetFrameLevel() + 25)
+  end
   return b
 end
 
@@ -505,8 +562,13 @@ local function btn(key, label, w)
   if not chrome[key] then
     chrome[key] = makeBtn(scrollChild)
   end
+  styleBtn(chrome[key])
+  chrome[key]:EnableMouse(true)
   chrome[key]:SetSize(w or 100, 24)
   chrome[key]:SetText(label)
+  if scrollChild and scrollChild.GetFrameLevel then
+    chrome[key]:SetFrameLevel(scrollChild:GetFrameLevel() + 25)
+  end
   return chrome[key]
 end
 
@@ -636,27 +698,9 @@ local function addCard(opts)
     end)
   end
 
-  if opts.btn and opts.onClick then
-    row.btn:Show()
-    row.btn:SetText(opts.btn)
-    row.btn:SetScript("OnClick", opts.onClick)
-  else
-    row.btn:Hide()
-  end
-  if opts.btn2 and opts.onClick2 then
-    row.btn2:Show()
-    row.btn2:SetText(opts.btn2)
-    row.btn2:SetScript("OnClick", opts.onClick2)
-  else
-    row.btn2:Hide()
-  end
-  if opts.btn3 and opts.onClick3 then
-    row.btn3:Show()
-    row.btn3:SetText(opts.btn3)
-    row.btn3:SetScript("OnClick", opts.onClick3)
-  else
-    row.btn3:Hide()
-  end
+  armBtn(row.btn, opts.btn, opts.onClick)
+  armBtn(row.btn2, opts.btn2, opts.onClick2)
+  armBtn(row.btn3, opts.btn3, opts.onClick3)
   row:Show()
   bump(h + 6)
 end
@@ -2345,6 +2389,13 @@ function TP.UI.Init()
     frame:SetFrameStrata("DIALOG")
     frame:Hide()
     paint(frame, 0.98, 0.65, 1)
+    frame:HookScript("OnHide", function()
+      closePicker()
+      if pickerCatcher then
+        pickerCatcher:Hide()
+        pickerCatcher:EnableMouse(false)
+      end
+    end)
     tinsert(UISpecialFrames, "HavenFrame")
 
     local topBar = frame:CreateTexture(nil, "ARTWORK")
@@ -2401,6 +2452,11 @@ function TP.UI.Init()
       paint(b, 1, 0.4, 1)
       b:SetSize(84, 24)
       b:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -56)
+      b:EnableMouse(true)
+      if b.RegisterForClicks then
+        b:RegisterForClicks("LeftButtonUp")
+      end
+      setInvisibleHitTex(b, b.SetNormalTexture, b.GetNormalTexture)
       b.label = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
       b.label:SetPoint("CENTER", 0, 1)
       b.label:SetText(TAB_LABELS[id])

@@ -6,6 +6,9 @@ TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
+  ["2.6.1"] = {
+    "Fix: Forever click hit-testing on board / filter / picker buttons",
+  },
   ["2.6.0"] = {
     "Resync + last-sync status on Welcome",
     "Optional notes on craft/trade posts",

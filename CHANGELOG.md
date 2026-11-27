@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.6.1
+- Fix Forever dead buttons (empty normal textures broke hit-testing)
+- Raise card/action button frame levels; dismiss picker overlay on frame hide
+
 ## 2.6.0
 - Guild sync status + Resync (Welcome / Lead / `/pact sync`)
 - Optional notes on craft and trade posts
