@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.5.0
+- Claim toast banner + optional sound/toast toggles
+- Craft/Trade sort (Newest / Mine first / A–Z) + relative timestamps
+- Say button re-announces your open posts to guild
+- Atlas search + specialty filter; class-colored names on boards
+- Welcome quick jumps; default-tab picker; richer week export
+
 ## 2.4.0
 - Item icons + item-link tooltips on craft/trade cards
 - Confirm prompts for cancel / reset week

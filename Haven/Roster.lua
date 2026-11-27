@@ -66,6 +66,24 @@ function TP.Roster.IsOnline(playerKey)
   return false
 end
 
+function TP.Roster.Class(playerKey)
+  playerKey = TP.NormalizeKey(playerKey) or playerKey
+  local short = TP.ShortName(playerKey)
+  for _, m in ipairs(TP.Roster.Members()) do
+    if m.key == playerKey or m.short == short then
+      return m.class
+    end
+  end
+  return nil
+end
+
+function TP.Roster.Colored(playerKey)
+  if TP.Util and TP.Util.ColoredName then
+    return TP.Util.ColoredName(playerKey, TP.Roster.Class(playerKey))
+  end
+  return TP.ShortName(playerKey)
+end
+
 function TP.Roster.FindKey(shortOrKey)
   local want = TP.NormalizeKey(shortOrKey) or shortOrKey
   local wantShort = TP.ShortName(want)

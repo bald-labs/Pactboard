@@ -211,7 +211,7 @@ export default function App() {
             </h1>
             <p className="mt-1 max-w-xl text-ink-dim">{PROFILE.tagline}</p>
             <p className="mt-2 text-xs text-ink-mute">
-              Web preview of the in-game addon · sample data · Discord is live
+              Web preview · Haven 2.5 · sample data · Discord is live
             </p>
           </div>
         </div>
@@ -509,6 +509,25 @@ export default function App() {
               {openCrafts} open crafts · {openTrades} open trades · {PENDING_ALTS.length}{" "}
               alt confirms waiting
             </div>
+            <div className="flex flex-wrap gap-2">
+              {(
+                [
+                  ["craft", "Craft board"],
+                  ["trade", "Trade board"],
+                  ["atlas", "Atlas"],
+                  ["week", "Week"],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setTab(id)}
+                  className="rounded-md border border-gold/40 bg-panel-2 px-3 py-1.5 text-sm text-gold-soft hover:bg-gold/10"
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
             {WELCOME_PAGES.map((page) => (
               <div key={page.title}>
                 <h3 className="font-semibold text-gold">{page.title}</h3>
@@ -732,7 +751,7 @@ export default function App() {
       </footer>
 
       {toast && (
-        <div className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-md border border-gold/40 bg-panel-2 px-4 py-2 text-sm text-ink shadow-lg">
+        <div className="fixed top-20 left-1/2 z-50 -translate-x-1/2 rounded-md border border-gold/50 bg-[#0c0b08]/95 px-5 py-3 text-sm font-medium text-gold-soft shadow-lg backdrop-blur">
           {toast}
         </div>
       )}

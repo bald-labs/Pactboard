@@ -2,7 +2,7 @@ Haven = Haven or {}
 local TP = Haven
 
 TP.ADDON_NAME = "Haven"
-TP.VERSION = "2.4.0"
+TP.VERSION = "2.5.0"
 
 BINDING_HEADER_HAVEN = "Haven"
 BINDING_NAME_HAVEN_TOGGLE = "Toggle Haven"

@@ -7,6 +7,8 @@ local DEFAULTS = {
   announceGuild = true,
   defaultTab = "welcome",
   compactCards = false,
+  alertSound = true,
+  alertToast = true,
 }
 
 function TP.Settings.All()

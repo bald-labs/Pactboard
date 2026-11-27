@@ -80,15 +80,17 @@ function TP.Week.ExportStandings(limit)
     TP.Print("No standings to export.")
     return
   end
-  TP.Roster.Announce(string.format("[Haven] Week %s standings:", TP.Week.Id()))
+  local medals = { "①", "②", "③" }
+  TP.Roster.Announce(string.format("[Haven] Week %s — top %d", TP.Week.Id(), math.min(limit, #rows)))
   for i, row in ipairs(rows) do
     if i > limit then
       break
     end
+    local mark = medals[i] or (tostring(i) .. ".")
     TP.Roster.Announce(
       string.format(
-        "%d. %s — week %d · life %d (%s)",
-        i,
+        "%s %s — week %d · life %d · %s",
+        mark,
         TP.ShortName(row.person),
         row.week,
         row.life,

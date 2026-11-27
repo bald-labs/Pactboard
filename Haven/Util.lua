@@ -63,6 +63,24 @@ function TP.Util.ItemIcon(text)
   return nil
 end
 
+function TP.Util.RelativeTime(ts)
+  ts = tonumber(ts)
+  if not ts then
+    return ""
+  end
+  local ago = math.max(0, (TP.Now and TP.Now() or time()) - ts)
+  if ago < 60 then
+    return "just now"
+  elseif ago < 3600 then
+    return string.format("%dm ago", math.floor(ago / 60))
+  elseif ago < 86400 then
+    return string.format("%dh ago", math.floor(ago / 3600))
+  elseif ago < 604800 then
+    return string.format("%dd ago", math.floor(ago / 86400))
+  end
+  return string.format("%dw ago", math.floor(ago / 604800))
+end
+
 function TP.Util.Confirm(title, onAccept)
   StaticPopupDialogs["HAVEN_CONFIRM"] = StaticPopupDialogs["HAVEN_CONFIRM"]
     or {

@@ -25,8 +25,18 @@ local INK = { 0.03, 0.03, 0.03 }
 
 local frame, scroll, scrollChild, tabButtons, activeTab, picker, pickerCatcher
 local textPool, rowPool, editBoxes, chrome, picks = {}, {}, {}, {}, {}
-local filters = { craft = "open", trade = "open", craftQuery = "", tradeQuery = "" }
+local filters = {
+  craft = "open",
+  trade = "open",
+  craftQuery = "",
+  tradeQuery = "",
+  craftSort = "newest",
+  tradeSort = "newest",
+  atlasQuery = "",
+  atlasTag = "all",
+}
 local itemLinkTarget -- edit box waiting for shift-click item
+local toastFrame
 
 local WEIGHT_LABELS = {
   craftFulfilled = "Craft done",
@@ -847,6 +857,61 @@ local function addFilterRow(key, labels)
   go:Show()
   bump(32)
   addText("Filter text · Enter to apply", "GameFontDisableSmall", MUTED)
+
+  local sortKey = key .. "Sort"
+  local sortPick = getPick(sortKey, 140, "Newest")
+  local sortLabels = {
+    newest = "Newest",
+    mine = "Mine first",
+    name = "A–Z",
+  }
+  local curSort = filters[sortKey] or "newest"
+  setPick(sortKey, curSort, sortLabels[curSort] or "Newest")
+  sortPick:ClearAllPoints()
+  sortPick:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+  sortPick:SetScript("OnClick", function(self)
+    openPicker(self, "Sort", {
+      { label = "Newest", value = "newest" },
+      { label = "Mine first", value = "mine" },
+      { label = "A–Z", value = "name" },
+    }, function(value, label)
+      filters[sortKey] = value
+      setPick(sortKey, value, label)
+      TP.UI.Refresh()
+    end)
+  end)
+  sortPick:Show()
+  bump(30)
+end
+
+local function sortedBoard(kind, list, me)
+  local rows = {}
+  for _, e in ipairs(list or {}) do
+    table.insert(rows, e)
+  end
+  local mode = filters[kind .. "Sort"] or "newest"
+  table.sort(rows, function(a, b)
+    if mode == "mine" then
+      local function mineScore(e)
+        if kind == "craft" then
+          return (e.requester == me or e.crafter == me) and 0 or 1
+        end
+        return (e.seller == me or e.buyer == me) and 0 or 1
+      end
+      local am, bm = mineScore(a), mineScore(b)
+      if am ~= bm then
+        return am < bm
+      end
+    elseif mode == "name" then
+      local an = (TP.Util and TP.Util.PlainItemName(a.item) or a.item or ""):lower()
+      local bn = (TP.Util and TP.Util.PlainItemName(b.item) or b.item or ""):lower()
+      if an ~= bn then
+        return an < bn
+      end
+    end
+    return (a.created or 0) > (b.created or 0)
+  end)
+  return rows
 end
 
 local function passesFilter(kind, entry, me)
@@ -906,6 +971,28 @@ local function renderWelcome()
     badgeColor = GOLD,
   })
 
+  bump(2)
+  local jumpY = y()
+  local jumps = {
+    { "jumpCraft", "Craft board", "craft", 110 },
+    { "jumpTrade", "Trade board", "trade", 110 },
+    { "jumpAtlas", "Atlas", "atlas", 80 },
+    { "jumpWeek", "Week", "week", 70 },
+  }
+  local jx = 12
+  for _, j in ipairs(jumps) do
+    local b = btn(j[1], j[2], j[4])
+    b:ClearAllPoints()
+    b:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", jx, jumpY)
+    local tab = j[3]
+    b:SetScript("OnClick", function()
+      TP.UI.ShowTab(tab)
+    end)
+    b:Show()
+    jx = jx + j[4] + 8
+  end
+  bump(30)
+
   local events = TP.Week.Events()
   if #events > 0 then
     addText("Recent", "GameFontNormal", GOLD)
@@ -938,31 +1025,48 @@ local function renderWelcome()
   bump(30)
 
   addText("Settings", "GameFontNormal", GOLD)
-  local ann = btn(
-    "set_announce",
-    TP.Settings.Get("announceGuild") and "Guild announce: ON" or "Guild announce: OFF",
-    180
-  )
-  ann:ClearAllPoints()
-  ann:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
-  ann:SetScript("OnClick", function()
-    TP.Settings.Toggle("announceGuild")
+  local function toggleSetting(key, chromeKey, onLabel, offLabel, width)
+    local on = TP.Settings.Get(key)
+    local b = btn(chromeKey, on and onLabel or offLabel, width or 200)
+    b:ClearAllPoints()
+    b:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+    b:SetScript("OnClick", function()
+      TP.Settings.Toggle(key)
+    end)
+    b:Show()
+    bump(28)
+  end
+  toggleSetting("announceGuild", "set_announce", "Guild announce: ON", "Guild announce: OFF", 200)
+  toggleSetting("showMinimap", "set_mini", "Minimap button: ON", "Minimap button: OFF", 200)
+  toggleSetting("alertSound", "set_sound", "Claim sound: ON", "Claim sound: OFF", 180)
+  toggleSetting("alertToast", "set_toast", "Claim toast: ON", "Claim toast: OFF", 180)
+
+  local defPick = getPick("defaultTab", 160, "Welcome")
+  local tabNames = {
+    welcome = "Welcome",
+    atlas = "Atlas",
+    craft = "Craft",
+    trade = "Trade",
+    week = "Week",
+  }
+  local def = TP.Settings.Get("defaultTab") or "welcome"
+  setPick("defaultTab", def, tabNames[def] or "Welcome")
+  addText("Open on /pact", "GameFontDisableSmall", MUTED)
+  defPick:ClearAllPoints()
+  defPick:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+  defPick:SetScript("OnClick", function(self)
+    local opts = {}
+    for _, id in ipairs({ "welcome", "atlas", "craft", "trade", "week" }) do
+      table.insert(opts, { label = tabNames[id], value = id })
+    end
+    openPicker(self, "Default tab", opts, function(value, label)
+      TP.Settings.Set("defaultTab", value)
+      setPick("defaultTab", value, label)
+    end)
   end)
-  ann:Show()
-  bump(28)
-  local miniBtn = btn(
-    "set_mini",
-    TP.Settings.Get("showMinimap") and "Minimap button: ON" or "Minimap button: OFF",
-    180
-  )
-  miniBtn:ClearAllPoints()
-  miniBtn:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
-  miniBtn:SetScript("OnClick", function()
-    TP.Settings.Toggle("showMinimap")
-  end)
-  miniBtn:Show()
-  bump(28)
-  addText("/pact", "GameFontDisableSmall", MUTED)
+  defPick:Show()
+  bump(32)
+  addText("/pact  ·  keybinds in Key Bindings", "GameFontDisableSmall", MUTED)
   TP.Welcome.MarkSeen()
   finish()
 end
@@ -1085,36 +1189,128 @@ local function renderAtlas()
   end
 
   addText("Roster", "GameFontNormal", GOLD)
+  local tagFilter = getPick("atlasTagFilter", 140, "All specialties")
+  local curTag = filters.atlasTag or "all"
+  setPick(
+    "atlasTagFilter",
+    curTag,
+    curTag == "all" and "All specialties" or curTag
+  )
+  tagFilter:ClearAllPoints()
+  tagFilter:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+  tagFilter:SetScript("OnClick", function(self)
+    local opts = { { label = "All specialties", value = "all" } }
+    local seen = {}
+    for _, s in ipairs((profile().specialties) or {}) do
+      if not seen[s] then
+        seen[s] = true
+        table.insert(opts, { label = s, value = s })
+      end
+    end
+    for _, row in ipairs(TP.Atlas.List() or {}) do
+      if row.tags and row.tags ~= "" and not seen[row.tags] then
+        seen[row.tags] = true
+        table.insert(opts, { label = row.tags, value = row.tags })
+      end
+    end
+    openPicker(self, "Specialty filter", opts, function(value, label)
+      filters.atlasTag = value
+      setPick("atlasTagFilter", value, label)
+      TP.UI.Refresh()
+    end)
+  end)
+  tagFilter:Show()
+  bump(30)
+
+  local atlasSearch = getEdit("search_atlas", 220)
+  atlasSearch:ClearAllPoints()
+  atlasSearch:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+  atlasSearch:Show()
+  atlasSearch.edit:SetText(filters.atlasQuery or "")
+  if not atlasSearch._havenSearch then
+    atlasSearch._havenSearch = true
+    atlasSearch.edit:SetScript("OnEnterPressed", function(self)
+      filters.atlasQuery = self:GetText() or ""
+      self:ClearFocus()
+      TP.UI.Refresh()
+    end)
+  end
+  local atlasGo = btn("searchgo_atlas", "Search", 70)
+  atlasGo:ClearAllPoints()
+  atlasGo:SetPoint("LEFT", atlasSearch, "RIGHT", 8, 0)
+  atlasGo:SetScript("OnClick", function()
+    filters.atlasQuery = atlasSearch.edit:GetText() or ""
+    TP.UI.Refresh()
+  end)
+  atlasGo:Show()
+  bump(32)
+
   local list = TP.Atlas.List()
+  local q = (filters.atlasQuery or ""):lower()
+  local tagWant = filters.atlasTag or "all"
+  local shown = 0
   if #list == 0 then
     addCard({ title = "Empty", body = "Request an alt link to start your card." })
   else
     for _, row in ipairs(list) do
-      local prog = TP.Ranks.Progress(row.main)
-      local bits = {}
-      for _, a in ipairs(row.alts) do
-        table.insert(bits, TP.ShortName(a.key) .. (a.verified and " ok" or " ?"))
-      end
-      local body = (row.tags and row.tags ~= "" and ("Specialty: " .. row.tags .. "\n") or "")
-        .. (row.publicNote ~= "" and row.publicNote .. "\n" or "")
-        .. (#bits > 0 and table.concat(bits, " · ") or "No alts")
-      if TP.CanManagePact and TP.CanManagePact() and row.officerNote ~= "" then
-        body = body .. "\nOfficer: " .. row.officerNote
-      end
-      local allVerified = true
-      for _, a in ipairs(row.alts) do
-        if not a.verified then
-          allVerified = false
-          break
+      if tagWant ~= "all" and (row.tags or "") ~= tagWant then
+        -- skip
+      else
+        local hay = (
+          TP.ShortName(row.main)
+          .. " "
+          .. tostring(row.tags or "")
+          .. " "
+          .. tostring(row.publicNote or "")
+        ):lower()
+        for _, a in ipairs(row.alts) do
+          hay = hay .. " " .. TP.ShortName(a.key):lower()
+        end
+        if q == "" or hay:find(q, 1, true) then
+          shown = shown + 1
+          local prog = TP.Ranks.Progress(row.main)
+          local bits = {}
+          for _, a in ipairs(row.alts) do
+            table.insert(bits, TP.ShortName(a.key) .. (a.verified and " ok" or " ?"))
+          end
+          local body = (row.tags and row.tags ~= "" and ("Specialty: " .. row.tags .. "\n") or "")
+            .. (row.publicNote ~= "" and row.publicNote .. "\n" or "")
+            .. (#bits > 0 and table.concat(bits, " · ") or "No alts")
+          if TP.CanManagePact and TP.CanManagePact() and row.officerNote ~= "" then
+            body = body .. "\nOfficer: " .. row.officerNote
+          end
+          local allVerified = true
+          for _, a in ipairs(row.alts) do
+            if not a.verified then
+              allVerified = false
+              break
+            end
+          end
+          local badge = (#row.alts == 0 and "MAIN") or (allVerified and "OK" or "CHECK")
+          local mainName = (TP.Roster and TP.Roster.Colored and TP.Roster.Colored(row.main))
+            or TP.ShortName(row.main)
+          addCard({
+            title = mainName .. " · " .. (prog.current and prog.current.name or "?"),
+            body = body,
+            meta = prog.score .. " life",
+            badge = badge,
+            badgeColor = allVerified and GOOD or WARN,
+            tipTitle = TP.ShortName(row.main),
+            tipBody = body,
+          })
         end
       end
-      local badge = (#row.alts == 0 and "MAIN") or (allVerified and "OK" or "CHECK")
+    end
+    if shown == 0 then
       addCard({
-        title = TP.ShortName(row.main) .. " · " .. (prog.current and prog.current.name or "?"),
-        body = body,
-        meta = prog.score .. " life",
-        badge = badge,
-        badgeColor = allVerified and GOOD or WARN,
+        title = "No matches",
+        body = "Try clearing search or specialty filter.",
+        btn = "Clear",
+        onClick = function()
+          filters.atlasQuery = ""
+          filters.atlasTag = "all"
+          TP.UI.Refresh()
+        end,
       })
     end
   end
@@ -1208,19 +1404,37 @@ local function renderCraft()
 
   local me = TP.PlayerKey()
   local any = false
-  for _, c in ipairs(TP.Craft.List()) do
+  for _, c in ipairs(sortedBoard("craft", TP.Craft.List(), me)) do
     if passesFilter("craft", c, me) then
       any = true
-      local label, handler, label2, handler2
+      local label, handler, label2, handler2, label3, handler3
       if c.status == "open" then
-        label, handler = "Claim", function()
-          TP.Craft.Claim(c.id)
+        if c.requester ~= me then
+          label, handler = "Claim", function()
+            TP.Craft.Claim(c.id)
+          end
         end
         if c.requester == me or TP.IsOfficer() then
-          label2, handler2 = "Cancel", function()
+          local cancelFn = function()
             TP.Util.Confirm("Cancel this craft request?", function()
               TP.Craft.Cancel(c.id)
             end)
+          end
+          if label then
+            label2, handler2 = "Cancel", cancelFn
+          else
+            label, handler = "Cancel", cancelFn
+          end
+        end
+        if c.requester == me then
+          local sayFn = function()
+            local shown = (TP.Util and TP.Util.PlainItemName(c.item)) or c.item
+            TP.Roster.Announce(string.format("[Haven] Still need craft: %s — /pact craft", shown))
+          end
+          if not label2 then
+            label2, handler2 = "Say", sayFn
+          else
+            label3, handler3 = "Say", sayFn
           end
         end
       elseif c.status == "claimed" then
@@ -1232,11 +1446,27 @@ local function renderCraft()
       if whisperTarget == me then
         whisperTarget = c.requester ~= me and c.requester or c.crafter
       end
+      if whisperTarget and not label3 then
+        label3, handler3 = "Whisper", function()
+          TP.Roster.Whisper(whisperTarget)
+        end
+      elseif whisperTarget and label3 == "Say" then
+        -- keep Say; whisper available via tip / roster
+      end
       local shown = (TP.Util and TP.Util.PlainItemName(c.item)) or c.item
+      local who = (TP.Roster and TP.Roster.Colored and TP.Roster.Colored(c.requester))
+        or TP.ShortName(c.requester)
+      if c.crafter then
+        who = who
+          .. " › "
+          .. ((TP.Roster and TP.Roster.Colored and TP.Roster.Colored(c.crafter)) or TP.ShortName(c.crafter))
+      end
+      local ago = TP.Util and TP.Util.RelativeTime(c.created) or ""
+      local meta = (c.matsReady and "Mats ready" or "Mats TBD") .. (ago ~= "" and (" · " .. ago) or "")
       addCard({
         title = shown,
-        body = TP.ShortName(c.requester) .. (c.crafter and (" > " .. TP.ShortName(c.crafter)) or ""),
-        meta = c.matsReady and "Mats ready" or "Mats TBD",
+        body = who,
+        meta = meta,
         badge = string.upper(c.status),
         badgeColor = c.status == "open" and GOOD or (c.status == "claimed" and WARN or MUTED),
         icon = TP.Util and TP.Util.ItemIcon(c.item),
@@ -1245,15 +1475,14 @@ local function renderCraft()
         tipBody = (c.note and c.note ~= "" and c.note .. "\n" or "")
           .. "Requester: "
           .. TP.ShortName(c.requester)
-          .. (c.crafter and ("\nCrafter: " .. TP.ShortName(c.crafter)) or ""),
+          .. (c.crafter and ("\nCrafter: " .. TP.ShortName(c.crafter)) or "")
+          .. (ago ~= "" and ("\nPosted " .. ago) or ""),
         btn = label,
         onClick = handler,
         btn2 = label2,
         onClick2 = handler2,
-        btn3 = whisperTarget and "Whisper" or nil,
-        onClick3 = whisperTarget and function()
-          TP.Roster.Whisper(whisperTarget)
-        end or nil,
+        btn3 = label3,
+        onClick3 = handler3,
       })
     end
   end
@@ -1353,10 +1582,10 @@ local function renderTrade()
 
   local me = TP.PlayerKey()
   local any = false
-  for _, t in ipairs(TP.Trade.List()) do
+  for _, t in ipairs(sortedBoard("trade", TP.Trade.List(), me)) do
     if passesFilter("trade", t, me) then
       any = true
-      local label, handler, label2, handler2
+      local label, handler, label2, handler2, label3, handler3
       if t.status == "open" then
         if t.seller ~= me then
           label, handler = "Claim", function()
@@ -1364,14 +1593,28 @@ local function renderTrade()
           end
         end
         if t.seller == me or TP.IsOfficer() then
-          label2, handler2 = "Cancel", function()
+          local cancelFn = function()
             TP.Util.Confirm("Remove this trade listing?", function()
               TP.Trade.Cancel(t.id)
             end)
           end
-          if not label then
-            label, handler = label2, handler2
-            label2, handler2 = nil, nil
+          if label then
+            label2, handler2 = "Cancel", cancelFn
+          else
+            label, handler = "Cancel", cancelFn
+          end
+        end
+        if t.seller == me then
+          local sayFn = function()
+            local shown = (TP.Util and TP.Util.PlainItemName(t.item)) or t.item
+            TP.Roster.Announce(
+              string.format("[Haven] Trade: %s (%s) — /pact trade", shown, tostring(t.price or ""))
+            )
+          end
+          if not label2 then
+            label2, handler2 = "Say", sayFn
+          else
+            label3, handler3 = "Say", sayFn
           end
         end
       elseif t.status == "claimed" then
@@ -1380,25 +1623,41 @@ local function renderTrade()
         end
       end
       local whisperTarget = t.seller ~= me and t.seller or t.buyer
+      if whisperTarget and not label3 then
+        label3, handler3 = "Whisper", function()
+          TP.Roster.Whisper(whisperTarget)
+        end
+      end
       local shown = (TP.Util and TP.Util.PlainItemName(t.item)) or t.item
+      local who = (TP.Roster and TP.Roster.Colored and TP.Roster.Colored(t.seller))
+        or TP.ShortName(t.seller)
+      if t.buyer then
+        who = who
+          .. " › "
+          .. ((TP.Roster and TP.Roster.Colored and TP.Roster.Colored(t.buyer)) or TP.ShortName(t.buyer))
+      end
+      local ago = TP.Util and TP.Util.RelativeTime(t.created) or ""
+      local meta = tostring(t.price or "") .. (ago ~= "" and (" · " .. ago) or "")
       addCard({
         title = shown,
-        body = TP.ShortName(t.seller) .. (t.buyer and (" > " .. TP.ShortName(t.buyer)) or ""),
-        meta = t.price,
+        body = who,
+        meta = meta,
         badge = string.upper(t.status),
         badgeColor = t.status == "open" and GOOD or WARN,
         icon = TP.Util and TP.Util.ItemIcon(t.item),
         tipTitle = shown,
         tipItem = t.item,
-        tipBody = "Seller: " .. TP.ShortName(t.seller) .. "\nPrice: " .. tostring(t.price),
+        tipBody = "Seller: "
+          .. TP.ShortName(t.seller)
+          .. "\nPrice: "
+          .. tostring(t.price)
+          .. (ago ~= "" and ("\nListed " .. ago) or ""),
         btn = label,
         onClick = handler,
         btn2 = label2,
         onClick2 = handler2,
-        btn3 = whisperTarget and "Whisper" or nil,
-        onClick3 = whisperTarget and function()
-          TP.Roster.Whisper(whisperTarget)
-        end or nil,
+        btn3 = label3,
+        onClick3 = handler3,
       })
     end
   end
@@ -1815,9 +2074,64 @@ function TP.UI.Toggle()
   end
 end
 
-function TP.UI.Ding()
-  if PlaySound then
+function TP.UI.Toast(msg, hold)
+  if TP.Settings and TP.Settings.Get("alertToast") == false then
+    return
+  end
+  if not toastFrame then
+    toastFrame = CreateFrame("Frame", "HavenToast", UIParent, "BackdropTemplate")
+    paint(toastFrame, 0.96, 0.9, 1)
+    toastFrame:SetBackdropColor(0.05, 0.04, 0.02, 0.96)
+    toastFrame:SetSize(360, 48)
+    toastFrame:SetPoint("TOP", UIParent, "TOP", 0, -80)
+    toastFrame:SetFrameStrata("TOOLTIP")
+    toastFrame:Hide()
+    toastFrame.text = toastFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    toastFrame.text:SetPoint("LEFT", 14, 0)
+    toastFrame.text:SetPoint("RIGHT", -14, 0)
+    toastFrame.text:SetJustifyH("CENTER")
+    toastFrame.text:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+    toastFrame.accent = toastFrame:CreateTexture(nil, "ARTWORK")
+    toastFrame.accent:SetTexture("Interface\\Buttons\\WHITE8X8")
+    toastFrame.accent:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 0.95)
+    toastFrame.accent:SetHeight(2)
+    toastFrame.accent:SetPoint("BOTTOMLEFT", 1, 1)
+    toastFrame.accent:SetPoint("BOTTOMRIGHT", -1, 1)
+  end
+  toastFrame.text:SetText(msg or "")
+  toastFrame:Show()
+  toastFrame:SetAlpha(1)
+  local untilHide = (hold or 4)
+  if toastFrame._ticker then
+    toastFrame._ticker = nil
+  end
+  local elapsed = 0
+  toastFrame:SetScript("OnUpdate", function(self, e)
+    elapsed = elapsed + e
+    if elapsed > untilHide - 0.6 then
+      self:SetAlpha(math.max(0, 1 - (elapsed - (untilHide - 0.6)) / 0.6))
+    end
+    if elapsed >= untilHide then
+      self:SetScript("OnUpdate", nil)
+      self:Hide()
+    end
+  end)
+  if frame and frame:IsShown() then
+    frame:SetBackdropBorderColor(GOLD[1], GOLD[2], GOLD[3], 1)
+    TP.After(0.35, function()
+      if frame then
+        frame:SetBackdropBorderColor(GOLD[1], GOLD[2], GOLD[3], 0.65)
+      end
+    end)
+  end
+end
+
+function TP.UI.Ding(msg)
+  if TP.Settings and TP.Settings.Get("alertSound") ~= false and PlaySound then
     pcall(PlaySound, 5274)
+  end
+  if msg then
+    TP.UI.Toast(msg, 4.5)
   end
 end
 

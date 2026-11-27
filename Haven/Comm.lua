@@ -308,6 +308,12 @@ function TP.Comm.OnAddonMessage(prefix, message, channel, sender)
     local me = TP.PlayerKey()
     if me and b == me then
       local what = a == "trade" and "trade" or "craft"
+      local line = string.format(
+        "Your %s was claimed: %s by %s",
+        what,
+        c or "?",
+        TP.ShortName(d or "?")
+      )
       TP.Print(
         string.format(
           "Your %s was claimed: |cffffd100%s|r by |cffffd100%s|r",
@@ -317,7 +323,7 @@ function TP.Comm.OnAddonMessage(prefix, message, channel, sender)
         )
       )
       if TP.UI and TP.UI.Ding then
-        TP.UI.Ding()
+        TP.UI.Ding(line)
       end
       if TP.UI and TP.UI.ShowTab then
         TP.UI.ShowTab(what == "trade" and "trade" or "craft")
