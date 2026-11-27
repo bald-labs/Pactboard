@@ -1,22 +1,23 @@
 # The Pact
 
-World of Warcraft guild desk addon for **Mercenary Pact** — distinct from CurseForge’s “Guild Haven.”
+World of Warcraft **Forever** guild desk for **Mercenary Pact**.
 
-**Welcome · Atlas · Craft · Trade · This Week** — contribution ranks, Discord invite, officer promotes.
+**Welcome · Atlas · Craft · Trade · This Week** — contribution ranks, Discord, officer promotes.
 
-Web preview: [`web/`](web/).
+Built for Forever (`Interface: 16001`). Classic Era TOCs will show as incompatible.
 
-## Install
+## Install (WoW Forever)
 
-### Manual
-1. Copy the `ThePact/` folder into `Interface/AddOns/`.
-2. Folder must be named exactly `ThePact` and contain `ThePact.toc`.
-3. `/reload` → type `/thepact` or `/pact`.
+1. Copy the `ThePact` folder into:
+   ```
+   World of Warcraft\_forever_\Interface\AddOns\ThePact
+   ```
+   Battle.net → WoW Forever → Show in Explorer if you need the path.
+2. Inside that folder you must see `ThePact.toc` (and `ThePact_Forever.toc`).
+3. On the character select screen, open **AddOns** and make sure **The Pact** is enabled (not red/out of date).
+4. Log in → type `/thepact` or `/pact`.
 
-### CurseForge / WowUp
-1. Create the CurseForge project as **The Pact**.
-2. Set `## X-Curse-Project-ID:` in `ThePact/ThePact.toc`.
-3. Add repo secret `CF_API_KEY`, then tag a release (packager uses `-d ThePact`).
+If it still says incompatible, confirm the TOC has `## Interface: 16001` and you installed under `_forever_`, not `_classic_era_` or `_retail_`.
 
 ## Commands
 
@@ -31,8 +32,12 @@ Web preview: [`web/`](web/).
 
 ## Officer setup
 
-Edit `ThePact/ThePactProfile.lua` — guild name stays **Mercenary Pact**, policies, ranks, Discord (`https://discord.gg/NftGBw9r`).
+Edit `ThePact/ThePactProfile.lua` — guild name, policies, ranks, Discord.
+
+## CurseForge
+
+Create project **The Pact**, set `X-Curse-Project-ID` in the TOC, add `CF_API_KEY`, tag a release (packager `-d ThePact`). Filter flavor **Forever**.
 
 ## Version
 
-**1.2.0** — see [CHANGELOG.md](CHANGELOG.md).
+**1.2.1** — Forever interface 16001.

@@ -1,11 +1,8 @@
-## Interface: 110200
-## Interface-Classic: 11507
-## Interface-Cata: 40402
-## Interface-MoP: 50500
+## Interface: 16001
 ## Title: |cffffd100The Pact|r
-## Notes: Guild desk for Mercenary Pact — Welcome, Atlas, Craft, Trade, This Week. /thepact
+## Notes: Guild desk for Mercenary Pact on WoW Forever — Welcome, Atlas, Craft, Trade, This Week. /thepact
 ## Author: Mercenary Pact
-## Version: 1.2.0
+## Version: 1.2.1
 ## SavedVariables: ThePactDB
 ## DefaultState: enabled
 ## Category: Guild
