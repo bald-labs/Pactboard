@@ -1,10 +1,11 @@
-import { ExternalLink, Hammer, ScrollText, Store, Users, Trophy } from "lucide-react";
+import { ExternalLink, Hammer, ScrollText, Shield, Store, Users, Trophy } from "lucide-react";
 import { useMemo, useState, type SVGProps } from "react";
 import {
   DISCORD_INVITE,
   EVENTS,
   INITIAL_CRAFTS,
   INITIAL_TRADES,
+  PENDING_ALTS,
   PEOPLE,
   PROFILE,
   RANKS,
@@ -16,7 +17,7 @@ import {
   type TradeListing,
 } from "./data";
 
-type Tab = "welcome" | "atlas" | "craft" | "trade" | "week";
+type Tab = "welcome" | "atlas" | "craft" | "trade" | "week" | "lead";
 
 const TABS: { id: Tab; label: string; icon: typeof Users }[] = [
   { id: "welcome", label: "Welcome", icon: ScrollText },
@@ -24,6 +25,7 @@ const TABS: { id: Tab; label: string; icon: typeof Users }[] = [
   { id: "craft", label: "Craft", icon: Hammer },
   { id: "trade", label: "Trade", icon: Store },
   { id: "week", label: "This Week", icon: Trophy },
+  { id: "lead", label: "Lead", icon: Shield },
 ];
 
 function SpadeIcon(props: SVGProps<SVGSVGElement>) {
@@ -220,22 +222,63 @@ export default function App() {
           <section className="space-y-4">
             <h2 className="font-display text-2xl text-gold-soft">Atlas</h2>
             <p className="text-sm text-ink-dim">
-              Who is whom — mains, alts, and lifetime rank so contribution sticks to the
-              person.
+              Verify alts: request on your main, log onto the alt, Confirm. Officers can
+              force-verify on Lead.
             </p>
+            {PENDING_ALTS.length > 0 && (
+              <div className="rounded-lg border border-gold/35 bg-panel-2 p-3">
+                <p className="text-xs font-semibold uppercase tracking-wide text-gold-soft">
+                  Pending verify
+                </p>
+                {PENDING_ALTS.map((p) => (
+                  <div
+                    key={`${p.main}-${p.alt}`}
+                    className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <p className="text-sm text-ink">
+                      {p.main} → {p.alt}{" "}
+                      <span className="text-ink-mute">code {p.code}</span>
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => flash(`Confirmed ${p.alt} under ${p.main} (sample).`)}
+                      className="rounded-md border border-gold/40 px-3 py-1.5 text-sm text-gold-soft hover:bg-gold/10"
+                    >
+                      Confirm
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
             <ul className="divide-y divide-line">
               {PEOPLE.map((p) => {
                 const r = rankFor(p.life);
+                const allOk = p.alts.length === 0 || p.alts.every((a) => a.verified);
                 return (
-                  <li key={p.main} className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between">
+                  <li
+                    key={p.main}
+                    className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between"
+                  >
                     <div>
                       <p className="font-semibold text-ink">
                         {p.main}{" "}
                         <span className="font-normal text-gold">{r.current.name}</span>
+                        <span
+                          className={`ml-2 text-[10px] font-semibold uppercase ${
+                            allOk ? "text-moss" : "text-gold-soft"
+                          }`}
+                        >
+                          {p.alts.length === 0 ? "main" : allOk ? "verified" : "check alts"}
+                        </span>
                       </p>
                       <p className="text-sm text-ink-mute">{p.note}</p>
                       {p.alts.length > 0 && (
-                        <p className="text-xs text-sky">alts: {p.alts.join(", ")}</p>
+                        <p className="text-xs text-ink-dim">
+                          alts:{" "}
+                          {p.alts
+                            .map((a) => `${a.name}${a.verified ? " (ok)" : " (unverified)"}`)
+                            .join(" · ")}
+                        </p>
                       )}
                     </div>
                     <p className="text-sm text-ink-dim">{p.life} lifetime</p>
@@ -516,6 +559,76 @@ export default function App() {
                 ))}
               </ul>
             </div>
+          </section>
+        )}
+
+        {tab === "lead" && (
+          <section className="space-y-5">
+            <div>
+              <h2 className="font-display text-2xl text-gold-soft">Lead · Officer</h2>
+              <p className="mt-1 text-sm text-ink-dim">
+                Sample of the in-game Lead tab — edit policies, weights, ranks, and force-verify
+                alts. Visible only to officers and the guild leader.
+              </p>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {(
+                [
+                  ["Guild name", PROFILE.guildName],
+                  ["Tagline", PROFILE.tagline],
+                  ["Discord", DISCORD_INVITE],
+                  ["Craft policy", PROFILE.craftPolicy],
+                ] as const
+              ).map(([label, value]) => (
+                <label key={label} className="block space-y-1 text-sm">
+                  <span className="text-gold">{label}</span>
+                  <input
+                    readOnly
+                    value={value}
+                    className="w-full rounded-md border border-line bg-panel-2 px-3 py-2 text-ink-dim outline-none"
+                  />
+                </label>
+              ))}
+            </div>
+            <div>
+              <h3 className="mb-2 font-semibold text-gold">Pending alt verifications</h3>
+              <ul className="space-y-2">
+                {PENDING_ALTS.map((p) => (
+                  <li
+                    key={`${p.main}-${p.alt}`}
+                    className="flex flex-col gap-2 rounded-lg border border-line bg-panel-2 px-3 py-3 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <p className="text-sm">
+                      {p.main} → {p.alt}{" "}
+                      <span className="text-ink-mute">code {p.code}</span>
+                    </p>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => flash(`Force-verified ${p.alt} under ${p.main}.`)}
+                        className="rounded-md border border-gold/40 px-3 py-1.5 text-sm text-gold-soft"
+                      >
+                        Force OK
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => flash(`Rejected pending link for ${p.alt}.`)}
+                        className="rounded-md border border-line px-3 py-1.5 text-sm text-ink-dim"
+                      >
+                        Reject
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <button
+              type="button"
+              onClick={() => flash("Weekly board reset (sample).")}
+              className="rounded-md border border-line px-4 py-2 text-sm text-ink-dim hover:border-gold/40"
+            >
+              Reset week board
+            </button>
           </section>
         )}
       </main>

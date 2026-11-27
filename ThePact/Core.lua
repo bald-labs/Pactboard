@@ -2,7 +2,7 @@ ThePact = ThePact or {}
 local TP = ThePact
 
 TP.ADDON_NAME = "ThePact"
-TP.VERSION = "1.4.0"
+TP.VERSION = "1.4.1"
 TP.PREFIX = "ThePact2"
 
 -- After() works even if C_Timer is missing on very old clients.
@@ -215,6 +215,9 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     end
   elseif event == "PLAYER_LOGIN" then
     TP.EnsureDB()
+    if math.randomseed then
+      math.randomseed(time() % 100000 + (TP.db._seq or 0))
+    end
     if TP.Atlas then TP.Atlas.EnsureSelf() end
     if TP.UI then TP.UI.Init() end
     if TP.Welcome then TP.Welcome.MaybePrompt() end

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.1
+- Custom black/gold chrome (tabs, buttons, badges) — no default red UIPanel look
+- Gold header rail, section rules, denser cards
+- Lead: officer notes, friendlier weight labels
+- Fix alt EnsureSelf creating a fake main card for verified alts
+- Leaders without officer-note permission can still edit via CanManagePact
+
 ## 1.4.0
 - Lead tab for officers/leader: edit policies, Discord, weights, rank thresholds in-game
 - Alt verification: request on main → confirm while logged in as alt; officer force-verify/reject

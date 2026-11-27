@@ -50,7 +50,7 @@ function TP.Profile.Get()
 end
 
 function TP.Profile.SetField(key, value)
-  if not TP.IsOfficer() then
+  if not (TP.CanManagePact and TP.CanManagePact()) then
     TP.Print("Officers only.")
     return false
   end

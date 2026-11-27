@@ -9,6 +9,18 @@ function TP.Atlas.EnsureSelf()
     return
   end
   local persons = TP.db.persons
+
+  -- Already listed as someone else's alt? Don't create a competing main card.
+  for mainKey, data in pairs(persons) do
+    if mainKey ~= key and data.alts then
+      for _, alt in ipairs(data.alts) do
+        if alt == key then
+          return
+        end
+      end
+    end
+  end
+
   if not persons[key] then
     persons[key] = {
       main = key,
@@ -32,9 +44,7 @@ end
 function TP.Atlas.ResolvePerson(playerKey)
   playerKey = TP.NormalizeKey(playerKey) or playerKey
   TP.EnsureDB()
-  if TP.db.persons[playerKey] and TP.db.persons[playerKey].main then
-    return TP.db.persons[playerKey].main
-  end
+  -- Prefer being found as an alt under a main (verified ownership).
   for mainKey, data in pairs(TP.db.persons) do
     if data.alts then
       for _, alt in ipairs(data.alts) do
@@ -43,6 +53,9 @@ function TP.Atlas.ResolvePerson(playerKey)
         end
       end
     end
+  end
+  if TP.db.persons[playerKey] and TP.db.persons[playerKey].main then
+    return TP.db.persons[playerKey].main
   end
   return playerKey
 end
@@ -235,21 +248,30 @@ function TP.Atlas.OfficerVerify(mainName, altName)
   end
 end
 
-function TP.Atlas.OfficerRejectPending(pendingId)
-  if not TP.CanManagePact or not TP.CanManagePact() then
-    TP.Print("Officers only.")
+function TP.Atlas.CancelPending(pendingId)
+  TP.EnsureDB()
+  local p = TP.db.pendingAlts and TP.db.pendingAlts[pendingId]
+  if not p then
     return
   end
-  if TP.db.pendingAlts then
-    TP.db.pendingAlts[pendingId] = nil
+  local me = TP.PlayerKey()
+  local officer = TP.CanManagePact and TP.CanManagePact()
+  if not officer and p.main ~= me then
+    TP.Print("Only the requester (or an officer) can cancel this.")
+    return
   end
+  TP.db.pendingAlts[pendingId] = nil
   if TP.Comm and TP.Comm.BroadcastPendingClear then
     TP.Comm.BroadcastPendingClear(pendingId)
   end
-  TP.Print("Pending alt link rejected.")
+  TP.Print(officer and p.main ~= me and "Pending alt link rejected." or "Pending alt link cancelled.")
   if TP.UI then
     TP.UI.Refresh()
   end
+end
+
+function TP.Atlas.OfficerRejectPending(pendingId)
+  TP.Atlas.CancelPending(pendingId)
 end
 
 function TP.Atlas.SetPublicNote(note)

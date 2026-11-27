@@ -18,9 +18,11 @@ export const RANKS = [
   { id: "core", name: "Core", minLifetime: 500 },
 ] as const;
 
+export type AltLink = { name: string; verified: boolean };
+
 export type Person = {
   main: string;
-  alts: string[];
+  alts: AltLink[];
   note: string;
   life: number;
   week: number;
@@ -29,14 +31,17 @@ export type Person = {
 export const PEOPLE: Person[] = [
   {
     main: "Thalorin",
-    alts: ["ThaloLock", "ThaloAlt"],
+    alts: [
+      { name: "ThaloLock", verified: true },
+      { name: "ThaloAlt", verified: true },
+    ],
     note: "Officer · enchanting",
     life: 312,
     week: 18,
   },
   {
     main: "Mirae",
-    alts: ["MiraeHoly"],
+    alts: [{ name: "MiraeHoly", verified: true }],
     note: "Raid heals · free flask crafts on farm nights",
     life: 188,
     week: 12,
@@ -50,18 +55,25 @@ export const PEOPLE: Person[] = [
   },
   {
     main: "Kestrel",
-    alts: ["KesHerb", "KesTank"],
+    alts: [
+      { name: "KesHerb", verified: true },
+      { name: "KesTank", verified: false },
+    ],
     note: "Herbs & tanks",
     life: 96,
     week: 21,
   },
   {
     main: "You",
-    alts: ["YouAlt"],
+    alts: [{ name: "YouAlt", verified: true }],
     note: "This is your sample card",
     life: 64,
     week: 15,
   },
+];
+
+export const PENDING_ALTS = [
+  { main: "Bram", alt: "BramMage", code: "4821" },
 ];
 
 export type CraftRequest = {

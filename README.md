@@ -1,6 +1,6 @@
 # The Pact
 
-Guild desk for **Mercenary Pact** on **WoW Forever** (`Interface: 16001`).
+Guild desk for **Mercenary Pact** on **WoW Forever** (`Interface: 16001`). Version **1.4.1**.
 
 Welcome · Atlas (verified alts) · Craft · Trade · This Week · **Lead** (officers)
 

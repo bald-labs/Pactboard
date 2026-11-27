@@ -1,5 +1,6 @@
 --[[
-  The Pact UI — Forever-safe, black/gold desk with Lead tools + alt verify.
+  The Pact UI — Forever-safe black/gold guild desk.
+  Custom chrome (no red UIPanel buttons). Lead tab for officers.
 ]]
 
 ThePact = ThePact or {}
@@ -16,15 +17,22 @@ local TAB_LABELS = {
   lead = "Lead",
 }
 
-local GOLD, CREAM, MUTED, GOOD, WARN =
-  { 0.95, 0.78, 0.20 },
-  { 0.93, 0.90, 0.84 },
-  { 0.62, 0.58, 0.50 },
-  { 0.45, 0.82, 0.55 },
-  { 0.95, 0.70, 0.25 }
+local GOLD = { 0.95, 0.78, 0.20 }
+local CREAM = { 0.93, 0.90, 0.84 }
+local MUTED = { 0.58, 0.54, 0.46 }
+local GOOD = { 0.45, 0.82, 0.55 }
+local WARN = { 0.95, 0.70, 0.25 }
+local BAD = { 0.90, 0.40, 0.35 }
+local INK = { 0.03, 0.03, 0.03 }
 
 local frame, scroll, scrollChild, tabButtons, activeTab
 local textPool, rowPool, editBoxes, chrome = {}, {}, {}, {}
+
+local WEIGHT_LABELS = {
+  craftFulfilled = "Craft done",
+  tradeFreeCompleted = "Free trade",
+  tradePricedCompleted = "Priced trade",
+}
 
 local function safe(fn, ...)
   local ok, err = pcall(fn, ...)
@@ -34,18 +42,23 @@ local function safe(fn, ...)
   return ok
 end
 
-local function paint(f, a, ba)
+local function paint(f, a, ba, edge)
   if not f.SetBackdrop then
     Mixin(f, BackdropTemplateMixin)
   end
   f:SetBackdrop({
     bgFile = "Interface\\Buttons\\WHITE8X8",
-    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-    edgeSize = 12,
-    insets = { left = 3, right = 3, top = 3, bottom = 3 },
+    edgeFile = "Interface\\Buttons\\WHITE8X8",
+    edgeSize = edge or 1,
+    insets = { left = 1, right = 1, top = 1, bottom = 1 },
   })
-  f:SetBackdropColor(0.04, 0.04, 0.04, a or 0.97)
-  f:SetBackdropBorderColor(GOLD[1], GOLD[2], GOLD[3], ba or 0.9)
+  f:SetBackdropColor(INK[1], INK[2], INK[3], a or 0.97)
+  f:SetBackdropBorderColor(GOLD[1], GOLD[2], GOLD[3], ba or 0.55)
+end
+
+local function paintSoft(f, a)
+  paint(f, a or 0.94, 0.28, 1)
+  f:SetBackdropColor(0.07, 0.07, 0.07, a or 0.94)
 end
 
 local function hideAll(pool)
@@ -63,40 +76,113 @@ local function getText(i, template)
   return textPool[i]
 end
 
+local function styleActionButton(b)
+  if b._pactStyled then
+    return
+  end
+  b._pactStyled = true
+  if not b.SetBackdrop then
+    Mixin(b, BackdropTemplateMixin)
+  end
+  b:SetBackdrop({
+    bgFile = "Interface\\Buttons\\WHITE8X8",
+    edgeFile = "Interface\\Buttons\\WHITE8X8",
+    edgeSize = 1,
+    insets = { left = 1, right = 1, top = 1, bottom = 1 },
+  })
+  b:SetBackdropColor(0.14, 0.10, 0.05, 1)
+  b:SetBackdropBorderColor(GOLD[1], GOLD[2], GOLD[3], 0.75)
+  local fs = b:GetFontString()
+  if not fs then
+    fs = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    b:SetFontString(fs)
+    fs:SetPoint("CENTER")
+  end
+  fs:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+  b:SetScript("OnEnter", function(self)
+    self:SetBackdropColor(0.22, 0.16, 0.06, 1)
+    self:SetBackdropBorderColor(1, 0.88, 0.35, 1)
+  end)
+  b:SetScript("OnLeave", function(self)
+    if self:IsEnabled() then
+      self:SetBackdropColor(0.14, 0.10, 0.05, 1)
+      self:SetBackdropBorderColor(GOLD[1], GOLD[2], GOLD[3], 0.75)
+    end
+  end)
+  b:SetScript("OnDisable", function(self)
+    self:SetBackdropColor(0.08, 0.08, 0.08, 1)
+    self:SetBackdropBorderColor(0.35, 0.32, 0.25, 0.6)
+    local s = self:GetFontString()
+    if s then
+      s:SetTextColor(0.5, 0.46, 0.38)
+    end
+  end)
+  b:SetScript("OnEnable", function(self)
+    self:SetBackdropColor(0.14, 0.10, 0.05, 1)
+    self:SetBackdropBorderColor(GOLD[1], GOLD[2], GOLD[3], 0.75)
+    local s = self:GetFontString()
+    if s then
+      s:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+    end
+  end)
+  b:SetNormalTexture("")
+  b:SetPushedTexture("")
+  b:SetHighlightTexture("")
+  b:SetDisabledTexture("")
+end
+
+local function makeButton(parent, name)
+  local b = CreateFrame("Button", name, parent, "BackdropTemplate")
+  styleActionButton(b)
+  return b
+end
+
 local function getRow(i)
   if not rowPool[i] then
     local row = CreateFrame("Frame", nil, scrollChild, "BackdropTemplate")
-    paint(row, 0.94, 0.45)
-    row:SetBackdropColor(0.09, 0.09, 0.09, 0.95)
+    paintSoft(row, 0.96)
     row.accent = row:CreateTexture(nil, "ARTWORK")
     row.accent:SetTexture("Interface\\Buttons\\WHITE8X8")
-    row.accent:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 0.85)
+    row.accent:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 0.9)
     row.accent:SetWidth(3)
-    row.accent:SetPoint("TOPLEFT", 4, -4)
-    row.accent:SetPoint("BOTTOMLEFT", 4, 4)
-    row.badge = row:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
-    row.badge:SetPoint("TOPRIGHT", -10, -8)
+    row.accent:SetPoint("TOPLEFT", 1, -1)
+    row.accent:SetPoint("BOTTOMLEFT", 1, 1)
+
+    row.badgeBg = CreateFrame("Frame", nil, row, "BackdropTemplate")
+    paint(row.badgeBg, 1, 0.5, 1)
+    row.badgeBg:SetBackdropColor(0.12, 0.12, 0.10, 1)
+    row.badgeBg:SetHeight(18)
+    row.badgeBg:SetPoint("TOPRIGHT", -8, -8)
+    row.badge = row.badgeBg:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    row.badge:SetPoint("CENTER")
+    row.badge:SetTextColor(GOOD[1], GOOD[2], GOOD[3])
+
     row.title = row:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-    row.title:SetPoint("TOPLEFT", 14, -8)
-    row.title:SetPoint("RIGHT", row.badge, "LEFT", -8, 0)
+    row.title:SetPoint("TOPLEFT", 14, -9)
+    row.title:SetPoint("RIGHT", row.badgeBg, "LEFT", -10, 0)
     row.title:SetJustifyH("LEFT")
     row.title:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+
     row.body = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
     row.body:SetPoint("TOPLEFT", row.title, "BOTTOMLEFT", 0, -5)
     row.body:SetPoint("RIGHT", row, "RIGHT", -12, 0)
     row.body:SetJustifyH("LEFT")
     row.body:SetWordWrap(true)
     row.body:SetTextColor(CREAM[1], CREAM[2], CREAM[3])
+
     row.meta = row:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
     row.meta:SetPoint("BOTTOMLEFT", 14, 10)
     row.meta:SetTextColor(MUTED[1], MUTED[2], MUTED[3])
-    row.btn = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
-    row.btn:SetSize(84, 22)
+
+    row.btn = makeButton(row)
+    row.btn:SetSize(78, 22)
     row.btn:SetPoint("BOTTOMRIGHT", -10, 8)
-    row.btn2 = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
-    row.btn2:SetSize(84, 22)
+
+    row.btn2 = makeButton(row)
+    row.btn2:SetSize(78, 22)
     row.btn2:SetPoint("RIGHT", row.btn, "LEFT", -6, 0)
     row.btn2:Hide()
+
     rowPool[i] = row
   end
   return rowPool[i]
@@ -105,16 +191,17 @@ end
 local function getEdit(name, width)
   if not editBoxes[name] then
     local wrap = CreateFrame("Frame", nil, scrollChild, "BackdropTemplate")
-    paint(wrap, 0.95, 0.35)
-    wrap:SetBackdropColor(0.07, 0.07, 0.07, 0.98)
-    wrap:SetHeight(30)
+    paint(wrap, 0.98, 0.4, 1)
+    wrap:SetBackdropColor(0.05, 0.05, 0.05, 1)
+    wrap:SetHeight(28)
     wrap:SetWidth(width or 200)
     local eb = CreateFrame("EditBox", "ThePactEdit_" .. name, wrap)
     eb:SetAutoFocus(false)
     eb:SetFontObject("GameFontHighlight")
     eb:SetTextInsets(8, 8, 0, 0)
-    eb:SetPoint("TOPLEFT", 2, -4)
-    eb:SetPoint("BOTTOMRIGHT", -2, 4)
+    eb:SetPoint("TOPLEFT", 2, -3)
+    eb:SetPoint("BOTTOMRIGHT", -2, 3)
+    eb:SetTextColor(CREAM[1], CREAM[2], CREAM[3])
     eb:SetScript("OnEscapePressed", function(self)
       self:ClearFocus()
     end)
@@ -141,10 +228,14 @@ end
 
 local function btn(key, label, w)
   if not chrome[key] then
-    chrome[key] = CreateFrame("Button", nil, scrollChild, "UIPanelButtonTemplate")
+    chrome[key] = makeButton(scrollChild)
   end
   chrome[key]:SetSize(w or 110, 26)
   chrome[key]:SetText(label)
+  local fs = chrome[key]:GetFontString()
+  if fs then
+    fs:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+  end
   return chrome[key]
 end
 
@@ -153,13 +244,13 @@ local function reset()
   hideAll(rowPool)
   hideEdits()
   hideChrome()
-  chrome._y = -8
+  chrome._y = -6
   chrome._ti = 0
   chrome._ri = 0
 end
 
 local function y()
-  return chrome._y or -8
+  return chrome._y or -6
 end
 
 local function bump(dy)
@@ -176,8 +267,26 @@ local function addText(text, template, color, width)
   color = color or CREAM
   fs:SetTextColor(color[1], color[2], color[3])
   fs:Show()
-  bump(fs:GetStringHeight() + 8)
+  bump(fs:GetStringHeight() + 7)
   return fs
+end
+
+local function addRule()
+  chrome._ti = (chrome._ti or 0) + 1
+  -- reuse text pool index for spacing; draw a thin gold line via a chrome frame
+  local key = "_rule" .. tostring(chrome._ti)
+  if not chrome[key] then
+    chrome[key] = scrollChild:CreateTexture(nil, "ARTWORK")
+    chrome[key]:SetTexture("Interface\\Buttons\\WHITE8X8")
+    chrome[key]:SetHeight(1)
+  end
+  local tex = chrome[key]
+  tex:ClearAllPoints()
+  tex:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 14, y())
+  tex:SetPoint("TOPRIGHT", scrollChild, "TOPRIGHT", -14, y())
+  tex:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 0.28)
+  tex:Show()
+  bump(10)
 end
 
 local function addCard(opts)
@@ -189,16 +298,25 @@ local function addCard(opts)
   row.title:SetText(opts.title or "")
   row.body:SetText(opts.body or "")
   row.meta:SetText(opts.meta or "")
-  if opts.badge then
-    row.badge:SetText(opts.badge)
-    row.badge:SetTextColor((opts.badgeColor or GOOD)[1], (opts.badgeColor or GOOD)[2], (opts.badgeColor or GOOD)[3])
+
+  if opts.badge and opts.badge ~= "" then
+    row.badge:SetText("  " .. opts.badge .. "  ")
+    local bc = opts.badgeColor or GOOD
+    row.badge:SetTextColor(bc[1], bc[2], bc[3])
+    row.badgeBg:SetWidth(math.max(56, row.badge:GetStringWidth() + 12))
+    row.badgeBg:Show()
     row.badge:Show()
   else
-    row.badge:SetText("")
+    row.badgeBg:Hide()
     row.badge:Hide()
   end
-  local h = 16 + row.title:GetStringHeight() + 6 + math.max(row.body:GetStringHeight(), 10) + 30
+
+  local h = 18 + row.title:GetStringHeight() + 6 + math.max(row.body:GetStringHeight(), 10) + 28
+  if opts.meta and opts.meta ~= "" then
+    h = h + 4
+  end
   row:SetHeight(h)
+
   if opts.btn and opts.onClick then
     row.btn:Show()
     row.btn:SetText(opts.btn)
@@ -214,11 +332,11 @@ local function addCard(opts)
     row.btn2:Hide()
   end
   row:Show()
-  bump(h + 8)
+  bump(h + 7)
 end
 
 local function finish()
-  scrollChild:SetHeight(math.max(480, -y() + 24))
+  scrollChild:SetHeight(math.max(520, -y() + 28))
   if scroll then
     scroll:SetVerticalScroll(0)
   end
@@ -226,6 +344,31 @@ end
 
 local function profile()
   return (TP.Profile and TP.Profile.Get and TP.Profile.Get()) or ThePactProfile or {}
+end
+
+local function refreshTabs()
+  if not tabButtons then
+    return
+  end
+  for id, b in pairs(tabButtons) do
+    local on = id == activeTab
+    if id == "lead" and not (TP.CanManagePact and TP.CanManagePact()) then
+      b:Hide()
+    else
+      b:Show()
+    end
+    if on then
+      b:SetBackdropColor(0.18, 0.14, 0.06, 1)
+      b:SetBackdropBorderColor(GOLD[1], GOLD[2], GOLD[3], 0.95)
+      b.label:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+      b.underline:Show()
+    else
+      b:SetBackdropColor(0.06, 0.06, 0.06, 1)
+      b:SetBackdropBorderColor(0.35, 0.30, 0.18, 0.55)
+      b.label:SetTextColor(CREAM[1] * 0.85, CREAM[2] * 0.85, CREAM[3] * 0.85)
+      b.underline:Hide()
+    end
+  end
 end
 
 local function paintHeader()
@@ -237,7 +380,6 @@ local function paintHeader()
   if frame.discordBtn then
     frame.discordBtn:SetText(p.discordLabel or "Discord")
   end
-  -- Lead tab visibility
   if tabButtons and tabButtons.lead then
     if TP.CanManagePact and TP.CanManagePact() then
       tabButtons.lead:Show()
@@ -248,6 +390,7 @@ local function paintHeader()
       end
     end
   end
+  refreshTabs()
 end
 
 local function renderWelcome()
@@ -255,20 +398,20 @@ local function renderWelcome()
   local p = profile()
   addText("Welcome", "GameFontNormalLarge", GOLD)
   addText(
-    "Guild desk for " .. (p.guildName or "Mercenary Pact") .. ". Discord is for voice — this window is for crafts, trades, alts, and ranks.",
+    "Guild desk for " .. (p.guildName or "Mercenary Pact") .. ". Discord for voice — this window for crafts, trades, alts, and ranks.",
     "GameFontHighlight",
     CREAM,
     560
   )
-  bump(4)
+  addRule()
   for _, page in ipairs(TP.Welcome.Pages()) do
     addCard({ title = page.title, body = page.body })
   end
   addText("First steps", "GameFontNormal", GOLD)
   for _, item in ipairs(TP.Welcome.Checklist()) do
-    addText("  •  " .. item, "GameFontHighlight", CREAM)
+    addText("  ·  " .. item, "GameFontHighlight", CREAM)
   end
-  bump(6)
+  bump(8)
   local d = btn("discordCta", p.discordLabel or "Join Discord", 150)
   d:ClearAllPoints()
   d:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 14, y())
@@ -284,16 +427,15 @@ local function renderAtlas()
   reset()
   addText("Atlas", "GameFontNormalLarge", GOLD)
   addText(
-    "Link alts by verification: request on your main, then log onto the alt and confirm. Officers can force-verify.",
+    "Verify alts: request on your main, log onto the alt, Confirm. Officers can force-verify on Lead.",
     "GameFontHighlight",
     CREAM
   )
-  bump(6)
+  addRule()
 
-  -- Pending confirmations for THIS character
   local mine = TP.Atlas.PendingForMe()
   if #mine > 0 then
-    addText("Confirm these links (you are the alt)", "GameFontNormal", WARN)
+    addText("Confirm these (you are the alt)", "GameFontNormal", WARN)
     for _, p in ipairs(mine) do
       local pending = p
       addCard({
@@ -307,11 +449,10 @@ local function renderAtlas()
         end,
       })
     end
-    bump(4)
   end
 
   addText("Request an alt link", "GameFontNormal", GOLD)
-  local claim = getEdit("atlasAlt", 220)
+  local claim = getEdit("atlasAlt", 240)
   claim:ClearAllPoints()
   claim:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 14, y())
   claim:Show()
@@ -324,10 +465,10 @@ local function renderAtlas()
     claim.edit:SetText("")
   end)
   go:Show()
-  bump(38)
-  addText("Type the alt character name, then Request link.", "GameFontDisableSmall", MUTED)
+  bump(34)
+  addText("Alt character name", "GameFontDisableSmall", MUTED)
 
-  local note = getEdit("atlasNote", 360)
+  local note = getEdit("atlasNote", 380)
   note:ClearAllPoints()
   note:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 14, y())
   note:Show()
@@ -340,9 +481,8 @@ local function renderAtlas()
     TP.Atlas.SetPublicNote(note.edit:GetText())
   end)
   saveNote:Show()
-  bump(40)
+  bump(36)
 
-  -- My outgoing pendings
   local outgoing = {}
   local myKey = TP.PlayerKey()
   for _, p in ipairs(TP.Atlas.PendingList()) do
@@ -353,16 +493,21 @@ local function renderAtlas()
   if #outgoing > 0 then
     addText("Waiting on alt login", "GameFontNormal", WARN)
     for _, p in ipairs(outgoing) do
+      local pend = p
       addCard({
-        title = TP.ShortName(p.alt),
-        body = "Log onto this alt and hit Confirm. Code " .. tostring(p.code),
+        title = TP.ShortName(pend.alt),
+        body = "Log onto this alt and hit Confirm. Code " .. tostring(pend.code),
         badge = "PENDING",
         badgeColor = WARN,
+        btn = "Cancel",
+        onClick = function()
+          TP.Atlas.CancelPending(pend.id)
+        end,
       })
     end
   end
 
-  addText("Guild roster cards", "GameFontNormal", GOLD)
+  addText("Guild roster", "GameFontNormal", GOLD)
   local list = TP.Atlas.List()
   if #list == 0 then
     addCard({ title = "No cards yet", body = "Open The Pact on your main and request an alt link." })
@@ -371,7 +516,7 @@ local function renderAtlas()
       local prog = TP.Ranks.Progress(row.main)
       local bits = {}
       for _, a in ipairs(row.alts) do
-        table.insert(bits, TP.ShortName(a.key) .. (a.verified and " [OK]" or " [unverified]"))
+        table.insert(bits, TP.ShortName(a.key) .. (a.verified and " (ok)" or " (unverified)"))
       end
       local altLine = #bits > 0 and table.concat(bits, "  ·  ") or "No alts linked"
       local body = (row.publicNote ~= "" and row.publicNote .. "\n" or "") .. altLine
@@ -385,12 +530,23 @@ local function renderAtlas()
           break
         end
       end
+      local badge, badgeColor = "", GOOD
+      if #row.alts == 0 then
+        badge = "MAIN"
+        badgeColor = MUTED
+      elseif allVerified then
+        badge = "VERIFIED"
+        badgeColor = GOOD
+      else
+        badge = "CHECK"
+        badgeColor = WARN
+      end
       addCard({
         title = string.format("%s  ·  %s", TP.ShortName(row.main), prog.current and prog.current.name or "?"),
         body = body,
         meta = string.format("%d lifetime", prog.score),
-        badge = (#row.alts == 0 and "") or (allVerified and "VERIFIED" or "CHECK ALTS"),
-        badgeColor = allVerified and GOOD or WARN,
+        badge = badge,
+        badgeColor = badgeColor,
       })
     end
   end
@@ -402,8 +558,10 @@ local function renderCraft()
   local p = profile()
   addText("Craft", "GameFontNormalLarge", GOLD)
   addText("Post what you need. Claiming and completing earns contribution.", "GameFontHighlight", CREAM)
-  addText(p.craftPolicy or "", "GameFontDisableSmall", MUTED)
-  bump(6)
+  if p.craftPolicy and p.craftPolicy ~= "" then
+    addText(p.craftPolicy, "GameFontDisableSmall", MUTED)
+  end
+  addRule()
 
   local item = getEdit("craftItem", 250)
   local note = getEdit("craftNote", 180)
@@ -422,8 +580,8 @@ local function renderCraft()
     note.edit:SetText("")
   end)
   req:Show()
-  bump(40)
-  addText("Item / enchant     optional note", "GameFontDisableSmall", MUTED)
+  bump(34)
+  addText("Item / enchant               optional note", "GameFontDisableSmall", MUTED)
   bump(4)
 
   local any = false
@@ -440,23 +598,24 @@ local function renderCraft()
           TP.Craft.Complete(c.id)
         end
       end
+      local bc = c.status == "open" and GOOD or (c.status == "claimed" and WARN or MUTED)
       addCard({
-        title = string.format("%s", c.item),
+        title = c.item,
         body = string.format(
           "%s%s",
           TP.ShortName(c.requester),
-          c.crafter and ("  ->  " .. TP.ShortName(c.crafter)) or ""
+          c.crafter and ("  >  " .. TP.ShortName(c.crafter)) or ""
         ),
         meta = c.matsReady and "Mats ready" or "Mats TBD",
         badge = string.upper(c.status),
-        badgeColor = c.status == "open" and GOOD or (c.status == "claimed" and WARN or MUTED),
+        badgeColor = bc,
         btn = label,
         onClick = handler,
       })
     end
   end
   if not any then
-    addCard({ title = "Queue empty", body = "No open requests. Post the first one." })
+    addCard({ title = "Queue empty", body = "No open requests. Post the first one above." })
   end
   finish()
 end
@@ -466,8 +625,10 @@ local function renderTrade()
   local p = profile()
   addText("Trade", "GameFontNormalLarge", GOLD)
   addText("Guild BoEs and mats. Free to guild pays more contribution.", "GameFontHighlight", CREAM)
-  addText(p.tradePolicy or "", "GameFontDisableSmall", MUTED)
-  bump(6)
+  if p.tradePolicy and p.tradePolicy ~= "" then
+    addText(p.tradePolicy, "GameFontDisableSmall", MUTED)
+  end
+  addRule()
 
   local item = getEdit("tradeItem", 180)
   local price = getEdit("tradePrice", 130)
@@ -494,7 +655,9 @@ local function renderTrade()
     price.edit:SetText("Free to guild")
   end)
   listBtn:Show()
-  bump(40)
+  bump(34)
+  addText("Item                    price                    note", "GameFontDisableSmall", MUTED)
+  bump(4)
 
   local any = false
   for _, t in ipairs(TP.Trade.List()) do
@@ -515,7 +678,7 @@ local function renderTrade()
         body = string.format(
           "%s%s",
           TP.ShortName(t.seller),
-          t.buyer and ("  ->  " .. TP.ShortName(t.buyer)) or ""
+          t.buyer and ("  >  " .. TP.ShortName(t.buyer)) or ""
         ),
         meta = t.price,
         badge = string.upper(t.status),
@@ -538,9 +701,10 @@ local function renderWeek()
   local weekPts = TP.db.week.scores[selfKey] or 0
   addText("This Week  ·  " .. TP.Week.Id(), "GameFontNormalLarge", GOLD)
   addText("More activity and contribution = rank up.", "GameFontHighlight", CREAM)
-  bump(4)
+  addRule()
 
   local filled = math.floor((selfProg.next and selfProg.pct or 1) * 20 + 0.5)
+  filled = math.max(0, math.min(20, filled))
   local bar = string.rep("=", filled) .. string.rep("-", 20 - filled)
   local nextLine = selfProg.next
       and string.format("Next %s in %d pts", selfProg.next.name, selfProg.next.minLifetime - selfProg.score)
@@ -560,7 +724,7 @@ local function renderWeek()
   end
   bump(6)
 
-  if TP.IsOfficer() then
+  if TP.IsOfficer() or (TP.CanManagePact and TP.CanManagePact()) then
     addText("Promotion ready", "GameFontNormal", GOLD)
     local candidates = TP.Ranks.PromotionCandidates()
     if #candidates == 0 then
@@ -571,6 +735,8 @@ local function renderWeek()
         addCard({
           title = TP.ShortName(person) .. " earned " .. cand.current.name,
           body = cand.score .. " lifetime",
+          badge = "READY",
+          badgeColor = GOOD,
           btn = "Promote",
           onClick = function()
             TP.Ranks.PromoteToEarned(person)
@@ -582,15 +748,20 @@ local function renderWeek()
 
   addText("Standings", "GameFontNormal", GOLD)
   local rank = 0
-  for _, row in ipairs(TP.Week.Scores()) do
-    rank = rank + 1
-    if rank > 12 then
-      break
+  local scores = TP.Week.Scores()
+  if #scores == 0 then
+    addCard({ title = "Quiet week", body = "Complete crafts and trades to climb the board." })
+  else
+    for _, row in ipairs(scores) do
+      rank = rank + 1
+      if rank > 12 then
+        break
+      end
+      addCard({
+        title = string.format("#%d  %s  ·  %s", rank, TP.ShortName(row.person), row.rankName),
+        body = string.format("Week %d    Life %d", row.week, row.life),
+      })
     end
-    addCard({
-      title = string.format("#%d  %s  ·  %s", rank, TP.ShortName(row.person), row.rankName),
-      body = string.format("Week %d    Life %d", row.week, row.life),
-    })
   end
   finish()
 end
@@ -607,18 +778,18 @@ local function renderLead()
   local p = profile()
   addText("Lead  ·  " .. TP.Officers.RoleLabel(), "GameFontNormalLarge", GOLD)
   addText("Edit live guild settings. Changes sync to members running The Pact.", "GameFontHighlight", CREAM)
-  bump(6)
+  addRule()
 
   local function field(label, key, width)
     addText(label, "GameFontNormal", GOLD)
-    local e = getEdit("lead_" .. key, width or 520)
+    local e = getEdit("lead_" .. key, width or 420)
     e:ClearAllPoints()
     e:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 14, y())
     e:Show()
     e.edit:SetText(tostring(p[key] or ""))
     local save = btn("save_" .. key, "Save", 70)
     save:ClearAllPoints()
-    save:SetPoint("TOPRIGHT", scrollChild, "TOPRIGHT", -12, y() - 2)
+    save:SetPoint("LEFT", e, "RIGHT", 8, 0)
     save:SetScript("OnClick", function()
       TP.Profile.SetField(key, e.edit:GetText())
       TP.Print("Saved " .. key)
@@ -633,34 +804,34 @@ local function renderLead()
   field("Craft policy", "craftPolicy", 400)
   field("Trade policy", "tradePolicy", 400)
 
-  bump(4)
+  bump(2)
   addText("Contribution weights", "GameFontNormal", GOLD)
   local weights = p.weekWeights or {}
   for _, key in ipairs({ "craftFulfilled", "tradeFreeCompleted", "tradePricedCompleted" }) do
-    local e = getEdit("w_" .. key, 80)
+    local e = getEdit("w_" .. key, 70)
     e:ClearAllPoints()
     e:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 14, y())
     e:Show()
     e.edit:SetText(tostring(weights[key] or 0))
-    local save = btn("sw_" .. key, "Set " .. key, 170)
+    local save = btn("sw_" .. key, "Set " .. (WEIGHT_LABELS[key] or key), 150)
     save:ClearAllPoints()
     save:SetPoint("LEFT", e, "RIGHT", 8, 0)
     save:SetScript("OnClick", function()
       TP.Officers.SetWeight(key, e.edit:GetText())
     end)
     save:Show()
-    bump(36)
+    bump(34)
   end
 
-  bump(4)
+  bump(2)
   addText("Rank thresholds (lifetime)", "GameFontNormal", GOLD)
   for _, r in ipairs(TP.Ranks.List()) do
-    local e = getEdit("rank_" .. r.id, 80)
+    local e = getEdit("rank_" .. r.id, 70)
     e:ClearAllPoints()
     e:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 14, y())
     e:Show()
     e.edit:SetText(tostring(r.minLifetime or 0))
-    local save = btn("sr_" .. r.id, "Set " .. r.name, 140)
+    local save = btn("sr_" .. r.id, "Set " .. r.name, 130)
     save:ClearAllPoints()
     save:SetPoint("LEFT", e, "RIGHT", 8, 0)
     local rankId = r.id
@@ -668,10 +839,10 @@ local function renderLead()
       TP.Officers.SetRankMin(rankId, e.edit:GetText())
     end)
     save:Show()
-    bump(36)
+    bump(34)
   end
 
-  bump(6)
+  bump(4)
   addText("Pending alt verifications", "GameFontNormal", GOLD)
   local pending = TP.Atlas.PendingList()
   if #pending == 0 then
@@ -680,8 +851,8 @@ local function renderLead()
     for _, pend in ipairs(pending) do
       local item = pend
       addCard({
-        title = TP.ShortName(item.main) .. "  ->  " .. TP.ShortName(item.alt),
-        body = "Code " .. tostring(item.code) .. " — waiting for alt login confirm, or officer force-verify.",
+        title = TP.ShortName(item.main) .. "  >  " .. TP.ShortName(item.alt),
+        body = "Code " .. tostring(item.code) .. " — waiting for alt confirm, or force-verify.",
         badge = "PENDING",
         badgeColor = WARN,
         btn = "Force OK",
@@ -696,7 +867,7 @@ local function renderLead()
     end
   end
 
-  bump(6)
+  bump(4)
   addText("Manual verify", "GameFontNormal", GOLD)
   local mainE = getEdit("ov_main", 160)
   local altE = getEdit("ov_alt", 160)
@@ -715,18 +886,40 @@ local function renderLead()
     TP.Atlas.OfficerVerify(mainE.edit:GetText(), altE.edit:GetText())
   end)
   ov:Show()
-  bump(40)
-  addText("Main name     Alt name", "GameFontDisableSmall", MUTED)
+  bump(34)
+  addText("Main name          Alt name", "GameFontDisableSmall", MUTED)
 
-  bump(8)
-  local reset = btn("resetWeek", "Reset week board", 140)
-  reset:ClearAllPoints()
-  reset:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 14, y())
-  reset:SetScript("OnClick", function()
+  bump(4)
+  addText("Officer note on a member", "GameFontNormal", GOLD)
+  local whoE = getEdit("on_who", 160)
+  local noteE = getEdit("on_note", 280)
+  whoE:ClearAllPoints()
+  noteE:ClearAllPoints()
+  whoE:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 14, y())
+  noteE:SetPoint("LEFT", whoE, "RIGHT", 8, 0)
+  whoE:Show()
+  noteE:Show()
+  whoE.edit:SetText("")
+  noteE.edit:SetText("")
+  local onSave = btn("on_save", "Save note", 100)
+  onSave:ClearAllPoints()
+  onSave:SetPoint("LEFT", noteE, "RIGHT", 8, 0)
+  onSave:SetScript("OnClick", function()
+    TP.Atlas.SetOfficerNote(whoE.edit:GetText(), noteE.edit:GetText())
+  end)
+  onSave:Show()
+  bump(34)
+  addText("Character          note", "GameFontDisableSmall", MUTED)
+
+  bump(10)
+  local resetBtn = btn("resetWeek", "Reset week board", 150)
+  resetBtn:ClearAllPoints()
+  resetBtn:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 14, y())
+  resetBtn:SetScript("OnClick", function()
     TP.Week.Reset()
     TP.Print("Weekly board cleared.")
   end)
-  reset:Show()
+  resetBtn:Show()
   bump(36)
 
   finish()
@@ -746,13 +939,7 @@ local function setTab(tab)
     tab = "welcome"
   end
   activeTab = tab
-  for id, b in pairs(tabButtons) do
-    if id == tab then
-      b:Disable()
-    else
-      b:Enable()
-    end
-  end
+  paintHeader()
   if renderers[tab] then
     safe(renderers[tab])
   end
@@ -800,7 +987,7 @@ function TP.UI.Init()
   end
   local ok, err = pcall(function()
     frame = CreateFrame("Frame", "ThePactFrame", UIParent, "BackdropTemplate")
-    frame:SetSize(680, 620)
+    frame:SetSize(700, 640)
     frame:SetPoint("CENTER")
     frame:SetMovable(true)
     frame:EnableMouse(true)
@@ -809,14 +996,29 @@ function TP.UI.Init()
     frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
     frame:SetFrameStrata("DIALOG")
     frame:Hide()
-    paint(frame, 0.98, 0.95)
+    paint(frame, 0.98, 0.7, 1)
     tinsert(UISpecialFrames, "ThePactFrame")
+
+    -- gold top bar
+    local topBar = frame:CreateTexture(nil, "ARTWORK")
+    topBar:SetTexture("Interface\\Buttons\\WHITE8X8")
+    topBar:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 0.18)
+    topBar:SetPoint("TOPLEFT", 1, -1)
+    topBar:SetPoint("TOPRIGHT", -1, -1)
+    topBar:SetHeight(52)
+
+    local leftRail = frame:CreateTexture(nil, "ARTWORK")
+    leftRail:SetTexture("Interface\\Buttons\\WHITE8X8")
+    leftRail:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 0.85)
+    leftRail:SetWidth(3)
+    leftRail:SetPoint("TOPLEFT", 1, -1)
+    leftRail:SetPoint("BOTTOMLEFT", 1, 1)
 
     local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", -2, -2)
 
     frame.brand = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    frame.brand:SetPoint("TOPLEFT", 18, -12)
+    frame.brand:SetPoint("TOPLEFT", 18, -10)
     frame.brand:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
 
     frame.guild = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
@@ -833,44 +1035,62 @@ function TP.UI.Init()
 
     local rule = frame:CreateTexture(nil, "ARTWORK")
     rule:SetTexture("Interface\\Buttons\\WHITE8X8")
-    rule:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 0.5)
+    rule:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 0.45)
     rule:SetHeight(1)
-    rule:SetPoint("TOPLEFT", 16, -46)
-    rule:SetPoint("TOPRIGHT", -16, -46)
+    rule:SetPoint("TOPLEFT", 14, -52)
+    rule:SetPoint("TOPRIGHT", -14, -52)
 
     tabButtons = {}
     local x = 14
     for _, id in ipairs(TAB_ORDER) do
-      local b = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-      b:SetSize(88, 24)
-      b:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -54)
-      b:SetText(TAB_LABELS[id])
+      local b = CreateFrame("Button", nil, frame, "BackdropTemplate")
+      paint(b, 1, 0.45, 1)
+      b:SetSize(92, 26)
+      b:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -58)
+      b.label = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+      b.label:SetPoint("CENTER", 0, 1)
+      b.label:SetText(TAB_LABELS[id])
+      b.underline = b:CreateTexture(nil, "OVERLAY")
+      b.underline:SetTexture("Interface\\Buttons\\WHITE8X8")
+      b.underline:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 1)
+      b.underline:SetHeight(2)
+      b.underline:SetPoint("BOTTOMLEFT", 6, 2)
+      b.underline:SetPoint("BOTTOMRIGHT", -6, 2)
+      b.underline:Hide()
       b:SetScript("OnClick", function()
         setTab(id)
       end)
+      b:SetScript("OnEnter", function(self)
+        if id ~= activeTab then
+          self:SetBackdropBorderColor(GOLD[1], GOLD[2], GOLD[3], 0.8)
+        end
+      end)
+      b:SetScript("OnLeave", function()
+        refreshTabs()
+      end)
       tabButtons[id] = b
-      x = x + 92
+      x = x + 96
     end
 
-    local discordBtn = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-    discordBtn:SetSize(80, 24)
-    discordBtn:SetPoint("TOPRIGHT", -36, -54)
+    local discordBtn = makeButton(frame)
+    discordBtn:SetSize(84, 26)
+    discordBtn:SetPoint("TOPRIGHT", -36, -58)
     discordBtn:SetText("Discord")
     discordBtn:SetScript("OnClick", TP.OpenDiscord)
     frame.discordBtn = discordBtn
 
     local panel = CreateFrame("Frame", nil, frame, "BackdropTemplate")
-    panel:SetPoint("TOPLEFT", 12, -86)
+    panel:SetPoint("TOPLEFT", 12, -92)
     panel:SetPoint("BOTTOMRIGHT", -12, 12)
-    paint(panel, 0.95, 0.3)
-    panel:SetBackdropColor(0.06, 0.06, 0.06, 0.96)
+    paint(panel, 0.96, 0.35, 1)
+    panel:SetBackdropColor(0.045, 0.045, 0.045, 0.98)
 
     scroll = CreateFrame("ScrollFrame", "ThePactScroll", panel, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 6, -6)
     scroll:SetPoint("BOTTOMRIGHT", -28, 6)
 
     scrollChild = CreateFrame("Frame", nil, scroll)
-    scrollChild:SetSize(600, 1200)
+    scrollChild:SetSize(620, 1400)
     scroll:SetScrollChild(scrollChild)
 
     paintHeader()
