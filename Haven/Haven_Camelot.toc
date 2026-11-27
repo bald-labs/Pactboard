@@ -2,7 +2,7 @@
 ## Title: |cffffd100Haven|r
 ## Notes: Guild desk for Mercenary Pact — verified alts, crafts, trades, ranks, officer Lead tools. Type /pact
 ## Author: Mercenary Pact
-## Version: 2.7.1
+## Version: 2.8.0
 ## SavedVariables: HavenDB
 ## DefaultState: enabled
 ## Category: Guild

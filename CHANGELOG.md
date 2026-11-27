@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.8.0
+- Officers can add, rename, and delete Haven ranks on Lead
+- Map each Haven rank to a guild roster rank; Import guild ranks
+- Rank ladder syncs over guild addon messages
+- Promote posts to guild chat + Discord queue; Week shows guild rank
+- `/pact ranks` and `/pact ranks import`
+
 ## 2.7.1
 - Forever-safe buttons: UIPanelButtonTemplate (fixes dead dropdowns/filters)
 - Picker no longer uses nested ScrollFrame; channel-link webhook rejected with help

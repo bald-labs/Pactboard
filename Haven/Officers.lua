@@ -92,25 +92,15 @@ function TP.Officers.SetRankMin(rankId, minLifetime)
   if not minLifetime then
     return false
   end
-  local live = TP.Profile.Live()
-  local defaults = TP.Profile.Defaults().ranks or {}
-  live.ranks = live.ranks or {}
-  -- clone defaults once
-  if #live.ranks == 0 then
-    for _, r in ipairs(defaults) do
-      table.insert(live.ranks, {
-        id = r.id,
-        name = r.name,
-        minLifetime = r.minLifetime,
-        blizzardIndex = r.blizzardIndex,
-      })
-    end
-  end
-  for _, r in ipairs(live.ranks) do
+  TP.Ranks.EnsureLive()
+  for _, r in ipairs(TP.Profile.Live().ranks) do
     if r.id == rankId then
       r.minLifetime = minLifetime
+      local live = TP.Profile.Live()
       live._updated = TP.Now()
-      if TP.Comm and TP.Comm.BroadcastRankMin then
+      if TP.Comm and TP.Comm.BroadcastRankUpsert then
+        TP.Comm.BroadcastRankUpsert(r)
+      elseif TP.Comm and TP.Comm.BroadcastRankMin then
         TP.Comm.BroadcastRankMin(rankId, minLifetime)
       end
       TP.Print(string.format("%s now requires %d lifetime", r.name, minLifetime))

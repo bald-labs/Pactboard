@@ -6,6 +6,10 @@ TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
+  ["2.8.0"] = {
+    "Lead: add / rename / delete ranks; map to guild ranks; Import guild ranks",
+    "Promote announces to guild + Discord queue; Week shows your guild rank",
+  },
   ["2.7.1"] = {
     "Fix: dropdowns/filters use Forever-safe UIPanelButtonTemplate",
   },

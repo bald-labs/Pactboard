@@ -2,7 +2,7 @@ Haven = Haven or {}
 local TP = Haven
 
 TP.ADDON_NAME = "Haven"
-TP.VERSION = "2.7.1"
+TP.VERSION = "2.8.0"
 
 BINDING_HEADER_HAVEN = "Haven"
 BINDING_NAME_HAVEN_TOGGLE = "Toggle Haven"
@@ -309,6 +309,26 @@ local function handleSlash(msg)
       return
     end
     TP.Ranks.PromoteToEarned(rest)
+    return
+  end
+  if cmd == "ranks" then
+    if rest == "import" then
+      TP.Ranks.ImportFromGuild()
+      return
+    end
+    TP.Print("Haven ranks:")
+    for _, r in ipairs(TP.Ranks.List()) do
+      local g = TP.Ranks.GuildRankName(r.blizzardIndex)
+      TP.Print(
+        string.format(
+          "  %s — %d life%s",
+          r.name,
+          r.minLifetime or 0,
+          g and (" → " .. g) or ""
+        )
+      )
+    end
+    TP.Print("/pact ranks import — replace ladder with guild ranks (officers)")
     return
   end
   if cmd == "resetweek" then

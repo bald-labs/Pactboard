@@ -1930,14 +1930,21 @@ local function renderWeek()
       and string.format("Next %s · %d pts", selfProg.next.name, selfProg.next.minLifetime - selfProg.score)
     or "Top rank"
 
+  local guildRankName = TP.Roster and TP.Roster.GuildRank and select(1, TP.Roster.GuildRank(TP.PlayerKey()))
   addCard({
     title = "You · " .. (selfProg.current and selfProg.current.name or "?"),
-    body = string.format("Week %d  ·  Life %d\n%s", weekPts, selfProg.score, nextLine),
+    body = string.format(
+      "Week %d  ·  Life %d\n%s%s",
+      weekPts,
+      selfProg.score,
+      nextLine,
+      guildRankName and ("\nGuild rank: " .. guildRankName) or ""
+    ),
     badge = "YOU",
     badgeColor = GOLD,
     pct = selfProg.next and selfProg.pct or 1,
     tipTitle = "Your progress",
-    tipBody = nextLine,
+    tipBody = nextLine .. (guildRankName and ("\nGuild: " .. guildRankName) or ""),
   })
 
   addText("Ladder", "GameFontNormal", GOLD)
@@ -2135,23 +2142,122 @@ local function renderLead()
     bump(30)
   end
 
-  addText("Rank thresholds", "GameFontNormal", GOLD)
+  addText("Ranks (Haven ladder ↔ guild ranks)", "GameFontNormal", GOLD)
+  addText(
+    "Lifetime thresholds for contribution. Map each row to a real guild rank for one-click promote.",
+    "GameFontDisableSmall",
+    MUTED
+  )
+  local importBtn = btn("rankImport", "Import guild ranks", 150)
+  importBtn:ClearAllPoints()
+  importBtn:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+  importBtn:SetScript("OnClick", function()
+    TP.Util.Confirm("Replace Haven ranks with current guild ranks?", function()
+      TP.Ranks.ImportFromGuild()
+    end)
+  end)
+  importBtn:Show()
+  bump(30)
+
+  local guildRanks = TP.Ranks.GuildRanks() or {}
+  if #guildRanks > 0 then
+    local bits = {}
+    for i, g in ipairs(guildRanks) do
+      if i <= 8 then
+        table.insert(bits, string.format("%s [%d]", g.name, g.index))
+      end
+    end
+    addText("Guild: " .. table.concat(bits, " · "), "GameFontDisableSmall", MUTED)
+  else
+    addText("Guild ranks unavailable — open the guild panel once, then Import.", "GameFontDisableSmall", WARN)
+  end
+
   for _, r in ipairs(TP.Ranks.List()) do
-    local e = getEdit("rank_" .. r.id, 60)
-    e:ClearAllPoints()
-    e:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
-    e:Show()
-    e.edit:SetText(tostring(r.minLifetime or 0))
-    local save = btn("sr_" .. r.id, r.name, 110)
-    save:ClearAllPoints()
-    save:SetPoint("LEFT", e, "RIGHT", 8, 0)
     local rankId = r.id
+    local gname = TP.Ranks.GuildRankName(r.blizzardIndex)
+    addText(
+      string.format(
+        "%s · life %d%s",
+        r.name,
+        r.minLifetime or 0,
+        gname and (" · guild: " .. gname) or " · guild: unmapped"
+      ),
+      "GameFontHighlightSmall",
+      CREAM
+    )
+    local nameEdit = getEdit("rankname_" .. rankId, 140)
+    nameEdit:ClearAllPoints()
+    nameEdit:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+    nameEdit:Show()
+    nameEdit.edit:SetText(r.name or "")
+    local minEdit = getEdit("rank_" .. rankId, 50)
+    minEdit:ClearAllPoints()
+    minEdit:SetPoint("LEFT", nameEdit, "RIGHT", 6, 0)
+    minEdit:Show()
+    minEdit.edit:SetText(tostring(r.minLifetime or 0))
+    local save = btn("sr_" .. rankId, "Save", 54)
+    save:ClearAllPoints()
+    save:SetPoint("LEFT", minEdit, "RIGHT", 6, 0)
     save:SetScript("OnClick", function()
-      TP.Officers.SetRankMin(rankId, e.edit:GetText())
+      local newName = nameEdit.edit:GetText() or ""
+      if newName ~= "" and newName ~= r.name then
+        TP.Ranks.Rename(rankId, newName)
+      end
+      TP.Officers.SetRankMin(rankId, minEdit.edit:GetText())
     end)
     save:Show()
-    bump(30)
+    local map = btn("rmap_" .. rankId, "Guild…", 64)
+    map:ClearAllPoints()
+    map:SetPoint("LEFT", save, "RIGHT", 6, 0)
+    map:SetScript("OnClick", function(self)
+      local opts = { { label = "(unmapped)", value = "" } }
+      for _, g in ipairs(guildRanks) do
+        table.insert(opts, { label = g.name .. " [" .. tostring(g.index) .. "]", value = g.index })
+      end
+      openPicker(self, "Guild rank", opts, function(value)
+        TP.Ranks.SetGuildIndex(rankId, value)
+      end)
+    end)
+    map:Show()
+    local del = btn("rdel_" .. rankId, "Del", 44)
+    del:ClearAllPoints()
+    del:SetPoint("LEFT", map, "RIGHT", 6, 0)
+    del:SetScript("OnClick", function()
+      TP.Util.Confirm("Delete rank “" .. (r.name or rankId) .. "”?", function()
+        TP.Ranks.Delete(rankId)
+      end)
+    end)
+    del:Show()
+    bump(32)
   end
+
+  addText("Add rank", "GameFontNormalSmall", GOLD)
+  local addName = getEdit("rank_add_name", 140)
+  addName:ClearAllPoints()
+  addName:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+  addName:Show()
+  if addName.edit:GetText() == "" then
+    addName.edit:SetText("")
+  end
+  local addMin = getEdit("rank_add_min", 50)
+  addMin:ClearAllPoints()
+  addMin:SetPoint("LEFT", addName, "RIGHT", 6, 0)
+  addMin:Show()
+  addMin.edit:SetText("0")
+  local addBtn = btn("rank_add_go", "Add", 54)
+  addBtn:ClearAllPoints()
+  addBtn:SetPoint("LEFT", addMin, "RIGHT", 6, 0)
+  addBtn:SetScript("OnClick", function()
+    local name = addName.edit:GetText() or ""
+    local minv = addMin.edit:GetText() or "0"
+    local rank = TP.Ranks.Add(name, minv, nil)
+    if rank then
+      addName.edit:SetText("")
+      addMin.edit:SetText("0")
+    end
+  end)
+  addBtn:Show()
+  bump(34)
 
   bump(4)
   addText("Bonus contribution", "GameFontNormal", GOLD)

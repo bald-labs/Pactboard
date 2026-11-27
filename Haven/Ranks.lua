@@ -2,6 +2,42 @@ Haven = Haven or {}
 local TP = Haven
 TP.Ranks = {}
 
+local function slugify(name)
+  name = tostring(name or "rank"):lower()
+  name = name:gsub("[^%w]+", "_"):gsub("^_+", ""):gsub("_+$", "")
+  if name == "" then
+    name = "rank"
+  end
+  return name:sub(1, 24)
+end
+
+local function cloneDefaults()
+  local defaults = ((TP.Profile and TP.Profile.Defaults and TP.Profile.Defaults()) or HavenProfile or {}).ranks
+    or {}
+  local out = {}
+  for _, r in ipairs(defaults) do
+    table.insert(out, {
+      id = r.id,
+      name = r.name,
+      minLifetime = r.minLifetime or 0,
+      blizzardIndex = r.blizzardIndex,
+    })
+  end
+  return out
+end
+
+function TP.Ranks.EnsureLive()
+  if not TP.CanManagePact or not TP.CanManagePact() then
+    -- still ensure structure for readers via Profile.Get
+  end
+  local live = TP.Profile.Live()
+  live.ranks = live.ranks or {}
+  if #live.ranks == 0 then
+    live.ranks = cloneDefaults()
+  end
+  return live.ranks
+end
+
 local function profileRanks()
   local profile = (TP.Profile and TP.Profile.Get and TP.Profile.Get()) or HavenProfile or {}
   local ranks = profile.ranks
@@ -13,7 +49,12 @@ local function profileRanks()
   end
   local copy = {}
   for i, r in ipairs(ranks) do
-    copy[i] = r
+    copy[i] = {
+      id = r.id,
+      name = r.name,
+      minLifetime = r.minLifetime or 0,
+      blizzardIndex = r.blizzardIndex,
+    }
   end
   table.sort(copy, function(a, b)
     return (a.minLifetime or 0) < (b.minLifetime or 0)
@@ -23,6 +64,270 @@ end
 
 function TP.Ranks.List()
   return profileRanks()
+end
+
+--- In-game guild ranks (GM = lowest index on classic/Forever).
+function TP.Ranks.GuildRanks()
+  local out = {}
+  local n = 0
+  if GuildControlGetNumRanks then
+    n = GuildControlGetNumRanks() or 0
+  elseif GetNumGuildRanks then
+    n = GetNumGuildRanks() or 0
+  end
+  -- Classic: indices 1..n where 1 is often Guild Master; roster rankIndex is 0-based.
+  -- Haven stores blizzardIndex as GetGuildRosterInfo rankIndex (0 = GM).
+  for i = 1, n do
+    local name
+    if GuildControlGetRankName then
+      name = GuildControlGetRankName(i)
+    end
+    if name and name ~= "" then
+      -- Convert control index (1-based, 1=GM) to roster rankIndex (0-based)
+      local rosterIndex = i - 1
+      table.insert(out, { controlIndex = i, index = rosterIndex, name = name })
+    end
+  end
+  if #out == 0 then
+    -- Fallback: harvest unique ranks from roster
+    local seen = {}
+    local num = GetNumGuildMembers and GetNumGuildMembers() or 0
+    for i = 1, num do
+      local name, rankName, rankIndex = GetGuildRosterInfo(i)
+      if rankName and rankIndex ~= nil and not seen[rankIndex] then
+        seen[rankIndex] = true
+        table.insert(out, { index = rankIndex, name = rankName, controlIndex = (rankIndex or 0) + 1 })
+      end
+    end
+    table.sort(out, function(a, b)
+      return (a.index or 0) < (b.index or 0)
+    end)
+  end
+  return out
+end
+
+function TP.Ranks.GuildRankName(index)
+  if index == nil then
+    return nil
+  end
+  for _, g in ipairs(TP.Ranks.GuildRanks()) do
+    if g.index == index then
+      return g.name
+    end
+  end
+  return nil
+end
+
+local function uniqueId(base)
+  local ranks = TP.Ranks.EnsureLive()
+  local id = slugify(base)
+  local exists = true
+  local n = 0
+  while exists do
+    exists = false
+    local try = n == 0 and id or (id .. "_" .. n)
+    for _, r in ipairs(ranks) do
+      if r.id == try then
+        exists = true
+        break
+      end
+    end
+    if not exists then
+      return try
+    end
+    n = n + 1
+  end
+  return id .. "_" .. tostring(TP.Now())
+end
+
+local function sortLive()
+  local ranks = TP.Ranks.EnsureLive()
+  table.sort(ranks, function(a, b)
+    return (a.minLifetime or 0) < (b.minLifetime or 0)
+  end)
+end
+
+local function touchAndBroadcast(rank)
+  local live = TP.Profile.Live()
+  live._updated = TP.Now()
+  live._by = TP.PlayerKey()
+  sortLive()
+  if TP.Comm and TP.Comm.BroadcastRankUpsert and rank then
+    TP.Comm.BroadcastRankUpsert(rank)
+  end
+  if TP.UI then
+    TP.UI.Refresh()
+  end
+end
+
+function TP.Ranks.Add(name, minLifetime, blizzardIndex)
+  if not TP.CanManagePact or not TP.CanManagePact() then
+    TP.Print("Officers only.")
+    return nil
+  end
+  name = tostring(name or ""):gsub("^%s+", ""):gsub("%s+$", "")
+  if name == "" then
+    TP.Print("Rank needs a name.")
+    return nil
+  end
+  minLifetime = tonumber(minLifetime) or 0
+  local ranks = TP.Ranks.EnsureLive()
+  local rank = {
+    id = uniqueId(name),
+    name = name:sub(1, 40),
+    minLifetime = minLifetime,
+    blizzardIndex = blizzardIndex ~= nil and tonumber(blizzardIndex) or nil,
+  }
+  table.insert(ranks, rank)
+  TP.Print(string.format("Added rank |cffffd100%s|r (%d lifetime).", rank.name, rank.minLifetime))
+  touchAndBroadcast(rank)
+  return rank
+end
+
+function TP.Ranks.Rename(rankId, newName)
+  if not TP.CanManagePact or not TP.CanManagePact() then
+    TP.Print("Officers only.")
+    return false
+  end
+  newName = tostring(newName or ""):gsub("^%s+", ""):gsub("%s+$", "")
+  if newName == "" then
+    TP.Print("Need a new name.")
+    return false
+  end
+  for _, r in ipairs(TP.Ranks.EnsureLive()) do
+    if r.id == rankId then
+      r.name = newName:sub(1, 40)
+      TP.Print("Renamed rank to |cffffd100" .. r.name .. "|r.")
+      touchAndBroadcast(r)
+      return true
+    end
+  end
+  TP.Print("Rank not found.")
+  return false
+end
+
+function TP.Ranks.SetMin(rankId, minLifetime)
+  return TP.Officers.SetRankMin(rankId, minLifetime)
+end
+
+function TP.Ranks.SetGuildIndex(rankId, blizzardIndex)
+  if not TP.CanManagePact or not TP.CanManagePact() then
+    TP.Print("Officers only.")
+    return false
+  end
+  for _, r in ipairs(TP.Ranks.EnsureLive()) do
+    if r.id == rankId then
+      if blizzardIndex == nil or blizzardIndex == "" then
+        r.blizzardIndex = nil
+      else
+        r.blizzardIndex = tonumber(blizzardIndex)
+      end
+      local gname = TP.Ranks.GuildRankName(r.blizzardIndex)
+      TP.Print(
+        string.format(
+          "%s → guild rank %s",
+          r.name,
+          gname and (gname .. " (" .. tostring(r.blizzardIndex) .. ")") or "unmapped"
+        )
+      )
+      touchAndBroadcast(r)
+      return true
+    end
+  end
+  TP.Print("Rank not found.")
+  return false
+end
+
+function TP.Ranks.Delete(rankId)
+  if not TP.CanManagePact or not TP.CanManagePact() then
+    TP.Print("Officers only.")
+    return false
+  end
+  local ranks = TP.Ranks.EnsureLive()
+  if #ranks <= 1 then
+    TP.Print("Keep at least one rank.")
+    return false
+  end
+  for i, r in ipairs(ranks) do
+    if r.id == rankId then
+      local name = r.name
+      table.remove(ranks, i)
+      local live = TP.Profile.Live()
+      live._updated = TP.Now()
+      if TP.Comm and TP.Comm.BroadcastRankDel then
+        TP.Comm.BroadcastRankDel(rankId)
+      end
+      TP.Print("Deleted rank |cffffd100" .. name .. "|r.")
+      if TP.UI then
+        TP.UI.Refresh()
+      end
+      return true
+    end
+  end
+  TP.Print("Rank not found.")
+  return false
+end
+
+--- Replace Haven ladder with current guild ranks (keeps mins when names match).
+function TP.Ranks.ImportFromGuild()
+  if not TP.CanManagePact or not TP.CanManagePact() then
+    TP.Print("Officers only.")
+    return false
+  end
+  local guild = TP.Ranks.GuildRanks()
+  if #guild == 0 then
+    TP.Print("No guild ranks found (open the guild roster once?).")
+    return false
+  end
+  local oldByName = {}
+  for _, r in ipairs(TP.Ranks.List()) do
+    oldByName[r.name:lower()] = r
+  end
+  -- Guild list is GM-first (low index). Haven ladder is recruit-first (high index / low authority).
+  -- Assign rising contribution thresholds from bottom ranks upward.
+  local ordered = {}
+  for _, g in ipairs(guild) do
+    table.insert(ordered, g)
+  end
+  -- Reverse so lowest authority (highest index) gets lowest minLifetime
+  table.sort(ordered, function(a, b)
+    return (a.index or 0) > (b.index or 0)
+  end)
+
+  local live = TP.Profile.Live()
+  live.ranks = {}
+  local step = 50
+  local seenIds = {}
+  for i, g in ipairs(ordered) do
+    local prev = oldByName[g.name:lower()]
+    local minLifetime = prev and prev.minLifetime
+    if minLifetime == nil then
+      minLifetime = (i - 1) * step
+    end
+    local id = slugify(g.name) .. "_" .. tostring(g.index or i)
+    if seenIds[id] then
+      id = id .. "_" .. i
+    end
+    seenIds[id] = true
+    table.insert(live.ranks, {
+      id = id,
+      name = g.name,
+      minLifetime = minLifetime,
+      blizzardIndex = g.index,
+    })
+  end
+  live._updated = TP.Now()
+  sortLive()
+  for _, r in ipairs(live.ranks) do
+    if TP.Comm and TP.Comm.BroadcastRankUpsert then
+      TP.Comm.BroadcastRankUpsert(r)
+    end
+  end
+  TP.Print(string.format("Imported %d guild ranks into Haven.", #live.ranks))
+  if TP.UI then
+    TP.UI.Refresh()
+  end
+  return true
 end
 
 function TP.Ranks.GetForScore(score)
@@ -245,6 +550,16 @@ function TP.Ranks.PromoteToEarned(who)
 
   if TP.Comm then
     TP.Comm.BroadcastRankPromote(personKey, rank.id)
+  end
+  if TP.Discord and TP.Discord.Post then
+    TP.Discord.Post(
+      "digest",
+      string.format("**Promotion** — %s → **%s**", TP.ShortName(personKey), rank.name),
+      { title = "Promotion", description = TP.ShortName(personKey) .. " → " .. rank.name, color = 0xd4af37 }
+    )
+  end
+  if TP.Settings and TP.Settings.Get("announceGuild") and TP.Roster and TP.Roster.Announce then
+    TP.Roster.Announce(string.format("[Haven] %s promoted to %s", TP.ShortName(personKey), rank.name))
   end
   if TP.UI then
     TP.UI.Refresh()

@@ -145,6 +145,25 @@ function TP.Comm.BroadcastRankMin(rankId, minLifetime)
   send(string.format("RANKMIN;%s;%d", rankId, minLifetime))
 end
 
+function TP.Comm.BroadcastRankUpsert(rank)
+  if not rank or not rank.id then
+    return
+  end
+  send(
+    string.format(
+      "RANKDEF;%s;%s;%d;%s",
+      rank.id,
+      enc(rank.name),
+      tonumber(rank.minLifetime) or 0,
+      rank.blizzardIndex ~= nil and tostring(rank.blizzardIndex) or "-"
+    )
+  )
+end
+
+function TP.Comm.BroadcastRankDel(rankId)
+  send("RANKDEL;" .. tostring(rankId))
+end
+
 function TP.Comm.BroadcastPendingAlt(id, main, alt, code)
   send(string.format("PENDALT;%s;%s;%s;%s", id, main, alt, code))
 end
@@ -274,22 +293,59 @@ function TP.Comm.OnAddonMessage(prefix, message, channel, sender)
     live.weekWeights = live.weekWeights or {}
     live.weekWeights[a] = tonumber(b) or 0
   elseif kind == "RANKMIN" and a and b then
+    if TP.Ranks and TP.Ranks.EnsureLive then
+      TP.Ranks.EnsureLive()
+    end
     local live = TP.Profile.Live()
     live.ranks = live.ranks or {}
-    if #live.ranks == 0 and HavenProfile and HavenProfile.ranks then
-      for _, r in ipairs(HavenProfile.ranks) do
-        table.insert(live.ranks, {
-          id = r.id,
-          name = r.name,
-          minLifetime = r.minLifetime,
-          blizzardIndex = r.blizzardIndex,
-        })
-      end
-    end
     for _, r in ipairs(live.ranks) do
       if r.id == a then
         r.minLifetime = tonumber(b) or r.minLifetime
       end
+    end
+    if TP.UI then
+      TP.UI.Refresh()
+    end
+  elseif kind == "RANKDEF" and a then
+    if TP.Ranks and TP.Ranks.EnsureLive then
+      TP.Ranks.EnsureLive()
+    end
+    local live = TP.Profile.Live()
+    local found
+    for _, r in ipairs(live.ranks) do
+      if r.id == a then
+        found = r
+        break
+      end
+    end
+    if not found then
+      found = { id = a }
+      table.insert(live.ranks, found)
+    end
+    found.name = b ~= "" and b or found.name or a
+    found.minLifetime = tonumber(c) or found.minLifetime or 0
+    if d and d ~= "-" and d ~= "" then
+      found.blizzardIndex = tonumber(d)
+    else
+      found.blizzardIndex = found.blizzardIndex
+    end
+    table.sort(live.ranks, function(x, y)
+      return (x.minLifetime or 0) < (y.minLifetime or 0)
+    end)
+    if TP.UI then
+      TP.UI.Refresh()
+    end
+  elseif kind == "RANKDEL" and a then
+    local live = TP.Profile.Live()
+    live.ranks = live.ranks or {}
+    for i, r in ipairs(live.ranks) do
+      if r.id == a then
+        table.remove(live.ranks, i)
+        break
+      end
+    end
+    if TP.UI then
+      TP.UI.Refresh()
     end
   elseif kind == "PENDALT" and a and b and c then
     TP.db.pendingAlts = TP.db.pendingAlts or {}
@@ -376,6 +432,15 @@ function TP.Comm.OnAddonMessage(prefix, message, channel, sender)
     for _, key in ipairs({ "discordInvite", "tagline", "craftPolicy", "tradePolicy", "guildName" }) do
       if live[key] then
         send(string.format("PROF;%s;%d;%s", key, live._updated or 0, enc(live[key])))
+      end
+    end
+    if TP.Ranks and TP.Ranks.List then
+      for i, r in ipairs(TP.Ranks.List()) do
+        if i <= 12 then
+          TP.After(0.05 * i, function()
+            TP.Comm.BroadcastRankUpsert(r)
+          end)
+        end
       end
     end
     -- push open board rows so newcomers catch up (stagger to avoid chat throttle)

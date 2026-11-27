@@ -84,6 +84,22 @@ function TP.Roster.Colored(playerKey)
   return TP.ShortName(playerKey)
 end
 
+function TP.Roster.GuildRank(playerKey)
+  playerKey = TP.NormalizeKey(playerKey) or playerKey
+  local short = TP.ShortName(playerKey)
+  local n = GetNumGuildMembers and GetNumGuildMembers() or 0
+  for i = 1, n do
+    local name, rankName, rankIndex = GetGuildRosterInfo(i)
+    if name then
+      local key = TP.NormalizeKey(name)
+      if key == playerKey or TP.ShortName(name) == short then
+        return rankName, rankIndex
+      end
+    end
+  end
+  return nil, nil
+end
+
 function TP.Roster.FindKey(shortOrKey)
   local want = TP.NormalizeKey(shortOrKey) or shortOrKey
   local wantShort = TP.ShortName(want)
