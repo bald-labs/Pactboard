@@ -1,6 +1,6 @@
 # Haven
 
-Guild desk for **Mercenary Pact** on **WoW Forever** (`Interface: 16001`). Version **2.7.0**.
+Guild desk for **Mercenary Pact** on **WoW Forever** (`Interface: 16001`). Version **2.7.1**.
 
 A focused in-game HQ: verified alts, craft queue, trade board, weekly contribution ranks, and officer tools — black and gold, built for Forever.
 

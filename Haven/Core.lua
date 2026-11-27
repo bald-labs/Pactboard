@@ -2,7 +2,7 @@ Haven = Haven or {}
 local TP = Haven
 
 TP.ADDON_NAME = "Haven"
-TP.VERSION = "2.7.0"
+TP.VERSION = "2.7.1"
 
 BINDING_HEADER_HAVEN = "Haven"
 BINDING_NAME_HAVEN_TOGGLE = "Toggle Haven"
@@ -393,6 +393,12 @@ local function handleSlash(msg)
       return
     end
     if (TP.CanManagePact and TP.CanManagePact()) or TP.IsOfficer() then
+      if rest:find("discord.com/channels/", 1, true) or rest:find("discordapp.com/channels/", 1, true) then
+        TP.Print("|cffff6666That’s a channel link, not a webhook.|r")
+        TP.Print("Discord → Server Settings → Integrations → Webhooks → New Webhook → Copy Webhook URL")
+        TP.Print("It looks like: https://discord.com/api/webhooks/ID/TOKEN")
+        return
+      end
       if rest:find("^https://discord.com/api/webhooks/") or rest:find("^https://discordapp.com/api/webhooks/") then
         TP.Discord.Set("webhook", rest)
         TP.Print("Discord webhook saved for the companion.")
@@ -400,6 +406,7 @@ local function handleSlash(msg)
       end
     end
     TP.Print("Usage: /pact bridge | /pact bridge test | /pact bridge <webhook-url>")
+    TP.Print("Webhook URL must start with https://discord.com/api/webhooks/")
     return
   end
   if cmd == "flush" then

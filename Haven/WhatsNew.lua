@@ -6,6 +6,9 @@ TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
+  ["2.7.1"] = {
+    "Fix: dropdowns/filters use Forever-safe UIPanelButtonTemplate",
+  },
   ["2.7.0"] = {
     "Discord bridge: guild chat + crafts + trades → webhook via companion",
     "/pact bridge test · /pact flush · toggles on Welcome",

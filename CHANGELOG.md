@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.7.1
+- Forever-safe buttons: UIPanelButtonTemplate (fixes dead dropdowns/filters)
+- Picker no longer uses nested ScrollFrame; channel-link webhook rejected with help
+
 ## 2.7.0
 - Discord bridge: queue guild chat, crafts, trades, claims, digests for companion
 - `companion/haven-bridge.mjs` posts webhooks (Forever addons cannot HTTP)

@@ -77,67 +77,48 @@ local function hideAll(pool)
   end
 end
 
--- Forever/classic hit-testing needs a real normal texture. Empty "" makes buttons dead.
-local function setInvisibleHitTex(b, setter, getter)
-  setter(b, "Interface\\Buttons\\WHITE8X8")
-  local tex = getter(b)
-  if tex then
-    tex:SetVertexColor(1, 1, 1, 0)
-    tex:SetAlpha(0)
-    tex:SetAllPoints()
+-- Forever: use UIPanelButtonTemplate for reliable clicks.
+-- Custom BackdropTemplate buttons often fail hit-testing on Interface 16001.
+local function makeBtn(parent)
+  local b
+  local ok = pcall(function()
+    b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+  end)
+  if not ok or not b then
+    b = CreateFrame("Button", nil, parent)
+    local fs = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    fs:SetPoint("CENTER")
+    b:SetFontString(fs)
   end
+  b:EnableMouse(true)
+  if b.RegisterForClicks then
+    b:RegisterForClicks("AnyUp")
+  end
+  local parentLevel = parent and parent.GetFrameLevel and parent:GetFrameLevel() or 1
+  b:SetFrameLevel(parentLevel + 30)
+  if b.GetFontString then
+    local fs = b:GetFontString()
+    if fs then
+      fs:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+    end
+  end
+  b._haven = true
+  return b
 end
 
 local function styleBtn(b)
-  if not b.SetBackdrop then
-    Mixin(b, BackdropTemplateMixin)
+  -- Kept for call sites; Forever-safe buttons don't need backdrop re-skin.
+  if not b then
+    return
   end
-  b:SetBackdrop({
-    bgFile = "Interface\\Buttons\\WHITE8X8",
-    edgeFile = "Interface\\Buttons\\WHITE8X8",
-    edgeSize = 1,
-    insets = { left = 1, right = 1, top = 1, bottom = 1 },
-  })
-  b:SetBackdropColor(0.13, 0.10, 0.05, 1)
-  b:SetBackdropBorderColor(GOLD[1], GOLD[2], GOLD[3], 0.7)
-  local fs = b:GetFontString()
-  if not fs then
-    fs = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    b:SetFontString(fs)
-    fs:SetPoint("CENTER")
-  end
-  fs:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
   b:EnableMouse(true)
   if b.RegisterForClicks then
-    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    b:RegisterForClicks("AnyUp")
   end
-  setInvisibleHitTex(b, b.SetNormalTexture, b.GetNormalTexture)
-  setInvisibleHitTex(b, b.SetPushedTexture, b.GetPushedTexture)
-  setInvisibleHitTex(b, b.SetHighlightTexture, b.GetHighlightTexture)
-  setInvisibleHitTex(b, b.SetDisabledTexture, b.GetDisabledTexture)
-  if not b._havenHooks then
-    b._havenHooks = true
-    b:HookScript("OnEnter", function(self)
-      if self:IsEnabled() then
-        self:SetBackdropColor(0.2, 0.15, 0.06, 1)
-      end
-    end)
-    b:HookScript("OnLeave", function(self)
-      if self:IsEnabled() then
-        self:SetBackdropColor(0.13, 0.10, 0.05, 1)
-      end
-    end)
+  local parent = b:GetParent()
+  if parent and parent.GetFrameLevel then
+    b:SetFrameLevel(parent:GetFrameLevel() + 30)
   end
-  b._haven = true
-end
-
-local function makeBtn(parent)
-  local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
-  styleBtn(b)
-  -- Stay above parent frames that also take mouse (card rows, scroll chrome)
-  local parentLevel = parent and parent.GetFrameLevel and parent:GetFrameLevel() or 1
-  b:SetFrameLevel(parentLevel + 25)
-  return b
 end
 
 local function armBtn(btn, label, handler)
@@ -146,10 +127,6 @@ local function armBtn(btn, label, handler)
     btn:SetText(label)
     btn:SetScript("OnClick", handler)
     btn:EnableMouse(true)
-    local parent = btn:GetParent()
-    if parent and parent.GetFrameLevel then
-      btn:SetFrameLevel(parent:GetFrameLevel() + 25)
-    end
     btn:Show()
   else
     btn:SetScript("OnClick", nil)
@@ -350,33 +327,23 @@ local function ensurePicker()
     return picker
   end
 
-  pickerCatcher = CreateFrame("Button", "HavenPickerCatcher", UIParent)
+  -- Frame catcher (not Button) — reliable mouse sink on Forever
+  pickerCatcher = CreateFrame("Frame", "HavenPickerCatcher", UIParent)
   pickerCatcher:SetAllPoints(UIParent)
   pickerCatcher:SetFrameStrata("FULLSCREEN_DIALOG")
   pickerCatcher:SetFrameLevel(1)
-  pickerCatcher:Hide()
   pickerCatcher:EnableMouse(true)
-  if pickerCatcher.RegisterForClicks then
-    pickerCatcher:RegisterForClicks("AnyUp")
-  end
-  -- Transparent hit tex so Forever registers clicks to dismiss the picker
-  setInvisibleHitTex(pickerCatcher, pickerCatcher.SetNormalTexture, pickerCatcher.GetNormalTexture)
-  pickerCatcher:SetScript("OnClick", function()
+  pickerCatcher:Hide()
+  pickerCatcher:SetScript("OnMouseDown", function()
     closePicker()
   end)
-  pickerCatcher:SetScript("OnHide", function()
-    -- belt-and-suspenders: never leave a full-screen blocker up
-    pickerCatcher:EnableMouse(false)
-  end)
-  pickerCatcher:SetScript("OnShow", function()
-    pickerCatcher:EnableMouse(true)
-  end)
 
-  picker = CreateFrame("Frame", "HavenPicker", UIParent, "BackdropTemplate")
+  local parentFrame = frame or UIParent
+  picker = CreateFrame("Frame", "HavenPicker", parentFrame, "BackdropTemplate")
   paint(picker, 0.98, 0.8, 1)
   picker:SetBackdropColor(0.05, 0.05, 0.05, 0.99)
   picker:SetFrameStrata("FULLSCREEN_DIALOG")
-  picker:SetFrameLevel(10)
+  picker:SetFrameLevel(50)
   picker:SetSize(240, 280)
   picker:Hide()
   picker:EnableMouse(true)
@@ -415,12 +382,10 @@ local function ensurePicker()
     end
   end)
 
-  picker.scroll = CreateFrame("ScrollFrame", nil, picker, "UIPanelScrollFrameTemplate")
-  picker.scroll:SetPoint("TOPLEFT", 8, -58)
-  picker.scroll:SetPoint("BOTTOMRIGHT", -28, 8)
-  picker.child = CreateFrame("Frame", nil, picker.scroll)
-  picker.child:SetSize(190, 400)
-  picker.scroll:SetScrollChild(picker.child)
+  -- Plain frame list (no nested ScrollFrame) — clicks are reliable on Forever
+  picker.child = CreateFrame("Frame", nil, picker)
+  picker.child:SetPoint("TOPLEFT", 8, -58)
+  picker.child:SetPoint("BOTTOMRIGHT", -8, 8)
   picker.buttons = {}
   picker:SetScript("OnHide", function()
     picker.onSelect = nil
@@ -443,6 +408,9 @@ end
 
 local function openPicker(anchor, title, options, onSelect)
   local p = ensurePicker()
+  if frame and p:GetParent() ~= frame then
+    p:SetParent(frame)
+  end
   p.title:SetText(title or "Pick")
   p.onSelect = onSelect
   p.options = options or {}
@@ -456,25 +424,36 @@ local function openPicker(anchor, title, options, onSelect)
     end
     local yOff = -2
     local shown = 0
+    local maxShow = 12
     for _, opt in ipairs(p.options) do
       local label = tostring(opt.label or "")
-      if q == "" or label:lower():find(q, 1, true) then
+      -- strip color codes for search / button text stability
+      local plain = label:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+      if q == "" or plain:lower():find(q, 1, true) then
         shown = shown + 1
+        if shown > maxShow then
+          break
+        end
         local b = p.buttons[shown]
         if not b then
           b = makeBtn(p.child)
-          b:SetSize(178, 22)
+          b:SetSize(220, 22)
           p.buttons[shown] = b
         end
         b:ClearAllPoints()
         b:SetPoint("TOPLEFT", p.child, "TOPLEFT", 2, yOff)
-        b:SetText(label)
+        b:SetText(plain:sub(1, 40))
+        b:EnableMouse(true)
+        if b.RegisterForClicks then
+          b:RegisterForClicks("AnyUp")
+        end
         local value = opt.value
         local lab = label
         b:SetScript("OnClick", function()
+          local cb = p.onSelect
           closePicker()
-          if p.onSelect then
-            p.onSelect(value, lab)
+          if cb then
+            cb(value, lab)
           end
         end)
         b:Show()
@@ -485,7 +464,7 @@ local function openPicker(anchor, title, options, onSelect)
       local b = p.buttons[1]
       if not b then
         b = makeBtn(p.child)
-        b:SetSize(178, 22)
+        b:SetSize(220, 22)
         p.buttons[1] = b
       end
       b:ClearAllPoints()
@@ -496,15 +475,26 @@ local function openPicker(anchor, title, options, onSelect)
       yOff = -26
       shown = 1
     end
-    p.child:SetHeight(math.max(160, -yOff + 8))
-    p:SetHeight(math.min(320, 70 + shown * 24))
+    p:SetHeight(math.min(360, 70 + shown * 24))
+    p:SetWidth(240)
   end
 
   p.rebuild()
   p:ClearAllPoints()
   p:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -4)
-  pickerCatcher:Show()
+  p:SetFrameStrata("FULLSCREEN_DIALOG")
+  p:SetFrameLevel(100)
+  if pickerCatcher then
+    pickerCatcher:SetFrameStrata("FULLSCREEN_DIALOG")
+    pickerCatcher:SetFrameLevel(90)
+    pickerCatcher:Show()
+  end
   p:Show()
+  if p.Raise then
+    pcall(function()
+      p:Raise()
+    end)
+  end
   if #p.options > 8 then
     p.search:SetFocus()
   end
@@ -813,16 +803,24 @@ local function refreshTabs()
     else
       b:Show()
     end
+    local fs = b.GetFontString and b:GetFontString()
     if on then
-      b:SetBackdropColor(0.18, 0.14, 0.06, 1)
-      b:SetBackdropBorderColor(GOLD[1], GOLD[2], GOLD[3], 0.95)
-      b.label:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
-      b.underline:Show()
+      if fs then
+        fs:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+      end
+      if b.underline then
+        b.underline:Show()
+      end
+      if b.Disable then
+        -- keep enabled; visual via underline only
+      end
     else
-      b:SetBackdropColor(0.06, 0.06, 0.06, 1)
-      b:SetBackdropBorderColor(0.32, 0.28, 0.18, 0.5)
-      b.label:SetTextColor(0.82, 0.78, 0.7)
-      b.underline:Hide()
+      if fs then
+        fs:SetTextColor(0.85, 0.82, 0.75)
+      end
+      if b.underline then
+        b.underline:Hide()
+      end
     end
   end
 end
@@ -854,22 +852,16 @@ local function addFilterRow(key, labels)
   local rowY = y()
   for _, item in ipairs(labels) do
     local id, label = item[1], item[2]
-    local b = btn("filt_" .. key .. "_" .. id, label, 70)
+    local active = filters[key] == id
+    local b = btn("filt_" .. key .. "_" .. id, active and ("> " .. label) or label, 78)
     b:ClearAllPoints()
     b:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", x, rowY)
-    if filters[key] == id then
-      b:SetBackdropColor(0.22, 0.16, 0.06, 1)
-      b:SetBackdropBorderColor(GOLD[1], GOLD[2], GOLD[3], 1)
-    else
-      b:SetBackdropColor(0.13, 0.10, 0.05, 1)
-      b:SetBackdropBorderColor(GOLD[1], GOLD[2], GOLD[3], 0.7)
-    end
     b:SetScript("OnClick", function()
       filters[key] = id
       TP.UI.Refresh()
     end)
     b:Show()
-    x = x + 76
+    x = x + 82
   end
   bump(30)
   local qKey = key .. "Query"
@@ -1147,9 +1139,14 @@ local function renderWelcome()
       saveWh:ClearAllPoints()
       saveWh:SetPoint("LEFT", wh, "RIGHT", 8, 0)
       saveWh:SetScript("OnClick", function()
-        local url = wh.edit:GetText() or ""
+        local url = (wh.edit:GetText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
+        if url:find("discord.com/channels/", 1, true) then
+          TP.Print("|cffff6666That’s a channel link, not a webhook.|r")
+          TP.Print("Server Settings → Integrations → Webhooks → Copy Webhook URL")
+          return
+        end
         if url ~= "" and not url:find("discord.com/api/webhooks/", 1, true) and not url:find("discordapp.com/api/webhooks/", 1, true) then
-          TP.Print("Paste a Discord webhook URL.")
+          TP.Print("Paste a Discord webhook URL (…/api/webhooks/ID/TOKEN).")
           return
         end
         TP.Discord.Set("webhook", url)
@@ -2530,24 +2527,17 @@ function TP.UI.Init()
     tabButtons = {}
     local x = 12
     for _, id in ipairs(TAB_ORDER) do
-      local b = CreateFrame("Button", nil, frame, "BackdropTemplate")
-      paint(b, 1, 0.4, 1)
+      local b = makeBtn(frame)
       b:SetSize(84, 24)
       b:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -56)
-      b:EnableMouse(true)
-      if b.RegisterForClicks then
-        b:RegisterForClicks("LeftButtonUp")
-      end
-      setInvisibleHitTex(b, b.SetNormalTexture, b.GetNormalTexture)
-      b.label = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-      b.label:SetPoint("CENTER", 0, 1)
-      b.label:SetText(TAB_LABELS[id])
+      b:SetText(TAB_LABELS[id])
+      -- underline marker for active tab (drawn under Blizzard button)
       b.underline = b:CreateTexture(nil, "OVERLAY")
       b.underline:SetTexture("Interface\\Buttons\\WHITE8X8")
       b.underline:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 1)
       b.underline:SetHeight(2)
-      b.underline:SetPoint("BOTTOMLEFT", 5, 2)
-      b.underline:SetPoint("BOTTOMRIGHT", -5, 2)
+      b.underline:SetPoint("BOTTOMLEFT", 4, 2)
+      b.underline:SetPoint("BOTTOMRIGHT", -4, 2)
       b.underline:Hide()
       b:SetScript("OnClick", function()
         closePicker()
