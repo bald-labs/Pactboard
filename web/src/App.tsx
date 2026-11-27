@@ -143,7 +143,10 @@ export default function App() {
   }
 
   function postCraft() {
-    if (!craftItem.trim()) return;
+    if (!craftItem.trim()) {
+      flash("Pick a craft first.");
+      return;
+    }
     setCrafts((prev) => [
       {
         id: `c-${Date.now()}`,
@@ -175,7 +178,10 @@ export default function App() {
   }
 
   function postTrade() {
-    if (!tradeItem.trim()) return;
+    if (!tradeItem.trim()) {
+      flash("Pick an item first.");
+      return;
+    }
     setTrades((prev) => [
       {
         id: `t-${Date.now()}`,
@@ -214,7 +220,7 @@ export default function App() {
             </h1>
             <p className="mt-1 max-w-xl text-ink-dim">{PROFILE.tagline}</p>
             <p className="mt-2 text-xs text-ink-mute">
-              Web preview · Haven 2.6 · sample data · Discord is live
+              Web preview · Haven 2.7 · Discord bridge + sample data
             </p>
           </div>
         </div>
@@ -544,6 +550,43 @@ export default function App() {
                   {label}
                 </button>
               ))}
+            </div>
+            <div className="rounded-lg border border-gold/30 bg-panel-2 p-4">
+              <h3 className="font-semibold text-gold-soft">Discord bridge</h3>
+              <p className="mt-2 text-sm leading-relaxed text-ink-dim">
+                Forever addons cannot call Discord. Haven queues guild chat, crafts, and
+                trades; the companion (<code className="text-ink">companion/haven-bridge.mjs</code>)
+                posts them to a channel webhook so people can read along without linking
+                their Discord account to the game.
+              </p>
+              <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm text-ink-dim">
+                <li>Create a Discord webhook for your guild channel</li>
+                <li>
+                  Copy <code className="text-ink">companion/config.example.json</code> →{" "}
+                  <code className="text-ink">config.json</code> (webhook + WoW folder)
+                </li>
+                <li>
+                  Run <code className="text-ink">node companion/haven-bridge.mjs</code>
+                </li>
+                <li>
+                  In game: <code className="text-ink">/pact bridge test</code> then{" "}
+                  <code className="text-ink">/reload</code>
+                </li>
+              </ol>
+              <p className="mt-3 text-xs text-ink-mute">
+                If Forever already mirrors guild chat into Discord, craft/trade guild lines
+                appear there automatically. Use the companion for a dedicated Haven channel
+                or when that link isn’t set up.
+              </p>
+              <button
+                type="button"
+                onClick={() =>
+                  flash("Sample: queued craft + guild line for the companion (in-game).")
+                }
+                className="mt-3 rounded-md border border-gold/40 px-3 py-1.5 text-sm text-gold-soft hover:bg-gold/10"
+              >
+                Simulate bridge test
+              </button>
             </div>
             {WELCOME_PAGES.map((page) => (
               <div key={page.title}>

@@ -36,7 +36,14 @@ function TP.Craft.Post(item, matsReady, note)
   local shown = (TP.Util and TP.Util.PlainItemName(entry.item)) or entry.item
   TP.Print("Craft requested: " .. shown)
   if TP.Settings and TP.Settings.Get("announceGuild") and TP.Roster and TP.Roster.Announce then
-    TP.Roster.Announce(string.format("[Haven] Craft needed: %s — /pact craft", shown))
+    local mats = entry.matsReady and "mats ready" or "mats TBD"
+    local noteBit = entry.note ~= "" and (" · " .. entry.note) or ""
+    TP.Roster.Announce(
+      string.format("[Haven] Craft needed: %s (%s)%s — /pact craft", shown, mats, noteBit)
+    )
+  end
+  if TP.Discord and TP.Discord.Craft then
+    TP.Discord.Craft(entry)
   end
   if TP.Comm then TP.Comm.BroadcastCraft(entry) end
   if TP.UI then TP.UI.Refresh() end
@@ -56,6 +63,9 @@ function TP.Craft.Claim(id)
         end
         if TP.Comm and TP.Comm.BroadcastAlert then
           TP.Comm.BroadcastAlert("craft", c.requester, shown, c.crafter)
+        end
+        if TP.Discord and TP.Discord.Alert then
+          TP.Discord.Alert("craft", shown, c.crafter)
         end
       end
       if TP.Comm then TP.Comm.BroadcastCraft(c) end

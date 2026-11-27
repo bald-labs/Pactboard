@@ -6,3 +6,5 @@ web/dist/
 web/dist-ssr/
 *.local
 dist/
+companion/config.json
+companion/state.json

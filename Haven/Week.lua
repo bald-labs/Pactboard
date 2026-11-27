@@ -98,17 +98,19 @@ function TP.Week.Digest()
   end
   local scores = TP.Week.Scores()
   local top = scores[1] and TP.ShortName(scores[1].person) or "—"
-  TP.Roster.Announce(
-    string.format(
-      "[Haven] Digest · crafts %d open/%d claimed · trades %d open/%d claimed · stale %d · week lead %s",
-      openC,
-      claimedC,
-      openT,
-      claimedT,
-      staleC + staleT,
-      top
-    )
+  local line = string.format(
+    "[Haven] Digest · crafts %d open/%d claimed · trades %d open/%d claimed · stale %d · week lead %s",
+    openC,
+    claimedC,
+    openT,
+    claimedT,
+    staleC + staleT,
+    top
   )
+  TP.Roster.Announce(line)
+  if TP.Discord and TP.Discord.Digest then
+    TP.Discord.Digest(line)
+  end
 end
 
 function TP.Week.ExportStandings(limit)

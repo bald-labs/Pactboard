@@ -55,9 +55,19 @@ function TP.Trade.Post(item, price, note, delivery)
   local shown = (TP.Util and TP.Util.PlainItemName(entry.item)) or entry.item
   TP.Print("Listed: " .. shown .. " (" .. entry.price .. ", " .. entry.delivery .. ")")
   if TP.Settings and TP.Settings.Get("announceGuild") and TP.Roster and TP.Roster.Announce then
+    local noteBit = entry.note ~= "" and (" · " .. entry.note) or ""
     TP.Roster.Announce(
-      string.format("[Haven] Trade: %s (%s · %s) — /pact trade", shown, entry.price, entry.delivery)
+      string.format(
+        "[Haven] Trade: %s (%s · %s)%s — /pact trade",
+        shown,
+        entry.price,
+        entry.delivery,
+        noteBit
+      )
     )
+  end
+  if TP.Discord and TP.Discord.Trade then
+    TP.Discord.Trade(entry)
   end
   if TP.Comm then TP.Comm.BroadcastTrade(entry) end
   if TP.UI then TP.UI.Refresh() end
@@ -80,6 +90,9 @@ function TP.Trade.Claim(id)
       end
       if TP.Comm and TP.Comm.BroadcastAlert then
         TP.Comm.BroadcastAlert("trade", t.seller, shown, t.buyer)
+      end
+      if TP.Discord and TP.Discord.Alert then
+        TP.Discord.Alert("trade", shown, t.buyer)
       end
       if TP.Comm then TP.Comm.BroadcastTrade(t) end
       if TP.UI then TP.UI.Refresh() end

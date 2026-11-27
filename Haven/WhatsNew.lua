@@ -6,6 +6,11 @@ TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
+  ["2.7.0"] = {
+    "Discord bridge: guild chat + crafts + trades → webhook via companion",
+    "/pact bridge test · /pact flush · toggles on Welcome",
+    "Richer guild announces for Forever’s built-in Discord link",
+  },
   ["2.6.1"] = {
     "Fix: Forever click hit-testing on board / filter / picker buttons",
   },

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.7.0
+- Discord bridge: queue guild chat, crafts, trades, claims, digests for companion
+- `companion/haven-bridge.mjs` posts webhooks (Forever addons cannot HTTP)
+- `/pact bridge`, `/pact bridge test`, `/pact flush`; Welcome toggles + webhook field
+- Richer guild announces for Forever’s built-in guild↔Discord link
+- Toast when Request/List used with no item selected
+
 ## 2.6.1
 - Fix Forever dead buttons (empty normal textures broke hit-testing)
 - Raise card/action button frame levels; dismiss picker overlay on frame hide

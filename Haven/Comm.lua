@@ -353,6 +353,9 @@ function TP.Comm.OnAddonMessage(prefix, message, channel, sender)
       if TP.UI and TP.UI.Ding then
         TP.UI.Ding(line)
       end
+      if TP.Discord and TP.Discord.Alert then
+        TP.Discord.Alert(what, c or "?", d)
+      end
       if TP.UI and TP.UI.ShowTab then
         TP.UI.ShowTab(what == "trade" and "trade" or "craft")
       end

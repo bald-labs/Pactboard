@@ -1101,6 +1101,65 @@ local function renderWelcome()
     end,
   })
 
+  if TP.Discord then
+    addText("Discord bridge", "GameFontNormal", GOLD)
+    addText(
+      "Queues guild chat, crafts, and trades for the Haven companion (Forever can’t HTTP).",
+      "GameFontDisableSmall",
+      MUTED
+    )
+    addCard({
+      title = TP.Discord.StatusLine(),
+      body = "Run companion/haven-bridge.mjs · /pact bridge test · /reload to flush.\nIf Forever already links guild↔Discord, chat/craft lines appear there too.",
+      badge = TP.Discord.Config().enabled and "ON" or "OFF",
+      badgeColor = TP.Discord.Config().enabled and GOOD or MUTED,
+      btn = "Test queue",
+      onClick = function()
+        TP.Discord.Test()
+      end,
+      btn2 = TP.Discord.Config().enabled and "Disable" or "Enable",
+      onClick2 = function()
+        TP.Discord.Toggle("enabled")
+      end,
+    })
+    local function discToggle(key, onLabel, offLabel)
+      local on = TP.Discord.Config()[key]
+      local b = btn("disc_" .. key, on and onLabel or offLabel, 170)
+      b:ClearAllPoints()
+      b:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+      b:SetScript("OnClick", function()
+        TP.Discord.Toggle(key)
+      end)
+      b:Show()
+      bump(28)
+    end
+    discToggle("mirrorGuild", "Mirror guild chat: ON", "Mirror guild chat: OFF")
+    discToggle("mirrorCraft", "Mirror crafts: ON", "Mirror crafts: OFF")
+    discToggle("mirrorTrade", "Mirror trades: ON", "Mirror trades: OFF")
+    if TP.CanManagePact and TP.CanManagePact() then
+      addText("Webhook (officers) — or set in companion config.json", "GameFontDisableSmall", MUTED)
+      local wh = getEdit("discordWebhook", 360)
+      wh:ClearAllPoints()
+      wh:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+      wh:Show()
+      wh.edit:SetText(TP.Discord.Config().webhook or "")
+      local saveWh = btn("saveWebhook", "Save", 64)
+      saveWh:ClearAllPoints()
+      saveWh:SetPoint("LEFT", wh, "RIGHT", 8, 0)
+      saveWh:SetScript("OnClick", function()
+        local url = wh.edit:GetText() or ""
+        if url ~= "" and not url:find("discord.com/api/webhooks/", 1, true) and not url:find("discordapp.com/api/webhooks/", 1, true) then
+          TP.Print("Paste a Discord webhook URL.")
+          return
+        end
+        TP.Discord.Set("webhook", url)
+        TP.Print(url == "" and "Webhook cleared." or "Webhook saved for companion.")
+      end)
+      saveWh:Show()
+      bump(32)
+    end
+  end
+
   toggleSetting("announceGuild", "set_announce", "Guild announce: ON", "Guild announce: OFF", 200)
   toggleSetting("showMinimap", "set_mini", "Minimap button: ON", "Minimap button: OFF", 200)
   toggleSetting("alertSound", "set_sound", "Claim sound: ON", "Claim sound: OFF", 180)
@@ -1468,7 +1527,10 @@ local function renderCraft()
       item = editBoxes.craftOther and editBoxes.craftOther.edit:GetText() or ""
     end
     if not item or item == "" then
-      TP.Print("Pick a craft from the list.")
+      TP.Print("Pick a craft from the list (or Other… / shift-click an item).")
+      if TP.UI and TP.UI.Toast then
+        TP.UI.Toast("Pick a craft first", 2.5)
+      end
       return
     end
     local mats = picks.craftMats and picks.craftMats.value
@@ -1704,7 +1766,10 @@ local function renderTrade()
     local delivery = (picks.tradeDelivery and picks.tradeDelivery.value) or "Meet"
     local note = editBoxes.tradeNote and editBoxes.tradeNote.edit:GetText() or ""
     if not item or item == "" then
-      TP.Print("Pick an item from the list.")
+      TP.Print("Pick an item from the list (or Other… / shift-click a link).")
+      if TP.UI and TP.UI.Toast then
+        TP.UI.Toast("Pick an item first", 2.5)
+      end
       return
     end
     TP.Trade.Post(item, price, note, delivery)
@@ -2034,9 +2099,26 @@ local function renderLead()
 
   field("Guild name", "guildName", 380)
   field("Tagline", "tagline", 380)
-  field("Discord URL", "discordInvite", 380)
+  field("Discord invite URL", "discordInvite", 380)
   field("Craft policy", "craftPolicy", 380)
   field("Trade policy", "tradePolicy", 380)
+
+  addText("Discord bridge", "GameFontNormal", GOLD)
+  addText(
+    "Webhook + companion post guild/crafts/trades to Discord. Configure on Welcome or /pact bridge.",
+    "GameFontDisableSmall",
+    MUTED
+  )
+  local bridgeTest = btn("leadBridgeTest", "Queue Discord test", 150)
+  bridgeTest:ClearAllPoints()
+  bridgeTest:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+  bridgeTest:SetScript("OnClick", function()
+    if TP.Discord then
+      TP.Discord.Test()
+    end
+  end)
+  bridgeTest:Show()
+  bump(32)
 
   addText("Weights", "GameFontNormal", GOLD)
   local weights = p.weekWeights or {}

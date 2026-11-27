@@ -1,6 +1,6 @@
 # Haven
 
-Guild desk for **Mercenary Pact** on **WoW Forever** (`Interface: 16001`). Version **2.6.1**.
+Guild desk for **Mercenary Pact** on **WoW Forever** (`Interface: 16001`). Version **2.7.0**.
 
 A focused in-game HQ: verified alts, craft queue, trade board, weekly contribution ranks, and officer tools — black and gold, built for Forever.
 
@@ -46,12 +46,25 @@ Saved data migrates from The Pact automatically.
 - Specialty crafter hints; `/pact digest`; What's New
 - Live sync over guild addon messages
 
+## Discord
+
+Forever addons cannot call Discord directly. Haven queues events; the **companion** posts them:
+
+1. Create a Discord channel webhook
+2. `cp companion/config.example.json companion/config.json` — set `webhookUrl` + `wowDir`
+3. `node companion/haven-bridge.mjs` while you play
+4. `/pact bridge test` then `/reload`
+
+Craft/trade lines also go to **guild chat** (if announce is on). If Forever already links guild↔Discord, those lines show in Discord with no companion — use the companion for a dedicated Haven channel or when personal Discord linking isn’t wanted.
+
 ## Slash
 
 ```
 /pact
 /pact welcome|atlas|craft|trade|week|lead|discord|settings
 /pact announce
+/pact bridge [test|webhook-url]
+/pact flush
 /pact sync
 /pact digest
 /pact purge

@@ -2,7 +2,7 @@ Haven = Haven or {}
 local TP = Haven
 
 TP.ADDON_NAME = "Haven"
-TP.VERSION = "2.6.1"
+TP.VERSION = "2.7.0"
 
 BINDING_HEADER_HAVEN = "Haven"
 BINDING_NAME_HAVEN_TOGGLE = "Toggle Haven"
@@ -232,6 +232,9 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     if TP.UI then
       TP.UI.Init()
     end
+    if TP.Discord and TP.Discord.Init then
+      TP.Discord.Init()
+    end
     if TP.Welcome then
       TP.Welcome.MaybePrompt()
     end
@@ -365,10 +368,54 @@ local function handleSlash(msg)
     end)
     return
   end
+  if cmd == "bridge" or cmd == "webhook" then
+    if rest == "test" then
+      if TP.Discord then
+        TP.Discord.Test()
+      end
+      return
+    end
+    if rest == "status" or rest == "" then
+      if TP.Discord then
+        TP.Print(TP.Discord.StatusLine())
+        local d = TP.Discord.Config()
+        TP.Print(
+          string.format(
+            "Toggles guild=%s craft=%s trade=%s · queue %d",
+            d.mirrorGuild and "on" or "off",
+            d.mirrorCraft and "on" or "off",
+            d.mirrorTrade and "on" or "off",
+            #(d.queue or {})
+          )
+        )
+        TP.Print("Companion: companion/haven-bridge.mjs · flush with /reload")
+      end
+      return
+    end
+    if (TP.CanManagePact and TP.CanManagePact()) or TP.IsOfficer() then
+      if rest:find("^https://discord.com/api/webhooks/") or rest:find("^https://discordapp.com/api/webhooks/") then
+        TP.Discord.Set("webhook", rest)
+        TP.Print("Discord webhook saved for the companion.")
+        return
+      end
+    end
+    TP.Print("Usage: /pact bridge | /pact bridge test | /pact bridge <webhook-url>")
+    return
+  end
+  if cmd == "flush" then
+    TP.Print(
+      string.format(
+        "Discord queue: %d event(s). |cffffff00/reload|r (or log out) writes them for the companion.",
+        TP.Discord and TP.Discord.QueueSize() or 0
+      )
+    )
+    return
+  end
   if cmd == "help" then
     TP.Print("/pact · /pact welcome|atlas|craft|trade|week|lead|discord|settings")
     TP.Print("/pact bonus Name 5 · /pact promote Name · /pact verify Main Alt")
     TP.Print("/pact announce · /pact export [n] · /pact digest · /pact sync · /pact purge")
+    TP.Print("/pact bridge [test|webhook-url] · /pact flush — Discord companion")
     return
   end
   TP.Print("Unknown. Try /pact help")
