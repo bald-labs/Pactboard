@@ -36,7 +36,7 @@ Members only need the addon. They never install the companion.
 
 ### Member flow
 
-1. `/pact verify-discord` (or Settings → Verify Discord)
+1. `/pact verify` (or Settings → Verify Discord)
 2. Paste the copied line in `#get-verified`
 3. Done — no `/reload` needed for verify
 

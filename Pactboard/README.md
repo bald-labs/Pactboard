@@ -72,7 +72,7 @@ Primary: `/pact`
 /pact who [online|Name] · /pact find Specialty
 /pact bonus Name 5 · /pact promote Name · /pact verify Main Alt
 /pact announce · /pact export [n|copy] · /pact copy · /pact digest · /pact bump
-/pact sync · /pact purge · /pact version · /pact verify-discord · /pact tenure Name [days]
+/pact sync · /pact purge · /pact version · /pact verify · /pact tenure Name [days]
 /pact bridge [test|webhook-url] · /pact flush
 /pact ranks · /pact ranks import · /pact ranks names
 ```
