@@ -2,7 +2,7 @@ Pactboard = Pactboard or {}
 local TP = Pactboard
 
 TP.ADDON_NAME = "Pactboard"
-TP.VERSION = "3.6.1"
+TP.VERSION = "3.6.2"
 
 BINDING_HEADER_PACTBOARD = "Pactboard"
 BINDING_NAME_PACTBOARD_TOGGLE = "Toggle Pactboard"
@@ -360,17 +360,12 @@ local function handleSlash(msg)
     TP.UI.ShowTab(cmd)
     return
   end
-  if cmd == "verify" then
+  if cmd == "verify" or cmd == "verify-discord" or cmd == "verifydiscord" or cmd == "dverify" then
+    -- /pact verify Main Alt → officer alt link; bare /pact verify → Discord character verify
     local main, alt = rest:match("^(%S+)%s+(%S+)$")
     if main and alt then
       TP.Atlas.OfficerVerify(main, alt)
-    else
-      TP.Print("Usage: /pact verify Main Alt  (or use Lead pickers)")
-    end
-    return
-  end
-  if cmd == "verify-discord" or cmd == "verifydiscord" or cmd == "dverify" then
-    if TP.Discord and TP.Discord.StartVerify then
+    elseif TP.Discord and TP.Discord.StartVerify then
       TP.Discord.StartVerify()
     end
     return
@@ -601,7 +596,7 @@ local function handleSlash(msg)
   if cmd == "help" then
     TP.Print("/pact · /pact welcome|atlas|craft|trade|week|settings|lead|discord")
     TP.Print("/pact who Name · /pact find Specialty · /pact bonus Name 5 · /pact promote Name")
-    TP.Print("/pact verify Main Alt · /pact unlink Main Alt · /pact verify-discord")
+    TP.Print("/pact verify · /pact verify Main Alt · /pact unlink Main Alt")
     TP.Print("/pact tenure Name [daysAgo]")
     TP.Print("/pact export [n|copy] · /pact copy · /pact digest · /pact bump · /pact sync · /pact purge")
     TP.Print("/pact bridge [test|webhook-url] · /pact flush — Discord companion")
