@@ -1,3 +1,9 @@
+--[[
+  The Pact — UI (WoW Forever / Mainline-safe)
+  Uses BackdropTemplate only — does not depend on BasicFrameTemplateWithInset.Inset,
+  which can leave a blank panel on Forever.
+]]
+
 ThePact = ThePact or {}
 local TP = ThePact
 TP.UI = {}
@@ -11,8 +17,32 @@ local TAB_LABELS = {
   week = "This Week",
 }
 
-local frame, content, tabButtons, activeTab
+local frame, content, scrollChild, tabButtons, activeTab
 local lines = {}
+local editBoxes = {}
+
+local function safe(fn, ...)
+  local ok, err = pcall(fn, ...)
+  if not ok then
+    TP.Print("|cffff6666UI error:|r " .. tostring(err))
+  end
+  return ok
+end
+
+local function applyBackdrop(f)
+  if not f.SetBackdrop then
+    Mixin(f, BackdropTemplateMixin)
+  end
+  f:SetBackdrop({
+    bgFile = "Interface\\Buttons\\WHITE8X8",
+    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+    tile = false,
+    edgeSize = 14,
+    insets = { left = 3, right = 3, top = 3, bottom = 3 },
+  })
+  f:SetBackdropColor(0.06, 0.06, 0.06, 0.96)
+  f:SetBackdropBorderColor(0.83, 0.69, 0.22, 0.95)
+end
 
 local function clearLines()
   for _, l in ipairs(lines) do
@@ -23,10 +53,11 @@ end
 
 local function getLine(i)
   if not lines[i] then
-    local fs = content:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    local fs = scrollChild:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
     fs:SetJustifyH("LEFT")
-    fs:SetWidth(520)
+    fs:SetWidth(500)
     fs:SetWordWrap(true)
+    fs:SetTextColor(0.92, 0.90, 0.84)
     lines[i] = fs
   end
   return lines[i]
@@ -34,26 +65,28 @@ end
 
 local function layoutLines(startY)
   local y = startY or -8
-  for i, l in ipairs(lines) do
+  for _, l in ipairs(lines) do
     if l:IsShown() then
       l:ClearAllPoints()
-      l:SetPoint("TOPLEFT", content, "TOPLEFT", 12, y)
-      y = y - (l:GetStringHeight() + 6)
+      l:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y)
+      y = y - (math.max(l:GetStringHeight(), 14) + 6)
     end
   end
+  scrollChild:SetHeight(math.max(400, -y + 40))
 end
 
-local editBoxes = {}
-
-local function getEdit(name, parent, width)
+local function getEdit(name, width)
   if editBoxes[name] then
     return editBoxes[name]
   end
-  local eb = CreateFrame("EditBox", "ThePactEdit_" .. name, parent, "InputBoxTemplate")
+  local eb = CreateFrame("EditBox", "ThePactEdit_" .. name, scrollChild, "InputBoxTemplate")
   eb:SetAutoFocus(false)
-  eb:SetHeight(20)
+  eb:SetHeight(22)
   eb:SetWidth(width or 160)
-  eb:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+  eb:SetFontObject("GameFontHighlight")
+  eb:SetScript("OnEscapePressed", function(self)
+    self:ClearFocus()
+  end)
   editBoxes[name] = eb
   return eb
 end
@@ -64,35 +97,62 @@ local function hideEdits()
   end
 end
 
+local function hideTabExtras()
+  if not frame then
+    return
+  end
+  if frame.craftBtn then
+    frame.craftBtn:Hide()
+  end
+  if frame.tradeBtn then
+    frame.tradeBtn:Hide()
+  end
+  if frame.welcomeDiscordBtn then
+    frame.welcomeDiscordBtn:Hide()
+  end
+  if frame.craftActions then
+    for _, b in ipairs(frame.craftActions) do
+      b:Hide()
+    end
+  end
+  if frame.tradeActions then
+    for _, b in ipairs(frame.tradeActions) do
+      b:Hide()
+    end
+  end
+  if frame.promoteButtons then
+    for _, b in ipairs(frame.promoteButtons) do
+      b:Hide()
+    end
+  end
+end
+
 local function paintHeader()
   local profile = ThePactProfile or {}
-  frame.title:SetText(profile.guildName or "Mercenary Pact")
-  frame.subtitle:SetText(profile.tagline or "Earn your keep.")
+  if frame.title then
+    frame.title:SetText(profile.guildName or "Mercenary Pact")
+  end
+  if frame.subtitle then
+    frame.subtitle:SetText(profile.tagline or "The Pact — earn your keep.")
+  end
   if frame.discordBtn then
     frame.discordBtn:SetText(profile.discordLabel or "Discord")
-    local url = profile.discordInvite
-    if url and url ~= "" then
+    if profile.discordInvite and profile.discordInvite ~= "" then
       frame.discordBtn:Show()
-      frame.discordBtn:Enable()
     else
       frame.discordBtn:Hide()
     end
   end
 end
 
-local function hideTabExtras()
-  if frame.craftBtn then frame.craftBtn:Hide() end
-  if frame.tradeBtn then frame.tradeBtn:Hide() end
-  if frame.welcomeDiscordBtn then frame.welcomeDiscordBtn:Hide() end
-  if frame.craftActions then
-    for _, b in ipairs(frame.craftActions) do b:Hide() end
+local function makeActionButton(pool, idx)
+  local btn = pool[idx]
+  if not btn then
+    btn = CreateFrame("Button", nil, scrollChild, "UIPanelButtonTemplate")
+    btn:SetSize(80, 22)
+    pool[idx] = btn
   end
-  if frame.tradeActions then
-    for _, b in ipairs(frame.tradeActions) do b:Hide() end
-  end
-  if frame.promoteButtons then
-    for _, b in ipairs(frame.promoteButtons) do b:Hide() end
-  end
+  return btn
 end
 
 local function renderAtlas()
@@ -108,10 +168,11 @@ local function renderAtlas()
   end
 
   add("|cffffd100Your card|r — claim alts so contribution stays with you.")
-  local claim = getEdit("atlasAlt", content, 180)
+  add(" ")
+  local claim = getEdit("atlasAlt", 180)
   claim:Show()
   claim:ClearAllPoints()
-  claim:SetPoint("TOPLEFT", content, "TOPLEFT", 12, -28)
+  claim:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, -36)
   claim:SetText("")
   claim:SetScript("OnEnterPressed", function(self)
     TP.Atlas.ClaimAlt(self:GetText())
@@ -119,12 +180,12 @@ local function renderAtlas()
     TP.UI.Refresh()
   end)
 
-  local note = getEdit("atlasNote", content, 280)
+  local note = getEdit("atlasNote", 280)
   note:Show()
   note:ClearAllPoints()
-  note:SetPoint("LEFT", claim, "RIGHT", 16, 0)
+  note:SetPoint("LEFT", claim, "RIGHT", 12, 0)
   local me = TP.Atlas.Get(TP.PersonKeyForPlayer(TP.PlayerKey()))
-  note:SetText(me and me.publicNote or "")
+  note:SetText((me and me.publicNote) or "")
   note:SetScript("OnEnterPressed", function(self)
     TP.Atlas.SetPublicNote(self:GetText())
     self:ClearFocus()
@@ -132,18 +193,18 @@ local function renderAtlas()
 
   add(" ")
   add(" ")
-  add("|cffaaaaaaEnter alt name + Enter to claim. Note box + Enter saves your public blurb.|r")
+  add("|cffaaaaaaAlt name + Enter to claim. Note + Enter saves your public blurb.|r")
   add(" ")
 
   for _, row in ipairs(TP.Atlas.List()) do
-    local alts = #row.alts > 0 and (" |cff66ccffalts: " .. table.concat(
-      (function()
-        local t = {}
-        for _, a in ipairs(row.alts) do table.insert(t, TP.ShortName(a)) end
-        return t
-      end)(),
-      ", "
-    ) .. "|r") or ""
+    local alts = ""
+    if #row.alts > 0 then
+      local names = {}
+      for _, a in ipairs(row.alts) do
+        table.insert(names, TP.ShortName(a))
+      end
+      alts = " |cff88ccaaalts: " .. table.concat(names, ", ") .. "|r"
+    end
     local prog = TP.Ranks.Progress(row.main)
     add(
       string.format(
@@ -156,9 +217,6 @@ local function renderAtlas()
     )
     if row.publicNote ~= "" then
       add("  |cffaaaaaa" .. row.publicNote .. "|r")
-    end
-    if row.tags ~= "" then
-      add("  |cff88ff88" .. row.tags .. "|r")
     end
   end
   layoutLines(-70)
@@ -179,19 +237,19 @@ local function renderCraft()
   local policy = (ThePactProfile and ThePactProfile.craftPolicy) or ""
   add("|cffffd100Craft queue|r — fulfilling crafts earns contribution toward rank.")
   add("|cffaaaaaa" .. policy .. "|r")
+  add(" ")
 
-  local item = getEdit("craftItem", content, 200)
-  local note = getEdit("craftNote", content, 160)
+  local item = getEdit("craftItem", 220)
+  local note = getEdit("craftNote", 160)
   item:Show()
   note:Show()
   item:ClearAllPoints()
   note:ClearAllPoints()
-  item:SetPoint("TOPLEFT", content, "TOPLEFT", 12, -40)
-  note:SetPoint("LEFT", item, "RIGHT", 12, 0)
-  if item:GetText() == "" then item:SetText("") end
+  item:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, -48)
+  note:SetPoint("LEFT", item, "RIGHT", 10, 0)
 
   if not frame.craftBtn then
-    local b = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
+    local b = CreateFrame("Button", nil, scrollChild, "UIPanelButtonTemplate")
     b:SetSize(90, 22)
     b:SetText("Request")
     b:SetScript("OnClick", function()
@@ -207,16 +265,11 @@ local function renderCraft()
 
   add(" ")
   add(" ")
-  add("|cffaaaaaaItem (+ optional note), then Request. Click lines below to claim / complete.|r")
+  add("|cffaaaaaaItem (+ optional note), then Request.|r")
   add(" ")
 
-  -- Action buttons pool
   frame.craftActions = frame.craftActions or {}
-  for _, b in ipairs(frame.craftActions) do
-    b:Hide()
-  end
-
-  local y = -95
+  local y = -110
   local actionIdx = 0
   for _, c in ipairs(TP.Craft.List()) do
     if c.status ~= "done" or (c.doneAt and (TP.Now() - c.doneAt) < 86400) then
@@ -232,15 +285,10 @@ local function renderCraft()
         )
       )
       actionIdx = actionIdx + 1
-      local btn = frame.craftActions[actionIdx]
-      if not btn then
-        btn = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
-        btn:SetSize(80, 20)
-        frame.craftActions[actionIdx] = btn
-      end
+      local btn = makeActionButton(frame.craftActions, actionIdx)
       btn:Show()
       btn:ClearAllPoints()
-      btn:SetPoint("TOPRIGHT", content, "TOPRIGHT", -16, y)
+      btn:SetPoint("TOPRIGHT", scrollChild, "TOPRIGHT", -8, y)
       if c.status == "open" then
         btn:SetText("Claim")
         btn:SetScript("OnClick", function()
@@ -252,20 +300,18 @@ local function renderCraft()
           TP.Craft.Complete(c.id)
         end)
       else
-        btn:SetText("OK")
         btn:Hide()
       end
-      y = y - 22
+      y = y - 24
     end
   end
-  layoutLines(-90)
+  layoutLines(-100)
 end
 
 local function renderTrade()
   clearLines()
   hideEdits()
   hideTabExtras()
-
   local i = 1
   local function add(text)
     local l = getLine(i)
@@ -277,17 +323,18 @@ local function renderTrade()
   local policy = (ThePactProfile and ThePactProfile.tradePolicy) or ""
   add("|cffffd100Trade board|r — Free to guild listings earn more contribution.")
   add("|cffaaaaaa" .. policy .. "|r")
+  add(" ")
 
-  local item = getEdit("tradeItem", content, 180)
-  local price = getEdit("tradePrice", content, 120)
-  local note = getEdit("tradeNote", content, 140)
+  local item = getEdit("tradeItem", 180)
+  local price = getEdit("tradePrice", 120)
+  local note = getEdit("tradeNote", 140)
   item:Show()
   price:Show()
   note:Show()
   item:ClearAllPoints()
   price:ClearAllPoints()
   note:ClearAllPoints()
-  item:SetPoint("TOPLEFT", content, "TOPLEFT", 12, -40)
+  item:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, -48)
   price:SetPoint("LEFT", item, "RIGHT", 8, 0)
   note:SetPoint("LEFT", price, "RIGHT", 8, 0)
   if price:GetText() == "" then
@@ -295,7 +342,7 @@ local function renderTrade()
   end
 
   if not frame.tradeBtn then
-    local b = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
+    local b = CreateFrame("Button", nil, scrollChild, "UIPanelButtonTemplate")
     b:SetSize(70, 22)
     b:SetText("List")
     b:SetScript("OnClick", function()
@@ -312,15 +359,11 @@ local function renderTrade()
 
   add(" ")
   add(" ")
-  add("|cffaaaaaaItem · price · note → List. Claim, then Done after the trade.|r")
+  add("|cffaaaaaaItem · price · note → List.|r")
   add(" ")
 
   frame.tradeActions = frame.tradeActions or {}
-  for _, b in ipairs(frame.tradeActions) do
-    b:Hide()
-  end
-
-  local y = -95
+  local y = -110
   local actionIdx = 0
   for _, t in ipairs(TP.Trade.List()) do
     if t.status ~= "done" or (t.doneAt and (TP.Now() - t.doneAt) < 86400) then
@@ -337,14 +380,9 @@ local function renderTrade()
         )
       )
       actionIdx = actionIdx + 1
-      local btn = frame.tradeActions[actionIdx]
-      if not btn then
-        btn = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
-        btn:SetSize(80, 20)
-        frame.tradeActions[actionIdx] = btn
-      end
+      local btn = makeActionButton(frame.tradeActions, actionIdx)
       btn:ClearAllPoints()
-      btn:SetPoint("TOPRIGHT", content, "TOPRIGHT", -16, y)
+      btn:SetPoint("TOPRIGHT", scrollChild, "TOPRIGHT", -8, y)
       if t.status == "open" then
         btn:Show()
         btn:SetText("Claim")
@@ -360,17 +398,16 @@ local function renderTrade()
       else
         btn:Hide()
       end
-      y = y - 22
+      y = y - 24
     end
   end
-  layoutLines(-90)
+  layoutLines(-100)
 end
 
 local function renderWelcome()
   clearLines()
   hideEdits()
   hideTabExtras()
-
   local i = 1
   local function add(text)
     local l = getLine(i)
@@ -380,7 +417,7 @@ local function renderWelcome()
   end
 
   local profile = ThePactProfile or {}
-  add("|cffffd100" .. (profile.guildName or "The Pact") .. " — Welcome|r")
+  add("|cffffd100" .. (profile.guildName or "Mercenary Pact") .. " — Welcome|r")
   add(" ")
   for _, page in ipairs(TP.Welcome.Pages()) do
     add("|cffffd100" .. page.title .. "|r")
@@ -392,21 +429,20 @@ local function renderWelcome()
     add("• " .. item)
   end
   add(" ")
-  add("|cffaaaaaaUse the Discord button (top right) or type /tp discord for the invite.|r")
+  add("|cffaaaaaaUse Discord (top right) or /tp discord for the invite.|r")
 
   if not frame.welcomeDiscordBtn then
-    local b = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
+    local b = CreateFrame("Button", nil, scrollChild, "UIPanelButtonTemplate")
     b:SetSize(140, 24)
-    b:SetText((ThePactProfile and ThePactProfile.discordLabel) or "Join Discord")
     b:SetScript("OnClick", function()
       TP.OpenDiscord()
     end)
     frame.welcomeDiscordBtn = b
   end
+  frame.welcomeDiscordBtn:SetText((ThePactProfile and ThePactProfile.discordLabel) or "Join Discord")
   frame.welcomeDiscordBtn:Show()
   frame.welcomeDiscordBtn:ClearAllPoints()
-  frame.welcomeDiscordBtn:SetPoint("BOTTOMLEFT", content, "BOTTOMLEFT", 12, 12)
-  frame.welcomeDiscordBtn:SetText((ThePactProfile and ThePactProfile.discordLabel) or "Join Discord")
+  frame.welcomeDiscordBtn:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, -420)
 
   TP.Welcome.MarkSeen()
   layoutLines(-8)
@@ -416,7 +452,6 @@ local function renderWeek()
   clearLines()
   hideEdits()
   hideTabExtras()
-
   local i = 1
   local function add(text)
     local l = getLine(i)
@@ -426,55 +461,47 @@ local function renderWeek()
   end
 
   local selfProg = TP.Ranks.Progress(TP.PlayerKey())
+  local selfKey = TP.PersonKeyForPlayer(TP.PlayerKey())
   add("|cffffd100This Week|r  " .. TP.Week.Id() .. "  — activity feeds lifetime rank.")
   add(
     string.format(
       "You: |cffffd100%s|r · week %d · lifetime %d",
       selfProg.current and selfProg.current.name or "?",
-      (TP.db.week.scores[TP.PersonKeyForPlayer(TP.PlayerKey())] or 0),
+      (TP.db.week.scores[selfKey] or 0),
       selfProg.score
     )
   )
   if selfProg.next then
     local barFilled = math.floor(selfProg.pct * 20 + 0.5)
-    local bar = string.rep("█", barFilled) .. string.rep("░", 20 - barFilled)
+    local bar = string.rep("=", barFilled) .. string.rep("-", 20 - barFilled)
     add(
       string.format(
-        "Next |cffffd100%s|r in %d pts  |cff66ff66%s|r",
+        "Next |cffffd100%s|r in %d pts  [|cff66ff66%s|r]",
         selfProg.next.name,
         selfProg.next.minLifetime - selfProg.score,
         bar
       )
     )
   else
-    add("You hold the top contribution rank. Keep setting the pace.")
+    add("You hold the top contribution rank.")
   end
   add(" ")
-  add("|cffaaaaaaLeader rule: more activity & contribution = rank up. Crafts, trades, bonuses count.|r")
+  add("|cffaaaaaaLeader rule: more activity & contribution = rank up.|r")
   add(" ")
-
-  -- Rank ladder legend
   add("|cffffd100Rank ladder|r")
   for _, r in ipairs(TP.Ranks.List()) do
-    local mark = (selfProg.current and selfProg.current.id == r.id) and " |cff00ff88◀ you|r" or ""
+    local mark = (selfProg.current and selfProg.current.id == r.id) and " |cff00ff88< you|r" or ""
     add(string.format("  %s — %d lifetime%s", r.name, r.minLifetime or 0, mark))
   end
   add(" ")
 
-  -- Officer promotion queue
   frame.promoteButtons = frame.promoteButtons or {}
-  for _, b in ipairs(frame.promoteButtons) do
-    b:Hide()
-  end
-
   if TP.IsOfficer() then
     local candidates = TP.Ranks.PromotionCandidates()
     add("|cffffd100Promotion ready|r (officers)")
     if #candidates == 0 then
-      add("  Nobody pending — keep encouraging the commons.")
+      add("  Nobody pending.")
     else
-      local y = -200
-      -- Approximate y after ladder; use dynamic from line count later via fixed offset near bottom of list
       for idx, cand in ipairs(candidates) do
         add(
           string.format(
@@ -484,12 +511,7 @@ local function renderWeek()
             cand.score
           )
         )
-        local btn = frame.promoteButtons[idx]
-        if not btn then
-          btn = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
-          btn:SetSize(90, 20)
-          frame.promoteButtons[idx] = btn
-        end
+        local btn = makeActionButton(frame.promoteButtons, idx)
         btn:Show()
         btn:SetText("Promote")
         btn:SetScript("OnClick", function()
@@ -507,7 +529,7 @@ local function renderWeek()
     if rank > 15 then
       break
     end
-    local nextBit = row.nextName and string.format(" → %s (%d)", row.nextName, row.need) or " · max"
+    local nextBit = row.nextName and string.format(" -> %s (%d)", row.nextName, row.need) or " · max"
     add(
       string.format(
         "  %2d. %-12s  week %3d  life %4d  |cffffd100%s|r%s",
@@ -527,26 +549,18 @@ local function renderWeek()
     if idx > 8 then
       break
     end
-    add(
-      string.format(
-        "  %+d %s — %s",
-        ev.points,
-        TP.ShortName(ev.person),
-        tostring(ev.reason)
-      )
-    )
+    add(string.format("  %+d %s — %s", ev.points, TP.ShortName(ev.person), tostring(ev.reason)))
   end
 
   layoutLines(-8)
 
-  -- Place promote buttons along the right after we know content; simple stack from top mid
-  if TP.IsOfficer() then
-    local y = -210
-    for idx, btn in ipairs(frame.promoteButtons) do
+  if TP.IsOfficer() and frame.promoteButtons then
+    local y = -220
+    for _, btn in ipairs(frame.promoteButtons) do
       if btn:IsShown() then
         btn:ClearAllPoints()
-        btn:SetPoint("TOPRIGHT", content, "TOPRIGHT", -16, y)
-        y = y - 22
+        btn:SetPoint("TOPRIGHT", scrollChild, "TOPRIGHT", -8, y)
+        y = y - 24
       end
     end
   end
@@ -564,14 +578,15 @@ local function setTab(tab)
   activeTab = tab
   for id, btn in pairs(tabButtons) do
     if id == tab then
-      btn:LockHighlight()
+      btn:Disable()
     else
-      btn:UnlockHighlight()
+      btn:Enable()
     end
   end
-  if frame.craftBtn then frame.craftBtn:Hide() end
-  if frame.tradeBtn then frame.tradeBtn:Hide() end
-  renderers[tab]()
+  hideTabExtras()
+  if renderers[tab] then
+    safe(renderers[tab])
+  end
 end
 
 function TP.UI.Refresh()
@@ -580,7 +595,7 @@ function TP.UI.Refresh()
   end
   paintHeader()
   if activeTab and renderers[activeTab] then
-    renderers[activeTab]()
+    safe(renderers[activeTab])
   end
 end
 
@@ -588,13 +603,19 @@ function TP.UI.ShowTab(tab)
   if not frame then
     TP.UI.Init()
   end
+  if not frame then
+    return
+  end
   frame:Show()
-  setTab(tab)
+  setTab(tab or "welcome")
 end
 
 function TP.UI.Toggle()
   if not frame then
     TP.UI.Init()
+  end
+  if not frame then
+    return
   end
   if frame:IsShown() then
     frame:Hide()
@@ -609,117 +630,107 @@ function TP.UI.Init()
     return
   end
 
-  frame = CreateFrame("Frame", "ThePactFrame", UIParent, "BasicFrameTemplateWithInset")
-  frame:SetSize(580, 540)
-  frame:SetPoint("CENTER")
-  frame:SetMovable(true)
-  frame:EnableMouse(true)
-  frame:RegisterForDrag("LeftButton")
-  frame:SetScript("OnDragStart", frame.StartMoving)
-  frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
-  frame:Hide()
-  tinsert(UISpecialFrames, "ThePactFrame")
+  local ok, err = pcall(function()
+    frame = CreateFrame("Frame", "ThePactFrame", UIParent, "BackdropTemplate")
+    frame:SetSize(600, 560)
+    frame:SetPoint("CENTER")
+    frame:SetMovable(true)
+    frame:EnableMouse(true)
+    frame:RegisterForDrag("LeftButton")
+    frame:SetScript("OnDragStart", frame.StartMoving)
+    frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
+    frame:SetFrameStrata("DIALOG")
+    frame:Hide()
+    applyBackdrop(frame)
+    tinsert(UISpecialFrames, "ThePactFrame")
 
-  frame.title = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-  frame.title:SetPoint("TOP", frame, "TOP", 0, -4)
-  frame.title:SetTextColor(1, 0.82, 0.2)
+    local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
+    close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -2, -2)
 
-  frame.subtitle = frame.Inset:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
-  frame.subtitle:SetPoint("TOPLEFT", frame.Inset, "TOPLEFT", 10, -8)
-  frame.subtitle:SetTextColor(0.85, 0.82, 0.72)
+    frame.title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    frame.title:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -14)
+    frame.title:SetTextColor(1, 0.82, 0.2)
 
-  tabButtons = {}
-  local x = 8
-  for _, id in ipairs(TAB_ORDER) do
-    local btn = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-    btn:SetSize(86, 22)
-    btn:SetPoint("TOPLEFT", frame.Inset, "TOPLEFT", x, -28)
-    btn:SetText(TAB_LABELS[id])
-    btn:SetScript("OnClick", function()
-      setTab(id)
+    frame.subtitle = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    frame.subtitle:SetPoint("TOPLEFT", frame.title, "BOTTOMLEFT", 0, -4)
+    frame.subtitle:SetTextColor(0.85, 0.82, 0.72)
+
+    tabButtons = {}
+    local x = 14
+    for _, id in ipairs(TAB_ORDER) do
+      local btn = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+      btn:SetSize(92, 24)
+      btn:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -52)
+      btn:SetText(TAB_LABELS[id])
+      btn:SetScript("OnClick", function()
+        setTab(id)
+      end)
+      tabButtons[id] = btn
+      x = x + 96
+    end
+
+    local discordBtn = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+    discordBtn:SetSize(80, 24)
+    discordBtn:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -36, -52)
+    discordBtn:SetText("Discord")
+    discordBtn:SetScript("OnClick", function()
+      TP.OpenDiscord()
     end)
-    tabButtons[id] = btn
-    x = x + 90
-  end
+    frame.discordBtn = discordBtn
 
-  -- Always-visible Discord invite button
-  local discordBtn = CreateFrame("Button", nil, frame.Inset, "UIPanelButtonTemplate")
-  discordBtn:SetSize(78, 22)
-  discordBtn:SetPoint("TOPRIGHT", frame.Inset, "TOPRIGHT", -8, -28)
-  discordBtn:SetText("Discord")
-  discordBtn:SetScript("OnClick", function()
-    TP.OpenDiscord()
-  end)
-  discordBtn:SetScript("OnEnter", function(self)
-    local url = ThePactProfile and ThePactProfile.discordInvite or ""
-    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-    GameTooltip:AddLine("Guild Discord", 1, 0.82, 0.2)
-    GameTooltip:AddLine("Copy invite link", 0.8, 0.8, 0.8)
-    if url ~= "" then
-      GameTooltip:AddLine(url, 0.9, 0.85, 0.5, true)
-    end
-    GameTooltip:Show()
-  end)
-  discordBtn:SetScript("OnLeave", function()
-    GameTooltip:Hide()
-  end)
-  frame.discordBtn = discordBtn
+    local scroll = CreateFrame("ScrollFrame", "ThePactScroll", frame, "UIPanelScrollFrameTemplate")
+    scroll:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -84)
+    scroll:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -34, 14)
 
-  content = CreateFrame("Frame", nil, frame.Inset)
-  content:SetPoint("TOPLEFT", frame.Inset, "TOPLEFT", 4, -56)
-  content:SetPoint("BOTTOMRIGHT", frame.Inset, "BOTTOMRIGHT", -4, 4)
+    scrollChild = CreateFrame("Frame", nil, scroll)
+    scrollChild:SetSize(540, 800)
+    scroll:SetScrollChild(scrollChild)
+    content = scrollChild
 
-  paintHeader()
-  activeTab = "welcome"
+    paintHeader()
+    activeTab = "welcome"
 
-  -- Minimap button
-  local mini = CreateFrame("Button", "ThePactMinimapButton", Minimap or UIParent)
-  mini:SetSize(31, 31)
-  mini:SetFrameStrata("MEDIUM")
-  mini:SetFrameLevel(8)
-  mini:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
-  if Minimap then
-    mini:SetPoint("TOPLEFT", Minimap, "BOTTOMLEFT", 2, -4)
-  else
-    mini:SetPoint("CENTER", UIParent, "CENTER", 200, 0)
-  end
-
-  local border = mini:CreateTexture(nil, "OVERLAY")
-  border:SetSize(53, 53)
-  border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
-  border:SetPoint("TOPLEFT", mini, "TOPLEFT", 0, 0)
-
-  local bg = mini:CreateTexture(nil, "BACKGROUND")
-  bg:SetSize(20, 20)
-  bg:SetPoint("CENTER", mini, "CENTER", 0, 1)
-  bg:SetTexture("Interface\\Buttons\\WHITE8X8")
-  bg:SetVertexColor(0.05, 0.05, 0.05, 1)
-
-  local label = mini:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
-  label:SetPoint("CENTER", mini, "CENTER", 0, 1)
-  label:SetText("|cffffd100♠|r")
-  local fontPath, _, fontFlags = label:GetFont()
-  if fontPath then
-    label:SetFont(fontPath, 14, fontFlags)
-  end
-
-  mini:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-  mini:SetScript("OnClick", function(_, button)
-    if button == "RightButton" then
-      TP.UI.ShowTab("welcome")
+    -- Simple minimap button
+    local mini = CreateFrame("Button", "ThePactMinimapButton", Minimap or UIParent)
+    mini:SetSize(32, 32)
+    mini:SetFrameStrata("MEDIUM")
+    if Minimap then
+      mini:SetPoint("BOTTOMLEFT", Minimap, "BOTTOMLEFT", -8, -8)
     else
-      TP.UI.Toggle()
+      mini:SetPoint("CENTER", UIParent, "CENTER", 200, 0)
     end
+    mini:SetNormalTexture("Interface\\Buttons\\UI-SquareButton-Up")
+    mini:SetPushedTexture("Interface\\Buttons\\UI-SquareButton-Down")
+    mini:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
+    local label = mini:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    label:SetPoint("CENTER", 0, 0)
+    label:SetText("|cffffd100TP|r")
+    mini:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    mini:SetScript("OnClick", function(_, button)
+      if button == "RightButton" then
+        TP.UI.ShowTab("welcome")
+      else
+        TP.UI.Toggle()
+      end
+    end)
+    mini:SetScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+      GameTooltip:AddLine("The Pact", 1, 0.82, 0.2)
+      GameTooltip:AddLine("Left-click: open (/pact)", 0.85, 0.85, 0.85)
+      GameTooltip:AddLine("Right-click: Welcome", 0.7, 0.7, 0.7)
+      GameTooltip:Show()
+    end)
+    mini:SetScript("OnLeave", function()
+      GameTooltip:Hide()
+    end)
+    frame.minimapButton = mini
   end)
-  mini:SetScript("OnEnter", function(self)
-    GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-    GameTooltip:AddLine("The Pact", 1, 0.82, 0.2)
-    GameTooltip:AddLine("Left-click: open desk (/pact)", 0.8, 0.8, 0.8)
-    GameTooltip:AddLine("Right-click: Welcome", 0.65, 0.65, 0.65)
-    GameTooltip:Show()
-  end)
-  mini:SetScript("OnLeave", function()
-    GameTooltip:Hide()
-  end)
-  frame.minimapButton = mini
+
+  if not ok then
+    TP.Print("|cffff6666Failed to build UI:|r " .. tostring(err))
+    frame = nil
+    return
+  end
+
+  TP.Print("UI ready. Opening Welcome.")
 end

@@ -1,7 +1,11 @@
 # Changelog
 
+## 1.2.2
+- Rebuild UI for WoW Forever (BackdropTemplate) — fixes blank black window
+- UI errors print to chat instead of failing silently
+
 ## 1.2.1
-- Target **WoW Forever**: `## Interface: 16001` plus `ThePact_Forever.toc` / `ThePact_Camelot.toc`
+- Target **WoW Forever**: `## Interface: 16001` plus Forever/Camelot TOC files
 - Install path documented as `_forever_/Interface/AddOns`
 
 ## 1.2.0
