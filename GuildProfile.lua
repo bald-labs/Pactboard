@@ -12,7 +12,7 @@ GuildhavenProfile = {
   slashAliases = { "haven" },
 
   -- Shown on the Discord button (copies invite + popup). Replace with your real invite.
-  discordInvite = "https://discord.gg/your-invite",
+  discordInvite = "https://discord.gg/NftGBw9r",
   discordLabel = "Discord",
 
   craftPolicy = "Provide mats unless the crafter offers otherwise. Tips appreciated, never required.",
