@@ -201,6 +201,127 @@ function TP.Discord.Test()
   return entry
 end
 
+local function randomCode()
+  local alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+  local out = {}
+  for i = 1, 6 do
+    local idx = math.random(1, #alphabet)
+    out[i] = alphabet:sub(idx, idx)
+  end
+  return table.concat(out)
+end
+
+--- Start Discord character verify. Player then pastes the code in #verify.
+--- Companion bot assigns Mercenary Pact role and removes Pending Verify.
+function TP.Discord.StartVerify()
+  local d = cfg()
+  local me = TP.PlayerKey()
+  if not me then
+    TP.Print("Could not read your character name yet — try again in a moment.")
+    return nil
+  end
+  local code = randomCode()
+  local short = TP.ShortName(me)
+  d.verify = d.verify or {}
+  d.verify.pendingCode = code
+  d.verify.pendingKey = me
+  d.verify.pendingAt = TP.Now()
+  d.verify.linked = d.verify.linked or {}
+
+  local line = string.format(
+    "VERIFY|%s|%s|%s",
+    code,
+    me,
+    short
+  )
+  enqueue("verify", line, {
+    title = "Character verify",
+    description = string.format("%s started Discord verify. Code `%s`", short, code),
+    color = 0x5865f2,
+  })
+
+  local instruct = string.format(
+    "Discord verify code: |cffffd100%s|r\nIn your guild Discord verify channel, type:\n|cffffff00!pact %s|r\nThen |cffffff00/reload|r so the companion can pick it up.",
+    code,
+    code
+  )
+  TP.Print(instruct)
+  if StaticPopup_Show and StaticPopupDialogs then
+    StaticPopupDialogs["PACTBOARD_VERIFY"] = StaticPopupDialogs["PACTBOARD_VERIFY"]
+      or {
+        text = "%s",
+        button1 = OKAY,
+        hasEditBox = true,
+        editBoxWidth = 280,
+        timeout = 0,
+        whileDead = true,
+        hideOnEscape = true,
+        preferredIndex = 3,
+        OnShow = function(self)
+          local data = self.data
+          local box = self.editBox or (self.GetEditBox and self:GetEditBox())
+          if box and data then
+            box:SetText(data)
+            box:HighlightText()
+            box:SetFocus()
+          end
+        end,
+        EditBoxOnEnterPressed = function(self)
+          self:GetParent():Hide()
+        end,
+        EditBoxOnEscapePressed = function(self)
+          self:GetParent():Hide()
+        end,
+      }
+    StaticPopup_Show(
+      "PACTBOARD_VERIFY",
+      "Paste this in Discord verify:\n!pact " .. code,
+      nil,
+      "!pact " .. code
+    )
+  end
+  if CopyToClipboard then
+    CopyToClipboard("!pact " .. code)
+    TP.Print("Copied |cffffff00!pact " .. code .. "|r to clipboard.")
+  end
+  if TP.UI and TP.UI.Refresh then
+    TP.UI.Refresh()
+  end
+  return code
+end
+
+function TP.Discord.VerifyStatus()
+  local d = cfg()
+  d.verify = d.verify or {}
+  local me = TP.PlayerKey()
+  local short = me and TP.ShortName(me) or nil
+  if short and d.verify.linked and d.verify.linked[short] then
+    return "verified", d.verify.linked[short]
+  end
+  if d.verify.pendingCode and d.verify.pendingAt and (TP.Now() - d.verify.pendingAt) < 1800 then
+    return "pending", d.verify.pendingCode
+  end
+  return "none", nil
+end
+
+function TP.Discord.MarkLinked(characterShort, discordTag)
+  local d = cfg()
+  d.verify = d.verify or {}
+  d.verify.linked = d.verify.linked or {}
+  characterShort = tostring(characterShort or "")
+  if characterShort == "" then
+    return
+  end
+  d.verify.linked[characterShort] = {
+    at = TP.Now(),
+    discord = discordTag or "",
+  }
+  if d.verify.pendingKey and TP.ShortName(d.verify.pendingKey) == characterShort then
+    d.verify.pendingCode = nil
+    d.verify.pendingKey = nil
+  end
+end
+
 function TP.Discord.OnGuildChat(text, sender)
   local d = cfg()
   if not d.enabled or not d.mirrorGuild then

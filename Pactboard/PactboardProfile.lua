@@ -82,13 +82,14 @@ PactboardProfile = {
     tradePricedCompleted = 1,
   },
 
+  -- minDays = tenure gate (0 = off). Officers tune on Lead.
   ranks = {
-    { id = "recruit", name = "Hireling", minLifetime = 0, blizzardIndex = 9 },
-    { id = "member", name = "Bound", minLifetime = 25, blizzardIndex = 8 },
-    { id = "regular", name = "Blade", minLifetime = 75, blizzardIndex = 7 },
-    { id = "veteran", name = "Veteran", minLifetime = 150, blizzardIndex = 6 },
-    { id = "elite", name = "Elite", minLifetime = 300, blizzardIndex = 5 },
-    { id = "core", name = "Pactsworn", minLifetime = 500, blizzardIndex = 4 },
+    { id = "recruit", name = "Hireling", minLifetime = 0, minDays = 0, blizzardIndex = 9 },
+    { id = "member", name = "Bound", minLifetime = 25, minDays = 0, blizzardIndex = 8 },
+    { id = "regular", name = "Blade", minLifetime = 75, minDays = 0, blizzardIndex = 7 },
+    { id = "veteran", name = "Veteran", minLifetime = 150, minDays = 0, blizzardIndex = 6 },
+    { id = "elite", name = "Elite", minLifetime = 300, minDays = 0, blizzardIndex = 5 },
+    { id = "core", name = "Pactsworn", minLifetime = 500, minDays = 0, blizzardIndex = 4 },
   },
 
   autoSuggestPromotions = true,

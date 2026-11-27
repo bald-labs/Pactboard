@@ -2,7 +2,7 @@ Pactboard = Pactboard or {}
 local TP = Pactboard
 
 TP.ADDON_NAME = "Pactboard"
-TP.VERSION = "3.5.1"
+TP.VERSION = "3.6.0"
 
 BINDING_HEADER_PACTBOARD = "Pactboard"
 BINDING_NAME_PACTBOARD_TOGGLE = "Toggle Pactboard"
@@ -216,6 +216,7 @@ function TP.EnsureDB()
   local db = PactboardDB
   db.version = db.version or 3
   db.persons = db.persons or {}
+  db.members = db.members or {}
   db.crafts = db.crafts or {}
   db.trades = db.trades or {}
   db.contribution = db.contribution or {}
@@ -285,6 +286,9 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     end
     if TP.Roster and TP.Roster.Init then
       TP.Roster.Init()
+    end
+    if TP.Members and TP.Members.Init then
+      TP.Members.Init()
     end
     if TP.Atlas then
       TP.Atlas.EnsureSelf()
@@ -362,6 +366,24 @@ local function handleSlash(msg)
       TP.Atlas.OfficerVerify(main, alt)
     else
       TP.Print("Usage: /pact verify Main Alt  (or use Lead pickers)")
+    end
+    return
+  end
+  if cmd == "verify-discord" or cmd == "verifydiscord" or cmd == "dverify" then
+    if TP.Discord and TP.Discord.StartVerify then
+      TP.Discord.StartVerify()
+    end
+    return
+  end
+  if cmd == "tenure" then
+    local who, days = rest:match("^(%S+)%s+(%d+)$")
+    if who and days then
+      TP.Members.SetJoinedDaysAgo(who, tonumber(days))
+    elseif rest ~= "" then
+      local key = TP.NormalizeKey(rest) or rest
+      TP.Print(string.format("%s · %s · %s", TP.ShortName(key), TP.Members.FormatTenure(key), TP.Members.FormatOffline(key)))
+    else
+      TP.Print("Usage: /pact tenure Name [daysAgo] · or /pact tenure Name")
     end
     return
   end
@@ -579,7 +601,8 @@ local function handleSlash(msg)
   if cmd == "help" then
     TP.Print("/pact · /pact welcome|atlas|craft|trade|week|settings|lead|discord")
     TP.Print("/pact who Name · /pact find Specialty · /pact bonus Name 5 · /pact promote Name")
-    TP.Print("/pact verify Main Alt · /pact unlink Main Alt")
+    TP.Print("/pact verify Main Alt · /pact unlink Main Alt · /pact verify-discord")
+    TP.Print("/pact tenure Name [daysAgo]")
     TP.Print("/pact export [n|copy] · /pact copy · /pact digest · /pact bump · /pact sync · /pact purge")
     TP.Print("/pact bridge [test|webhook-url] · /pact flush — Discord companion")
     TP.Print("/pact version · With Pactboard open: keys 1–7 switch tabs")

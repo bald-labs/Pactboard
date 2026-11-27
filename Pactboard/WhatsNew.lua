@@ -6,6 +6,10 @@ TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
+  ["3.6.0"] = {
+    "Discord Verify button — paste !pact CODE in Discord; companion bot assigns Mercenary Pact / clears Pending Verify",
+    "Guild tenure + offline duration for officers · optional days-in-guild gates on ranks (Lead)",
+  },
   ["3.5.1"] = {
     "Fix: click outside a dropdown to close it (and Esc)",
     "Officers: unlink alts · clear officer notes · Decline pending as alt",

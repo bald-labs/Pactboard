@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.6.0
+- Discord character verify: in-addon button → `!pact CODE` in Discord; companion bot adds Mercenary Pact role, removes Pending Verify
+- Guild tenure tracking (first seen + officer-set days) and offline duration on Atlas/Week
+- Rank ladder supports optional `minDays` tenure gates (Lead: life | days columns) — leave 0 until you decide timing
+
 ## 3.5.1
 - Fix dropdowns: click outside (or Esc) closes the picker
 - Officers can unlink alts and clear officer notes (Atlas cards + Lead + `/pact unlink`)

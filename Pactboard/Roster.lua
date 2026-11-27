@@ -92,6 +92,14 @@ local function parseRosterRow(i)
 
   local key = fullKey(name)
   local short = normalizeName(name)
+  local offlineSec = nil
+  if not online and GetGuildRosterLastOnline then
+    local y, m, d, h = GetGuildRosterLastOnline(i)
+    if y ~= nil then
+      y, m, d, h = tonumber(y) or 0, tonumber(m) or 0, tonumber(d) or 0, tonumber(h) or 0
+      offlineSec = (((y * 12 + m) * 30 + d) * 24 + h) * 3600
+    end
+  end
   return {
     key = key,
     short = short,
@@ -101,6 +109,7 @@ local function parseRosterRow(i)
     class = classFile,
     rankName = a2,
     rankIndex = a3,
+    offlineSec = offlineSec,
   }
 end
 
@@ -114,6 +123,9 @@ local function rebuildCache()
       byKey[row.key] = row
       byShort[row.short:lower()] = row
       table.insert(out, row)
+      if TP.Members and TP.Members.IngestRosterRow then
+        TP.Members.IngestRosterRow(row)
+      end
     end
   end
   -- Player is always online to themselves even if roster lag says otherwise

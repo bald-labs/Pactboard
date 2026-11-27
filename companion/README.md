@@ -1,34 +1,55 @@
 # Pactboard Discord bridge
 
-WoW Forever addons **cannot** call Discord directly. Pactboard queues guild chat, crafts, and trades into `Pactboard.lua` SavedVariables. This companion reads that file and posts to a Discord webhook.
+WoW Forever addons **cannot** call Discord directly. Pactboard queues events into `Pactboard.lua` SavedVariables. This companion reads that file and:
 
-## Setup
+1. Posts guild / craft / trade lines to a **webhook**
+2. Optionally runs **character verify** with a Discord **bot** (assign Mercenary Pact, remove Pending Verify)
 
-1. In Discord: **Server settings → Integrations → Webhooks → New Webhook** (pick a `#guild-chat` or `#pactboard` channel) → Copy URL.
-2. Copy config:
-   ```bash
-   cp config.example.json config.json
-   ```
-3. Edit `config.json`:
-   - `webhookUrl` — paste the webhook
-   - `wowDir` — your Forever install (folder that contains `WTF`)
-4. Run while you play:
-   ```bash
-   node pactboard-bridge.mjs
-   ```
-5. In game: `/pact bridge test` then `/reload` — you should see a test embed in Discord.
+## Setup (webhook)
 
-You can also set the webhook in-game (officers): `/pact bridge <webhook-url>`. The companion prefers `config.json`, then the in-game value.
+1. Discord → **Server settings → Integrations → Webhooks → New Webhook** → Copy URL
+2. `cp config.example.json config.json`
+3. Set `webhookUrl` + `wowDir` (Forever folder that contains `WTF`)
+4. `node pactboard-bridge.mjs`
+5. In game: `/pact bridge test` then `/reload`
 
-Legacy `Haven.lua` / `HavenDB` files are still accepted if you have not logged in since the rename.
+## Character verify (bot)
+
+Players click **Verify Discord** in Pactboard (Settings / Welcome). That creates a one-time code. They paste `!pact CODE` in your verify channel. The companion bot then:
+
+- Adds the **Mercenary Pact** role (`memberRoleId`)
+- Removes the **Pending Verify** role (`pendingRoleId`)
+
+### Discord bot setup
+
+1. https://discord.com/developers/applications → New Application → Bot → Reset Token → copy into `botToken`
+2. OAuth2 → URL Generator → scopes: `bot` · permissions: **Manage Roles**, **Read Messages**, **Send Messages**, **Read Message History**
+3. Invite the bot to your server
+4. Enable **Server Members Intent** is not required for role PUT by user id from a message author
+5. Put the bot’s role **above** Mercenary Pact and Pending Verify in the role list
+6. Fill `config.json`:
+
+| Field | What |
+| --- | --- |
+| `guildId` | Server ID (Discord → Settings → Advanced → Developer Mode → right-click server → Copy ID) |
+| `verifyChannelId` | `#verify` channel ID |
+| `memberRoleId` | Mercenary Pact role ID |
+| `pendingRoleId` | Pending Verify role ID (optional but recommended) |
+
+### Player flow
+
+1. In game: **Settings → Verify Discord** (or `/pact verify-discord`)
+2. `/reload` (flushes the queue to disk for the companion)
+3. In Discord verify channel: `!pact ABC123`
+4. Bot replies and flips roles
 
 ## What gets posted
 
-| Source | Toggle (Welcome / `/pact bridge`) |
+| Source | Toggle |
 | --- | --- |
 | Guild chat | mirror guild |
-| Craft posts / claims | mirror craft |
-| Trade posts / claims | mirror trade |
-| Digests | mirror digest |
+| Craft / trade | mirror craft / trade |
+| Digests / alerts | mirror digest / alerts |
+| Verify starts | always when bridge enabled |
 
-**Already using Forever’s built-in guild↔Discord link?** Craft/trade lines that hit guild chat already appear there. Use this companion for a **dedicated** Pactboard channel, richer embeds, or if personal Discord linking isn’t what you want for readers.
+Legacy `Haven.lua` / `HavenDB` files are still accepted.

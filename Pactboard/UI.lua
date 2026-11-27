@@ -1318,7 +1318,28 @@ local function renderWelcome()
   end)
   openSet:Show()
   bump(32)
-  addText("Discord bridge, webhook, and toggles live on the Settings tab.", "GameFontDisableSmall", MUTED)
+  bump(6)
+  local vStatus = TP.Discord and TP.Discord.VerifyStatus and select(1, TP.Discord.VerifyStatus()) or "none"
+  local vBtn = btn(
+    "welcomeVerify",
+    vStatus == "verified" and "Discord ✓" or (vStatus == "pending" and "Code pending…" or "Verify Discord"),
+    140
+  )
+  vBtn:ClearAllPoints()
+  vBtn:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
+  vBtn:SetScript("OnClick", function()
+    if TP.Discord and TP.Discord.StartVerify then
+      TP.Discord.StartVerify()
+    end
+  end)
+  vBtn:Show()
+  bump(28)
+  addText(
+    "Verify links this character to Discord (companion bot assigns Mercenary Pact / clears Pending Verify).",
+    "GameFontDisableSmall",
+    MUTED
+  )
+  addText("Webhook toggles live on the Settings tab.", "GameFontDisableSmall", MUTED)
   TP.Welcome.MarkSeen()
   finish()
 end
@@ -1481,6 +1502,30 @@ local function renderSettings()
   end)
   defPick:Show()
   bump(32)
+  addText("Discord character verify", "GameFontNormal", GOLD)
+  local vStatus, vDetail = "none", nil
+  if TP.Discord and TP.Discord.VerifyStatus then
+    vStatus, vDetail = TP.Discord.VerifyStatus()
+  end
+  local vBody = "Click Verify, /reload, then paste !pact CODE in Discord #verify.\nCompanion bot assigns Mercenary Pact and removes Pending Verify."
+  if vStatus == "verified" then
+    vBody = "This character is marked verified in Pactboard."
+  elseif vStatus == "pending" then
+    vBody = "Pending code |cffffd100" .. tostring(vDetail) .. "|r — paste !pact " .. tostring(vDetail) .. " in Discord, after /reload."
+  end
+  addCard({
+    title = vStatus == "verified" and "Discord linked" or "Link this character",
+    body = vBody,
+    badge = vStatus == "verified" and "OK" or (vStatus == "pending" and "CODE" or "NEW"),
+    badgeColor = vStatus == "verified" and GOOD or WARN,
+    btn = vStatus == "verified" and "Re-verify" or "Verify Discord",
+    onClick = function()
+      if TP.Discord and TP.Discord.StartVerify then
+        TP.Discord.StartVerify()
+      end
+    end,
+  })
+
   addText("About", "GameFontNormal", GOLD)
   addCard({
     title = "Pactboard v" .. tostring(TP.VERSION or "?"),
@@ -1798,7 +1843,11 @@ local function renderAtlas()
             local cardOpts = {
               title = mainDot .. mainName .. " · " .. (prog.current and prog.current.name or "?"),
               body = body,
-              meta = prog.score .. " life" .. (isOnline and " · online" or " · offline"),
+              meta = prog.score
+                .. " life · "
+                .. ((TP.Members and TP.Members.FormatTenure and TP.Members.FormatTenure(row.main)) or "?")
+                .. " · "
+                .. (isOnline and "online" or ((TP.Members and TP.Members.FormatOffline and TP.Members.FormatOffline(row.main)) or "offline")),
               badge = badge,
               badgeColor = badgeColor,
               tipTitle = TP.ShortName(row.main),
@@ -2369,8 +2418,13 @@ local function renderWeek()
   addText("Contribution climbs the ladder.", "GameFontHighlight", CREAM)
   addRule()
 
-  local nextLine = selfProg.next
-      and string.format("Next %s · %d pts", selfProg.next.name, selfProg.next.minLifetime - selfProg.score)
+    local nextLine = selfProg.next
+      and string.format(
+        "Next %s · %d pts%s",
+        selfProg.next.name,
+        (selfProg.next.minLifetime or 0) - selfProg.score,
+        ((selfProg.next.minDays or 0) > 0 and (" · " .. tostring(selfProg.next.minDays) .. "d tenure")) or ""
+      )
     or "Top rank"
 
   local guildRankName = TP.Roster and TP.Roster.GuildRank and select(1, TP.Roster.GuildRank(TP.PlayerKey()))
@@ -2440,7 +2494,13 @@ local function renderWeek()
       local name = (TP.Roster and TP.Roster.Colored and TP.Roster.Colored(row.person)) or TP.ShortName(row.person)
       addCard({
         title = string.format("#%d  %s%s · %s", rank, dot, name, row.rankName),
-        body = string.format("Week %d · Life %d%s", row.week, row.life, isOn and " · online" or ""),
+        body = string.format(
+          "Week %d · Life %d · %s · %s",
+          row.week,
+          row.life,
+          (TP.Members and TP.Members.FormatTenure and TP.Members.FormatTenure(row.person)) or "?",
+          isOn and "online" or ((TP.Members and TP.Members.FormatOffline and TP.Members.FormatOffline(row.person)) or "offline")
+        ),
         pct = row.pct,
         badge = isOn and "ON" or nil,
         badgeColor = isOn and GOOD or nil,
@@ -2649,9 +2709,10 @@ local function renderLead()
     local gname = TP.Ranks.GuildRankName(r.blizzardIndex)
     addText(
       string.format(
-        "%s · life %d%s",
+        "%s · life %d · %dd%s",
         r.name,
         r.minLifetime or 0,
+        r.minDays or 0,
         gname and (" · guild: " .. gname) or " · guild: unmapped"
       ),
       "GameFontHighlightSmall",
@@ -2667,15 +2728,23 @@ local function renderLead()
     minEdit:SetPoint("LEFT", nameEdit, "RIGHT", 6, 0)
     minEdit:Show()
     minEdit.edit:SetText(tostring(r.minLifetime or 0))
+    local daysEdit = getEdit("rankdays_" .. rankId, 40)
+    daysEdit:ClearAllPoints()
+    daysEdit:SetPoint("LEFT", minEdit, "RIGHT", 6, 0)
+    daysEdit:Show()
+    daysEdit.edit:SetText(tostring(r.minDays or 0))
     local save = btn("sr_" .. rankId, "Save", 54)
     save:ClearAllPoints()
-    save:SetPoint("LEFT", minEdit, "RIGHT", 6, 0)
+    save:SetPoint("LEFT", daysEdit, "RIGHT", 6, 0)
     save:SetScript("OnClick", function()
       local newName = nameEdit.edit:GetText() or ""
       if newName ~= "" and newName ~= r.name then
         TP.Ranks.Rename(rankId, newName)
       end
       TP.Officers.SetRankMin(rankId, minEdit.edit:GetText())
+      if TP.Ranks.SetMinDays then
+        TP.Ranks.SetMinDays(rankId, daysEdit.edit:GetText())
+      end
     end)
     save:Show()
     local map = btn("rmap_" .. rankId, "Guild…", 64)
@@ -2804,6 +2873,61 @@ local function renderLead()
       })
     end
   end
+
+  addText("Guild tenure", "GameFontNormal", GOLD)
+  addText("Set how long someone has been in the guild (days). Used for rank time gates.", "GameFontDisableSmall", MUTED)
+  local tenWho = getPick("ten_who", 150, "Member…")
+  if not tenWho.value then
+    setPick("ten_who", nil, "Member…")
+  end
+  tenWho:ClearAllPoints()
+  tenWho:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
+  tenWho:SetScript("OnClick", function(self)
+    openPicker(self, "Member", rosterOptions(false), function(value, label)
+      if value ~= "" then
+        setPick("ten_who", value, label)
+      end
+    end)
+  end)
+  tenWho:Show()
+  local tenDays = getEdit("ten_days", 60)
+  tenDays:ClearAllPoints()
+  tenDays:SetPoint("LEFT", tenWho, "RIGHT", 8, 0)
+  tenDays:Show()
+  tenDays.edit:SetText("30")
+  local tenGo = btn("ten_go", "Set days", 80)
+  tenGo:ClearAllPoints()
+  tenGo:SetPoint("LEFT", tenDays, "RIGHT", 8, 0)
+  tenGo:SetScript("OnClick", function()
+    local who = picks.ten_who and picks.ten_who.value
+    if not who then
+      TP.Print("Pick a member.")
+      return
+    end
+    TP.Members.SetJoinedDaysAgo(who, tenDays.edit:GetText())
+  end)
+  tenGo:Show()
+  bump(28)
+  -- Quick glance: longest offline / newest
+  if TP.Members and TP.db and TP.db.members then
+    local rows = {}
+    for key, row in pairs(TP.db.members) do
+      table.insert(rows, key)
+    end
+    table.sort(rows, function(a, b)
+      return (TP.Members.TenureDays(a) or 0) > (TP.Members.TenureDays(b) or 0)
+    end)
+    local bits = {}
+    for i, key in ipairs(rows) do
+      if i > 5 then break end
+      local off = TP.Members.FormatOffline(key)
+      table.insert(bits, string.format("%s %s · %s", TP.ShortName(key), TP.Members.FormatTenure(key), off))
+    end
+    if #bits > 0 then
+      addText(table.concat(bits, "\n"), "GameFontDisableSmall", MUTED)
+    end
+  end
+  bump(8)
 
   addText("Verify pair", "GameFontNormal", GOLD)
   local mainPick = getPick("ov_main", 150, "Main…")

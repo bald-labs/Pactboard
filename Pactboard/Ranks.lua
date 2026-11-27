@@ -20,6 +20,7 @@ local function cloneDefaults()
       id = r.id,
       name = r.name,
       minLifetime = r.minLifetime or 0,
+      minDays = r.minDays or 0,
       blizzardIndex = r.blizzardIndex,
     })
   end
@@ -34,6 +35,10 @@ function TP.Ranks.EnsureLive()
   live.ranks = live.ranks or {}
   if #live.ranks == 0 then
     live.ranks = cloneDefaults()
+  end
+  for _, r in ipairs(live.ranks) do
+    r.minDays = tonumber(r.minDays) or 0
+    r.minLifetime = tonumber(r.minLifetime) or 0
   end
   return live.ranks
 end
@@ -53,6 +58,7 @@ local function profileRanks()
       id = r.id,
       name = r.name,
       minLifetime = r.minLifetime or 0,
+      minDays = r.minDays or 0,
       blizzardIndex = r.blizzardIndex,
     }
   end
@@ -176,6 +182,7 @@ function TP.Ranks.Add(name, minLifetime, blizzardIndex)
     id = uniqueId(name),
     name = name:sub(1, 40),
     minLifetime = minLifetime,
+    minDays = 0,
     blizzardIndex = blizzardIndex ~= nil and tonumber(blizzardIndex) or nil,
   }
   table.insert(ranks, rank)
@@ -407,29 +414,103 @@ function TP.Ranks.GetNext(score)
   return nil
 end
 
+function TP.Ranks.SetMinDays(rankId, minDays)
+  if not TP.CanManagePact or not TP.CanManagePact() then
+    TP.Print("Officers only.")
+    return false
+  end
+  minDays = math.max(0, tonumber(minDays) or 0)
+  for _, r in ipairs(TP.Ranks.EnsureLive()) do
+    if r.id == rankId then
+      r.minDays = minDays
+      TP.Print(string.format("%s · tenure gate %d day(s)", r.name, minDays))
+      touchAndBroadcast(r)
+      return true
+    end
+  end
+  TP.Print("Rank not found.")
+  return false
+end
+
+function TP.Ranks.MeetsRequirements(personKey, rank)
+  if not rank then
+    return false, "no rank"
+  end
+  personKey = TP.PersonKeyForPlayer(personKey)
+  local score = TP.DB.GetContribution(personKey)
+  if score < (rank.minLifetime or 0) then
+    return false, string.format("need %d lifetime (have %d)", rank.minLifetime or 0, score)
+  end
+  local needDays = tonumber(rank.minDays) or 0
+  if needDays > 0 then
+    local have = (TP.Members and TP.Members.TenureDays and TP.Members.TenureDays(personKey)) or 0
+    if have < needDays then
+      return false, string.format("need %dd in guild (have %dd)", needDays, have)
+    end
+  end
+  return true, nil
+end
+
+function TP.Ranks.GetForPerson(personKey)
+  personKey = TP.PersonKeyForPlayer(personKey)
+  local score = TP.DB.GetContribution(personKey)
+  local tenure = (TP.Members and TP.Members.TenureDays and TP.Members.TenureDays(personKey)) or 0
+  local ranks = profileRanks()
+  local earned = ranks[1]
+  for _, rank in ipairs(ranks) do
+    local lifeOk = score >= (rank.minLifetime or 0)
+    local daysOk = tenure >= (tonumber(rank.minDays) or 0)
+    if lifeOk and daysOk then
+      earned = rank
+    else
+      break
+    end
+  end
+  return earned
+end
+
 function TP.Ranks.Progress(personKey)
   personKey = TP.PersonKeyForPlayer(personKey)
   local score = TP.DB.GetContribution(personKey)
-  local current = TP.Ranks.GetForScore(score)
-  local nextRank = TP.Ranks.GetNext(score)
+  local tenureDays = (TP.Members and TP.Members.TenureDays and TP.Members.TenureDays(personKey)) or 0
+  local current = TP.Ranks.GetForPerson(personKey)
+  local ranks = profileRanks()
+  local nextRank = nil
+  if current then
+    for i, rank in ipairs(ranks) do
+      if rank.id == current.id and ranks[i + 1] then
+        nextRank = ranks[i + 1]
+        break
+      end
+    end
+  elseif ranks[1] then
+    nextRank = ranks[1]
+  end
   local into = 0
   local span = 1
   local pct = 1
+  local blockReason = nil
   if nextRank then
     local floor = current and current.minLifetime or 0
     local ceil = nextRank.minLifetime or floor
     span = math.max(1, ceil - floor)
     into = score - floor
     pct = math.max(0, math.min(1, into / span))
+    local ok, why = TP.Ranks.MeetsRequirements(personKey, nextRank)
+    if not ok then
+      blockReason = why
+    end
   end
   return {
     personKey = personKey,
     score = score,
+    tenureDays = tenureDays,
     current = current,
     next = nextRank,
     into = into,
     span = span,
     pct = pct,
+    blockReason = blockReason,
   }
 end
 
@@ -555,6 +636,11 @@ function TP.Ranks.PromoteToEarned(who)
   local rank = prog.current
   if not rank then
     TP.Print("No rank data.")
+    return false
+  end
+  local okReq, why = TP.Ranks.MeetsRequirements(personKey, rank)
+  if not okReq then
+    TP.Print("Not eligible yet: " .. tostring(why))
     return false
   end
 

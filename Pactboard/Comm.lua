@@ -324,11 +324,24 @@ function TP.Comm.BroadcastRankUpsert(rank)
   end
   send(
     string.format(
-      "RANKDEF;%s;%s;%d;%s",
+      "RANKDEF;%s;%s;%d;%s;%d",
       rank.id,
       enc(rank.name),
       tonumber(rank.minLifetime) or 0,
-      rank.blizzardIndex ~= nil and tostring(rank.blizzardIndex) or "-"
+      rank.blizzardIndex ~= nil and tostring(rank.blizzardIndex) or "-",
+      tonumber(rank.minDays) or 0
+    )
+  )
+end
+
+function TP.Comm.BroadcastMemberMeta(personKey, row)
+  row = row or {}
+  send(
+    string.format(
+      "MEMBER;%s;%d;%d",
+      personKey,
+      tonumber(row.joinedAt) or 0,
+      tonumber(row.firstSeen) or 0
     )
   )
 end
@@ -648,7 +661,7 @@ function TP.Comm.OnAddonMessage(prefix, message, channel, sender)
       found.blizzardIndex = tonumber(d)
     end
     table.sort(live.ranks, function(x, y)
-      return (x.minLifetime or 0) < (y.minLife or 0)
+      return (x.minLifetime or 0) < (y.minLifetime or 0)
     end)
     if TP.UI then
       TP.UI.Refresh()
@@ -716,6 +729,13 @@ function TP.Comm.OnAddonMessage(prefix, message, channel, sender)
         data.verified[b] = nil
       end
       data._updated = TP.Now()
+    end
+    if TP.UI then
+      TP.UI.Refresh()
+    end
+  elseif kind == "MEMBER" and a then
+    if TP.Members and TP.Members.ApplyRemote then
+      TP.Members.ApplyRemote(a, b, c)
     end
     if TP.UI then
       TP.UI.Refresh()

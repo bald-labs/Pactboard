@@ -4,5 +4,12 @@
   "savedVariablesPath": "",
   "pollMs": 2000,
   "dryRun": false,
-  "username": "Pactboard"
+  "username": "Pactboard",
+
+  "botToken": "",
+  "guildId": "",
+  "verifyChannelId": "",
+  "memberRoleId": "",
+  "pendingRoleId": "",
+  "verifyPrefix": "!pact"
 }
