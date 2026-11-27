@@ -240,7 +240,7 @@ export default function App() {
             </h1>
             <p className="mt-1 max-w-xl text-ink-dim">{PROFILE.tagline}</p>
             <p className="mt-2 text-xs text-ink-mute">
-              Web preview · Pactboard 3.1 · pins, online Atlas, Pact ranks
+              Web preview · Pactboard 3.2 · Your Desk, tab counts, stale filters
             </p>
           </div>
         </div>
@@ -569,14 +569,47 @@ export default function App() {
             <div className="rounded-lg border border-gold/30 bg-panel-2 px-3 py-3 text-sm text-ink-dim">
               <span className="font-semibold text-gold-soft">At a glance</span>
               {" — "}
-              {openCrafts} open crafts · {openTrades} open trades · {PENDING_ALTS.length}{" "}
-              alt confirms waiting
+              {openCrafts} open crafts · {openTrades} open trades ·{" "}
+              {crafts.filter((c) => c.pinned).length + trades.filter((t) => t.pinned).length}{" "}
+              pinned · {PENDING_ALTS.length} alt confirms waiting
+            </div>
+            <div className="rounded-lg border border-line bg-panel-2 px-3 py-3 text-sm text-ink-dim">
+              <span className="font-semibold text-gold-soft">Your desk</span>
+              {" — "}
+              {
+                crafts.filter((c) => c.requester === "You" && c.status === "open").length
+              }{" "}
+              of your crafts open ·{" "}
+              {
+                trades.filter((t) => t.seller === "You" && t.status === "open").length
+              }{" "}
+              of your trades ·{" "}
+              {
+                crafts.filter(
+                  (c) =>
+                    c.status === "claimed" &&
+                    (c.requester === "You" || c.crafter === "You"),
+                ).length
+              }{" "}
+              claims involving you
+              <div className="mt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCraftFilter("mine");
+                    setTab("craft");
+                  }}
+                  className="rounded-md border border-gold/40 px-3 py-1.5 text-sm text-gold-soft hover:bg-gold/10"
+                >
+                  My posts
+                </button>
+              </div>
             </div>
             <div className="flex flex-wrap gap-2">
               {(
                 [
-                  ["craft", "Craft board"],
-                  ["trade", "Trade board"],
+                  ["craft", `Craft (${openCrafts})`],
+                  ["trade", `Trade (${openTrades})`],
                   ["atlas", "Atlas"],
                   ["week", "Week"],
                 ] as const

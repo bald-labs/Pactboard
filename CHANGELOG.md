@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.2.0
+- Welcome **Your Desk** (my posts / claims / stale shortcuts) + officer digest button
+- Tab labels show open Craft/Trade counts and pending Atlas confirms
+- Minimap tooltip shows live board glance
+- Craft/Trade filters: Pinned + Stale
+- Compact cards, remember last tab, optional jump-to-board on claim (off by default)
+- Week standings: online dots + Whisper
+
 ## 3.1.0
 - Pin / unpin crafts and trades (poster or officer); pinned sync over guild messages
 - Atlas online/offline indicators, Online/Offline filter, Whisper from roster cards

@@ -6,6 +6,13 @@ TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
+  ["3.2.0"] = {
+    "Your Desk on Welcome — my posts, claims, stale shortcuts",
+    "Tab counts (Craft/Trade/Atlas) · minimap tooltip with board glance",
+    "Pinned + Stale filters · compact cards · remember last tab",
+    "Claim alerts toast without yanking you into the board (optional jump)",
+    "Week standings show online + Whisper",
+  },
   ["3.1.0"] = {
     "Pin crafts & trades to the top (poster or officer) — syncs to the guild",
     "Atlas: online/offline dots + Online filter; Whisper from cards",

@@ -703,7 +703,9 @@ local function addCard(opts)
     row._pct = nil
   end
 
-  local h = 16 + row.title:GetStringHeight() + 5 + math.max(row.body:GetStringHeight(), 8) + barH + 24
+  local compact = TP.Settings and TP.Settings.Get("compactCards")
+  local pad = compact and 14 or 24
+  local h = 16 + row.title:GetStringHeight() + 5 + math.max(row.body:GetStringHeight(), 8) + barH + pad
   row:SetHeight(h)
   if opts.pct ~= nil then
     row:SetScript("OnSizeChanged", function(self)
@@ -820,10 +822,60 @@ local function rosterOptions(excludeSelf)
   return opts
 end
 
+local function boardGlance()
+  local openC, openT, staleN, pinnedN = 0, 0, 0, 0
+  local myOpen, myClaimed, myTrades = 0, 0, 0
+  local me = TP.PlayerKey()
+  for _, c in ipairs((TP.Craft and TP.Craft.List and TP.Craft.List()) or {}) do
+    if c.status == "open" then
+      openC = openC + 1
+      if c.requester == me then
+        myOpen = myOpen + 1
+      end
+    end
+    if c.status == "claimed" and (c.requester == me or c.crafter == me) then
+      myClaimed = myClaimed + 1
+    end
+    if c.pinned then
+      pinnedN = pinnedN + 1
+    end
+    if TP.Util and TP.Util.IsStale(c.created, c.status) then
+      staleN = staleN + 1
+    end
+  end
+  for _, t in ipairs((TP.Trade and TP.Trade.List and TP.Trade.List()) or {}) do
+    if t.status == "open" then
+      openT = openT + 1
+      if t.seller == me then
+        myTrades = myTrades + 1
+      end
+    end
+    if t.status == "claimed" and (t.seller == me or t.buyer == me) then
+      myClaimed = myClaimed + 1
+    end
+    if t.pinned then
+      pinnedN = pinnedN + 1
+    end
+    if TP.Util and TP.Util.IsStale(t.created, t.status) then
+      staleN = staleN + 1
+    end
+  end
+  return {
+    openC = openC,
+    openT = openT,
+    staleN = staleN,
+    pinnedN = pinnedN,
+    myOpen = myOpen,
+    myClaimed = myClaimed,
+    myTrades = myTrades,
+  }
+end
+
 local function refreshTabs()
   if not tabButtons then
     return
   end
+  local g = boardGlance()
   for id, b in pairs(tabButtons) do
     local on = id == activeTab
     if id == "lead" and not (TP.CanManagePact and TP.CanManagePact()) then
@@ -831,6 +883,18 @@ local function refreshTabs()
     else
       b:Show()
     end
+    local label = TAB_LABELS[id] or id
+    if id == "craft" and g.openC > 0 then
+      label = string.format("Craft (%d)", g.openC)
+    elseif id == "trade" and g.openT > 0 then
+      label = string.format("Trade (%d)", g.openT)
+    elseif id == "atlas" then
+      local pending = #(TP.Atlas and TP.Atlas.PendingForMe and TP.Atlas.PendingForMe() or {})
+      if pending > 0 then
+        label = string.format("Atlas (%d)", pending)
+      end
+    end
+    b:SetText(label)
     local fs = b.GetFontString and b:GetFontString()
     if on then
       if fs then
@@ -838,9 +902,6 @@ local function refreshTabs()
       end
       if b.underline then
         b.underline:Show()
-      end
-      if b.Disable then
-        -- keep enabled; visual via underline only
       end
     else
       if fs then
@@ -878,10 +939,12 @@ local function addFilterRow(key, labels)
   addText("Show", "GameFontDisableSmall", MUTED)
   local x = 12
   local rowY = y()
+  local bw = (#labels > 4) and 68 or 78
+  local step = bw + 4
   for _, item in ipairs(labels) do
     local id, label = item[1], item[2]
     local active = filters[key] == id
-    local b = btn("filt_" .. key .. "_" .. id, active and ("> " .. label) or label, 78)
+    local b = btn("filt_" .. key .. "_" .. id, active and ("> " .. label) or label, bw)
     b:ClearAllPoints()
     b:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", x, rowY)
     b:SetScript("OnClick", function()
@@ -889,7 +952,7 @@ local function addFilterRow(key, labels)
       TP.UI.Refresh()
     end)
     b:Show()
-    x = x + 82
+    x = x + step
   end
   bump(30)
   local qKey = key .. "Query"
@@ -1003,6 +1066,10 @@ local function passesFilter(kind, entry, me)
     end
   elseif f == "active" then
     ok = entry.status == "open" or entry.status == "claimed"
+  elseif f == "stale" then
+    ok = TP.Util and TP.Util.IsStale(entry.created, entry.status)
+  elseif f == "pinned" then
+    ok = entry.pinned and true or false
   end
   if not ok then
     return false
@@ -1024,25 +1091,43 @@ local function renderWelcome()
   addText((p.guildName or "Mercenary Pact") .. " — crafts, trades, alts, ranks.", "GameFontHighlight", CREAM)
   addRule()
 
-  -- Quick stats strip
-  local openCrafts, openTrades = 0, 0
-  for _, c in ipairs(TP.Craft.List() or {}) do
-    if c.status == "open" then openCrafts = openCrafts + 1 end
-  end
-  for _, t in ipairs(TP.Trade.List() or {}) do
-    if t.status == "open" then openTrades = openTrades + 1 end
-  end
+  local g = boardGlance()
   local pendingAlts = #(TP.Atlas.PendingForMe() or {})
   addCard({
     title = "At a glance",
     body = string.format(
-      "%d open crafts  ·  %d open trades  ·  %d alt confirms waiting",
-      openCrafts,
-      openTrades,
+      "%d open crafts  ·  %d open trades  ·  %d pinned  ·  %d stale\n%d alt confirms waiting",
+      g.openC,
+      g.openT,
+      g.pinnedN,
+      g.staleN,
       pendingAlts
     ),
     badge = "LIVE",
     badgeColor = GOLD,
+  })
+
+  addCard({
+    title = "Your desk",
+    body = string.format(
+      "%d of your craft requests open  ·  %d of your trades open\n%d claimed items involving you",
+      g.myOpen,
+      g.myTrades,
+      g.myClaimed
+    ),
+    badge = (g.myClaimed > 0 and "ACTION") or (g.myOpen + g.myTrades > 0 and "YOURS") or "OK",
+    badgeColor = g.myClaimed > 0 and WARN or (g.myOpen + g.myTrades > 0 and GOLD or GOOD),
+    btn = g.myClaimed > 0 and "My claims" or "My posts",
+    onClick = function()
+      filters.craft = "mine"
+      filters.trade = "mine"
+      TP.UI.ShowTab(g.myTrades > g.myOpen and "trade" or "craft")
+    end,
+    btn2 = g.staleN > 0 and "Stale" or nil,
+    onClick2 = g.staleN > 0 and function()
+      filters.craft = "stale"
+      TP.UI.ShowTab("craft")
+    end or nil,
   })
 
   bump(2)
@@ -1066,6 +1151,25 @@ local function renderWelcome()
     jx = jx + j[4] + 8
   end
   bump(30)
+  if TP.IsOfficer() or (TP.CanManagePact and TP.CanManagePact()) then
+    local dig = btn("welcomeDigest", "Post digest", 110)
+    dig:ClearAllPoints()
+    dig:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+    dig:SetScript("OnClick", function()
+      TP.Week.Digest()
+    end)
+    dig:Show()
+    if g.staleN > 0 then
+      local purge = btn("welcomePurgeHint", "Purge stale…", 110)
+      purge:ClearAllPoints()
+      purge:SetPoint("LEFT", dig, "RIGHT", 8, 0)
+      purge:SetScript("OnClick", function()
+        TP.UI.ShowTab("lead")
+      end)
+      purge:Show()
+    end
+    bump(30)
+  end
 
   local events = TP.Week.Events()
   if #events > 0 then
@@ -1197,8 +1301,11 @@ local function renderWelcome()
 
   toggleSetting("announceGuild", "set_announce", "Guild announce: ON", "Guild announce: OFF", 200)
   toggleSetting("showMinimap", "set_mini", "Minimap button: ON", "Minimap button: OFF", 200)
+  toggleSetting("compactCards", "set_compact", "Compact cards: ON", "Compact cards: OFF", 180)
+  toggleSetting("rememberLastTab", "set_lasttab", "Remember last tab: ON", "Remember last tab: OFF", 210)
   toggleSetting("alertSound", "set_sound", "Claim sound: ON", "Claim sound: OFF", 180)
   toggleSetting("alertToast", "set_toast", "Claim toast: ON", "Claim toast: OFF", 180)
+  toggleSetting("alertJump", "set_jump", "Jump to board on claim: ON", "Jump to board on claim: OFF", 230)
 
   local staleDays = TP.Util and TP.Util.StaleDays() or 7
   local staleBtn = btn("set_stale", "Stale after: " .. staleDays .. "d", 160)
@@ -1661,6 +1768,8 @@ local function renderCraft()
     { "open", "Open" },
     { "active", "Active" },
     { "mine", "Mine" },
+    { "pinned", "Pinned" },
+    { "stale", "Stale" },
     { "all", "All" },
   })
 
@@ -1893,6 +2002,8 @@ local function renderTrade()
     { "open", "Open" },
     { "active", "Active" },
     { "mine", "Mine" },
+    { "pinned", "Pinned" },
+    { "stale", "Stale" },
     { "all", "All" },
   })
 
@@ -2083,6 +2194,7 @@ local function renderWeek()
 
   addText("Standings", "GameFontNormal", GOLD)
   local scores = TP.Week.Scores()
+  local onlineMap = (TP.Roster and TP.Roster.OnlineMap and TP.Roster.OnlineMap()) or {}
   if #scores == 0 then
     addCard({ title = "Quiet", body = "Complete crafts and trades to climb." })
   else
@@ -2092,10 +2204,19 @@ local function renderWeek()
       if rank > 10 then
         break
       end
+      local isOn = onlineMap[row.person] or onlineMap[TP.ShortName(row.person)]
+      local dot = (TP.Roster and TP.Roster.OnlineDot and TP.Roster.OnlineDot(row.person, onlineMap)) or ""
+      local name = (TP.Roster and TP.Roster.Colored and TP.Roster.Colored(row.person)) or TP.ShortName(row.person)
       addCard({
-        title = string.format("#%d  %s · %s", rank, TP.ShortName(row.person), row.rankName),
-        body = string.format("Week %d · Life %d", row.week, row.life),
+        title = string.format("#%d  %s%s · %s", rank, dot, name, row.rankName),
+        body = string.format("Week %d · Life %d%s", row.week, row.life, isOn and " · online" or ""),
         pct = row.pct,
+        badge = isOn and "ON" or nil,
+        badgeColor = isOn and GOOD or nil,
+        btn = "Whisper",
+        onClick = function()
+          TP.Roster.Whisper(row.person)
+        end,
       })
     end
   end
@@ -2556,6 +2677,12 @@ local function setTab(tab)
     tab = "welcome"
   end
   activeTab = tab
+  if TP.EnsureDB then
+    TP.EnsureDB()
+    if TP.db and TP.db.settings then
+      TP.db.settings.lastTab = tab
+    end
+  end
   paintHeader()
   if renderers[tab] then
     safe(renderers[tab])
@@ -2596,7 +2723,10 @@ function TP.UI.Toggle()
   else
     frame:Show()
     local def = (TP.Settings and TP.Settings.Get("defaultTab")) or "welcome"
-    setTab(activeTab or def)
+    local remember = not TP.Settings or TP.Settings.Get("rememberLastTab") ~= false
+    local last = remember and TP.Settings and TP.Settings.Get("lastTab")
+    local tab = activeTab or last or def
+    setTab(tab)
   end
 end
 
@@ -2857,6 +2987,21 @@ function TP.UI.Init()
     mini:SetScript("OnEnter", function(self)
       GameTooltip:SetOwner(self, "ANCHOR_LEFT")
       GameTooltip:AddLine("Pactboard", 1, 0.82, 0.22)
+      local glance = boardGlance()
+      GameTooltip:AddLine(
+        string.format(
+          "%d crafts · %d trades open · %d pinned",
+          glance.openC,
+          glance.openT,
+          glance.pinnedN
+        ),
+        0.93,
+        0.90,
+        0.84
+      )
+      if glance.myClaimed > 0 then
+        GameTooltip:AddLine(string.format("%d claims involving you", glance.myClaimed), 0.95, 0.70, 0.25)
+      end
       GameTooltip:AddLine("Drag to move · Left /pact · Right Welcome", 0.8, 0.8, 0.8)
       GameTooltip:Show()
     end)

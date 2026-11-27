@@ -2,7 +2,7 @@ Pactboard = Pactboard or {}
 local TP = Pactboard
 
 TP.ADDON_NAME = "Pactboard"
-TP.VERSION = "3.1.0"
+TP.VERSION = "3.2.0"
 
 BINDING_HEADER_PACTBOARD = "Pactboard"
 BINDING_NAME_PACTBOARD_TOGGLE = "Toggle Pactboard"
@@ -183,6 +183,15 @@ function TP.EnsureDB()
   end
   if db.settings.defaultTab == nil then
     db.settings.defaultTab = "welcome"
+  end
+  if db.settings.rememberLastTab == nil then
+    db.settings.rememberLastTab = true
+  end
+  if db.settings.alertJump == nil then
+    db.settings.alertJump = false
+  end
+  if db.settings.compactCards == nil then
+    db.settings.compactCards = false
   end
   db._seq = db._seq or 0
 

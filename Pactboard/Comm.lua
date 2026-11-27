@@ -425,8 +425,11 @@ function TP.Comm.OnAddonMessage(prefix, message, channel, sender)
       if TP.Discord and TP.Discord.Alert then
         TP.Discord.Alert(what, c or "?", d)
       end
-      if TP.UI and TP.UI.ShowTab then
+      -- Optional jump into the board (off by default — toast is enough)
+      if TP.Settings and TP.Settings.Get("alertJump") and TP.UI and TP.UI.ShowTab then
         TP.UI.ShowTab(what == "trade" and "trade" or "craft")
+      elseif TP.UI and TP.UI.Refresh then
+        TP.UI.Refresh()
       end
     end
   elseif kind == "SYNCREQ" then
