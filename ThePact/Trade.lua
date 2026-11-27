@@ -27,7 +27,7 @@ function TP.Trade.Post(item, price, note)
   }
   table.insert(TP.db.trades, 1, entry)
   TP.Print("Listed: " .. entry.item .. " (" .. entry.price .. ")")
-  if TP.Comm then TP.Comm.BroadcastTrade() end
+  if TP.Comm then TP.Comm.BroadcastTrade(entry) end
   if TP.UI then TP.UI.Refresh() end
 end
 
@@ -42,7 +42,7 @@ function TP.Trade.Claim(id)
       t.status = "claimed"
       t.buyer = TP.PlayerKey()
       TP.Print("Claimed: " .. t.item)
-      if TP.Comm then TP.Comm.BroadcastTrade() end
+      if TP.Comm then TP.Comm.BroadcastTrade(t) end
       if TP.UI then TP.UI.Refresh() end
       return
     end
@@ -76,7 +76,7 @@ function TP.Trade.Complete(id)
         id = t.id,
       })
       TP.Print(string.format("Trade done: %s (+%d to %s)", t.item, pts, TP.ShortName(TP.PersonKeyForPlayer(t.seller))))
-      if TP.Comm then TP.Comm.BroadcastTrade() end
+      if TP.Comm then TP.Comm.BroadcastTrade(t) end
       if TP.UI then TP.UI.Refresh() end
       return
     end
@@ -95,6 +95,9 @@ function TP.Trade.Cancel(id)
       end
       table.remove(TP.db.trades, i)
       TP.Print("Listing removed.")
+      if TP.Comm and TP.Comm.BroadcastTradeDel then
+        TP.Comm.BroadcastTradeDel(id)
+      end
       if TP.UI then TP.UI.Refresh() end
       return
     end

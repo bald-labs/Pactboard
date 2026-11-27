@@ -44,12 +44,66 @@ function TP.Comm.BroadcastRankPromote(personKey, rankId)
   send(string.format("RANK;%s;%s", personKey, rankId))
 end
 
-function TP.Comm.BroadcastCraft()
-  send("REFRESH;craft")
+local function upsertById(list, entry, maxKeep)
+  maxKeep = maxKeep or 40
+  for i, existing in ipairs(list) do
+    if existing.id == entry.id then
+      list[i] = entry
+      return
+    end
+  end
+  table.insert(list, 1, entry)
+  while #list > maxKeep do
+    table.remove(list)
+  end
 end
 
-function TP.Comm.BroadcastTrade()
-  send("REFRESH;trade")
+function TP.Comm.BroadcastCraft(entry)
+  if entry then
+    send(
+      string.format(
+        "CRAFT;%s;%s;%s;%s;%d;%d;%s;%s",
+        entry.id,
+        entry.status or "open",
+        entry.requester or "",
+        entry.crafter or "-",
+        entry.matsReady and 1 or 0,
+        entry.created or TP.Now(),
+        enc(entry.item),
+        enc(entry.note)
+      )
+    )
+  else
+    send("REFRESH;craft")
+  end
+end
+
+function TP.Comm.BroadcastTrade(entry)
+  if entry then
+    send(
+      string.format(
+        "TRADE;%s;%s;%s;%s;%s;%d;%s;%s",
+        entry.id,
+        entry.status or "open",
+        entry.seller or "",
+        entry.buyer or "-",
+        enc(entry.price),
+        entry.created or TP.Now(),
+        enc(entry.item),
+        enc(entry.note)
+      )
+    )
+  else
+    send("REFRESH;trade")
+  end
+end
+
+function TP.Comm.BroadcastCraftDel(id)
+  send("CRAFTDEL;" .. tostring(id))
+end
+
+function TP.Comm.BroadcastTradeDel(id)
+  send("TRADEDEL;" .. tostring(id))
 end
 
 function TP.Comm.BroadcastProfileField(key, value)
@@ -90,10 +144,66 @@ function TP.Comm.OnAddonMessage(prefix, message, channel, sender)
     return
   end
 
-  local kind, a, b, c, d = strsplit(";", message)
+  local kind, a, b, c, d, e, f, g, h = strsplit(";", message)
   TP.EnsureDB()
 
-  if kind == "CONTRIB" and a and b then
+  if kind == "CRAFT" and a and b then
+    local entry = {
+      id = a,
+      status = b,
+      requester = c,
+      crafter = (d and d ~= "-") and d or nil,
+      matsReady = (tonumber(e) or 0) == 1,
+      created = tonumber(f) or TP.Now(),
+      item = g or "?",
+      note = h or "",
+    }
+    if entry.status == "done" then
+      entry.doneAt = TP.Now()
+    end
+    upsertById(TP.db.crafts, entry)
+    if TP.UI then
+      TP.UI.Refresh()
+    end
+  elseif kind == "TRADE" and a and b then
+    local entry = {
+      id = a,
+      status = b,
+      seller = c,
+      buyer = (d and d ~= "-") and d or nil,
+      price = e or "",
+      created = tonumber(f) or TP.Now(),
+      item = g or "?",
+      note = h or "",
+    }
+    if entry.status == "done" then
+      entry.doneAt = TP.Now()
+    end
+    upsertById(TP.db.trades, entry)
+    if TP.UI then
+      TP.UI.Refresh()
+    end
+  elseif kind == "CRAFTDEL" and a then
+    for i, row in ipairs(TP.db.crafts) do
+      if row.id == a then
+        table.remove(TP.db.crafts, i)
+        break
+      end
+    end
+    if TP.UI then
+      TP.UI.Refresh()
+    end
+  elseif kind == "TRADEDEL" and a then
+    for i, row in ipairs(TP.db.trades) do
+      if row.id == a then
+        table.remove(TP.db.trades, i)
+        break
+      end
+    end
+    if TP.UI then
+      TP.UI.Refresh()
+    end
+  elseif kind == "CONTRIB" and a and b then
     local personKey = a
     local lifetime = tonumber(b) or 0
     local delta = tonumber(c) or 0

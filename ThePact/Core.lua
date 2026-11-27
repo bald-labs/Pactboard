@@ -2,7 +2,7 @@ ThePact = ThePact or {}
 local TP = ThePact
 
 TP.ADDON_NAME = "ThePact"
-TP.VERSION = "1.4.1"
+TP.VERSION = "1.4.2"
 TP.PREFIX = "ThePact2"
 
 -- After() works even if C_Timer is missing on very old clients.

@@ -26,7 +26,7 @@ function TP.Craft.Post(item, matsReady, note)
   }
   table.insert(TP.db.crafts, 1, entry)
   TP.Print("Craft requested: " .. entry.item)
-  if TP.Comm then TP.Comm.BroadcastCraft() end
+  if TP.Comm then TP.Comm.BroadcastCraft(entry) end
   if TP.UI then TP.UI.Refresh() end
 end
 
@@ -37,7 +37,7 @@ function TP.Craft.Claim(id)
       c.status = "claimed"
       c.crafter = TP.PlayerKey()
       TP.Print("Claimed craft: " .. c.item)
-      if TP.Comm then TP.Comm.BroadcastCraft() end
+      if TP.Comm then TP.Comm.BroadcastCraft(c) end
       if TP.UI then TP.UI.Refresh() end
       return
     end
@@ -67,7 +67,7 @@ function TP.Craft.Complete(id)
       end
       TP.DB.AddContribution(actor, pts, "craftFulfilled", { item = c.item, id = c.id })
       TP.Print(string.format("Craft done: %s (+%d contribution to %s)", c.item, pts, TP.ShortName(TP.PersonKeyForPlayer(actor))))
-      if TP.Comm then TP.Comm.BroadcastCraft() end
+      if TP.Comm then TP.Comm.BroadcastCraft(c) end
       if TP.UI then TP.UI.Refresh() end
       return
     end
@@ -86,6 +86,9 @@ function TP.Craft.Cancel(id)
       end
       table.remove(TP.db.crafts, i)
       TP.Print("Craft request removed.")
+      if TP.Comm and TP.Comm.BroadcastCraftDel then
+        TP.Comm.BroadcastCraftDel(id)
+      end
       if TP.UI then TP.UI.Refresh() end
       return
     end

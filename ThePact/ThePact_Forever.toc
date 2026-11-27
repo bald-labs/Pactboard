@@ -2,7 +2,7 @@
 ## Title: |cffffd100The Pact|r
 ## Notes: Mercenary Pact guild desk for WoW Forever — alts, crafts, trades, ranks, officer tools. /thepact
 ## Author: Mercenary Pact
-## Version: 1.4.1
+## Version: 1.4.2
 ## SavedVariables: ThePactDB
 ## DefaultState: enabled
 ## Category: Guild

@@ -585,13 +585,19 @@ local function renderCraft()
   bump(4)
 
   local any = false
+  local me = TP.PlayerKey()
   for _, c in ipairs(TP.Craft.List()) do
     if c.status ~= "done" or (c.doneAt and (TP.Now() - c.doneAt) < 86400) then
       any = true
-      local label, handler
+      local label, handler, label2, handler2
       if c.status == "open" then
         label, handler = "Claim", function()
           TP.Craft.Claim(c.id)
+        end
+        if c.requester == me or (TP.IsOfficer and TP.IsOfficer()) then
+          label2, handler2 = "Cancel", function()
+            TP.Craft.Cancel(c.id)
+          end
         end
       elseif c.status == "claimed" then
         label, handler = "Done", function()
@@ -599,18 +605,22 @@ local function renderCraft()
         end
       end
       local bc = c.status == "open" and GOOD or (c.status == "claimed" and WARN or MUTED)
+      local noteBit = (c.note and c.note ~= "") and ("\n" .. c.note) or ""
       addCard({
         title = c.item,
         body = string.format(
-          "%s%s",
+          "%s%s%s",
           TP.ShortName(c.requester),
-          c.crafter and ("  >  " .. TP.ShortName(c.crafter)) or ""
+          c.crafter and ("  >  " .. TP.ShortName(c.crafter)) or "",
+          noteBit
         ),
         meta = c.matsReady and "Mats ready" or "Mats TBD",
         badge = string.upper(c.status),
         badgeColor = bc,
         btn = label,
         onClick = handler,
+        btn2 = label2,
+        onClick2 = handler2,
       })
     end
   end
@@ -660,31 +670,47 @@ local function renderTrade()
   bump(4)
 
   local any = false
+  local me = TP.PlayerKey()
   for _, t in ipairs(TP.Trade.List()) do
     if t.status ~= "done" or (t.doneAt and (TP.Now() - t.doneAt) < 86400) then
       any = true
-      local label, handler
+      local label, handler, label2, handler2
       if t.status == "open" then
-        label, handler = "Claim", function()
-          TP.Trade.Claim(t.id)
+        if t.seller ~= me then
+          label, handler = "Claim", function()
+            TP.Trade.Claim(t.id)
+          end
+        end
+        if t.seller == me or (TP.IsOfficer and TP.IsOfficer()) then
+          label2, handler2 = "Cancel", function()
+            TP.Trade.Cancel(t.id)
+          end
+          if not label then
+            label, handler = label2, handler2
+            label2, handler2 = nil, nil
+          end
         end
       elseif t.status == "claimed" then
         label, handler = "Done", function()
           TP.Trade.Complete(t.id)
         end
       end
+      local noteBit = (t.note and t.note ~= "") and ("\n" .. t.note) or ""
       addCard({
         title = t.item,
         body = string.format(
-          "%s%s",
+          "%s%s%s",
           TP.ShortName(t.seller),
-          t.buyer and ("  >  " .. TP.ShortName(t.buyer)) or ""
+          t.buyer and ("  >  " .. TP.ShortName(t.buyer)) or "",
+          noteBit
         ),
         meta = t.price,
         badge = string.upper(t.status),
         badgeColor = t.status == "open" and GOOD or WARN,
         btn = label,
         onClick = handler,
+        btn2 = label2,
+        onClick2 = handler2,
       })
     end
   end

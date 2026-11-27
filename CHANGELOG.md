@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.2
+- Craft/Trade boards sync over guild addon messages (post/claim/done/cancel)
+- Cancel buttons on your open crafts and trades
+
 ## 1.4.1
 - Custom black/gold chrome (tabs, buttons, badges) — no default red UIPanel look
 - Gold header rail, section rules, denser cards
