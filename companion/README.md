@@ -26,11 +26,12 @@ Every member with Pactboard can verify — **no `wowDir` required** for verify.
 | `pendingRoleId` | Pending Verify role ID |
 | `verifySecret` | Same string as in-game (**Lead → Discord verify secret**). Default `MercPactVerify` |
 
-3. Run and leave running:
+3. Run and leave running (Node.js **22+** recommended so the bot shows Online):
    ```bash
    node pactboard-bridge.mjs
    ```
-   You should see `verify bot: ON`.
+   You should see `verify bot: ON`, `token OK`, and `discord: ONLINE as …`.
+   If it says `bot token FAILED`, reset the token in the Discord Developer Portal and update `config.json`.
 
 Members only need the addon. They never install the companion.
 

@@ -133,6 +133,139 @@ async function discordApi(cfg, method, apiPath, body) {
   return res.json();
 }
 
+/**
+ * Keep a Gateway session open so Discord shows the bot as Online.
+ * Verify still works via REST polling even if WebSocket is unavailable.
+ */
+function startGatewayPresence(cfg) {
+  const WS = globalThis.WebSocket;
+  if (!WS) {
+    console.warn(
+      "  discord presence: WebSocket missing (upgrade Node.js 22+) — verify still works, list stays Offline",
+    );
+    return;
+  }
+
+  let ws = null;
+  let seq = null;
+  let heartbeatTimer = null;
+  let reconnectTimer = null;
+  let gatewayUrl = null;
+
+  const clearHeartbeat = () => {
+    if (heartbeatTimer) clearInterval(heartbeatTimer);
+    heartbeatTimer = null;
+  };
+
+  const scheduleReconnect = () => {
+    if (reconnectTimer) return;
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = null;
+      connect();
+    }, 5000);
+  };
+
+  const identify = () => {
+    if (!ws || ws.readyState !== WS.OPEN) return;
+    ws.send(
+      JSON.stringify({
+        op: 2,
+        d: {
+          token: cfg.botToken,
+          intents: 0,
+          properties: {
+            os: process.platform,
+            browser: "pactboard-bridge",
+            device: "pactboard-bridge",
+          },
+          presence: {
+            status: "online",
+            afk: false,
+            since: null,
+            activities: [{ name: "Mercenary Pact verify", type: 3 }],
+          },
+        },
+      }),
+    );
+  };
+
+  const connect = async () => {
+    try {
+      if (!gatewayUrl) {
+        const info = await discordApi(cfg, "GET", "/gateway/bot");
+        gatewayUrl = `${info.url}/?v=10&encoding=json`;
+      }
+      clearHeartbeat();
+      ws = new WS(gatewayUrl);
+
+      ws.addEventListener("open", () => {
+        // Hello arrives as first op 10 packet
+      });
+
+      ws.addEventListener("message", (ev) => {
+        let pkt;
+        try {
+          pkt = JSON.parse(String(ev.data));
+        } catch {
+          return;
+        }
+        if (pkt.s != null) seq = pkt.s;
+
+        if (pkt.op === 10) {
+          const interval = Number(pkt.d?.heartbeat_interval) || 41250;
+          clearHeartbeat();
+          heartbeatTimer = setInterval(() => {
+            if (ws && ws.readyState === WS.OPEN) {
+              ws.send(JSON.stringify({ op: 1, d: seq }));
+            }
+          }, interval);
+          identify();
+          return;
+        }
+
+        if (pkt.op === 0 && pkt.t === "READY") {
+          const name = pkt.d?.user?.username || "bot";
+          console.log(`  discord: ONLINE as ${name}`);
+          return;
+        }
+
+        if (pkt.op === 7) {
+          try {
+            ws.close();
+          } catch {
+            /* ignore */
+          }
+          return;
+        }
+
+        if (pkt.op === 9) {
+          gatewayUrl = null;
+          try {
+            ws.close();
+          } catch {
+            /* ignore */
+          }
+        }
+      });
+
+      ws.addEventListener("close", () => {
+        clearHeartbeat();
+        console.warn("  discord: gateway closed — reconnecting…");
+        scheduleReconnect();
+      });
+
+      ws.addEventListener("error", () => {
+        // close handler reconnects
+      });
+    } catch (err) {
+      console.error("  discord presence failed:", err.message || err);
+      scheduleReconnect();
+    }
+  };
+
+  connect();
+}
+
 const VERIFY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 /** Must match Pactboard Discord.MakeVerifyCode exactly. */
@@ -416,6 +549,14 @@ async function main() {
   if (botConfigured(cfg)) {
     console.log("  verify bot: ON · members paste !pact Name CODE (no wowDir required)");
     console.log(`  verifySecret: ${(cfg.verifySecret || "MercPactVerify").slice(0, 4)}…`);
+    try {
+      const me = await discordApi(cfg, "GET", "/users/@me");
+      console.log(`  token OK · logged in as ${me.username}#${me.discriminator || "0"} (${me.id})`);
+      startGatewayPresence(cfg);
+    } catch (err) {
+      console.error("  bot token FAILED:", err.message || err);
+      console.error("  Fix: Discord Developer Portal → Bot → Reset Token → paste into config.json botToken");
+    }
   } else console.log("  verify bot: OFF (set botToken, guildId, verifyChannelId, memberRoleId)");
 
   const loop = async () => {
