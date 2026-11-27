@@ -51,6 +51,38 @@ function TP.Util.PlainItemName(text)
   return text
 end
 
+function TP.Util.ItemIcon(text)
+  text = tostring(text or "")
+  local id = text:match("item:(%d+)")
+  if id and GetItemIcon then
+    local tex = GetItemIcon(tonumber(id))
+    if tex then
+      return tex
+    end
+  end
+  return nil
+end
+
+function TP.Util.Confirm(title, onAccept)
+  StaticPopupDialogs["HAVEN_CONFIRM"] = StaticPopupDialogs["HAVEN_CONFIRM"]
+    or {
+      text = "%s",
+      button1 = YES,
+      button2 = NO,
+      timeout = 0,
+      whileDead = true,
+      hideOnEscape = true,
+      preferredIndex = 3,
+      OnAccept = function(self)
+        local fn = self.data
+        if type(fn) == "function" then
+          fn()
+        end
+      end,
+    }
+  StaticPopup_Show("HAVEN_CONFIRM", title, nil, onAccept)
+end
+
 function TP.Util.HookItemLinks()
   if TP._itemLinkHooked then
     return

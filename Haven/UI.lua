@@ -132,6 +132,11 @@ local function getRow(i)
     row.accent:SetPoint("TOPLEFT", 1, -1)
     row.accent:SetPoint("BOTTOMLEFT", 1, 1)
 
+    row.icon = row:CreateTexture(nil, "ARTWORK")
+    row.icon:SetSize(28, 28)
+    row.icon:SetPoint("TOPLEFT", 10, -10)
+    row.icon:Hide()
+
     row.badgeBg = CreateFrame("Frame", nil, row, "BackdropTemplate")
     paint(row.badgeBg, 1, 0.45, 1)
     row.badgeBg:SetBackdropColor(0.11, 0.11, 0.09, 1)
@@ -186,14 +191,24 @@ local function getRow(i)
 
     row:EnableMouse(true)
     row:SetScript("OnEnter", function(self)
-      if self.tipTitle then
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine(self.tipTitle, GOLD[1], GOLD[2], GOLD[3])
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:ClearLines()
+      local linked = false
+      if self.tipItem and self.tipItem:find("|Hitem:", 1, true) then
+        local hyper = self.tipItem:match("|H(item:[^|]+)|h")
+        if hyper then
+          linked = pcall(GameTooltip.SetHyperlink, GameTooltip, hyper)
+        end
+      end
+      if not linked then
+        if self.tipTitle then
+          GameTooltip:AddLine(self.tipTitle, GOLD[1], GOLD[2], GOLD[3])
+        end
         if self.tipBody then
           GameTooltip:AddLine(self.tipBody, CREAM[1], CREAM[2], CREAM[3], true)
         end
-        GameTooltip:Show()
       end
+      GameTooltip:Show()
       self:SetBackdropBorderColor(GOLD[1], GOLD[2], GOLD[3], 0.85)
     end)
     row:SetScript("OnLeave", function(self)
@@ -545,6 +560,29 @@ local function addCard(opts)
   row.meta:SetText(opts.meta or "")
   row.tipTitle = opts.tipTitle
   row.tipBody = opts.tipBody
+  row.tipItem = opts.tipItem
+  if opts.icon then
+    row.icon:SetTexture(opts.icon)
+    row.icon:Show()
+    row.title:ClearAllPoints()
+    row.title:SetPoint("TOPLEFT", row.icon, "TOPRIGHT", 8, 2)
+    row.title:SetPoint("RIGHT", row.badgeBg, "LEFT", -8, 0)
+    row.body:ClearAllPoints()
+    row.body:SetPoint("TOPLEFT", row.title, "BOTTOMLEFT", 0, -4)
+    row.body:SetPoint("RIGHT", row, "RIGHT", -12, 0)
+    row.meta:ClearAllPoints()
+    row.meta:SetPoint("BOTTOMLEFT", row.icon, "BOTTOMRIGHT", 8, 0)
+  else
+    row.icon:Hide()
+    row.title:ClearAllPoints()
+    row.title:SetPoint("TOPLEFT", 12, -8)
+    row.title:SetPoint("RIGHT", row.badgeBg, "LEFT", -8, 0)
+    row.body:ClearAllPoints()
+    row.body:SetPoint("TOPLEFT", row.title, "BOTTOMLEFT", 0, -4)
+    row.body:SetPoint("RIGHT", row, "RIGHT", -12, 0)
+    row.meta:ClearAllPoints()
+    row.meta:SetPoint("BOTTOMLEFT", 12, 8)
+  end
   if opts.badge and opts.badge ~= "" then
     row.badge:SetText(" " .. opts.badge .. " ")
     local bc = opts.badgeColor or GOOD
@@ -999,6 +1037,29 @@ local function renderAtlas()
   saveNote:Show()
   bump(32)
 
+  addText("Specialty", "GameFontNormal", GOLD)
+  local tagPick = getPick("atlasTag", 200, (me and me.tags ~= "" and me.tags) or "Pick specialty…")
+  if me and me.tags and me.tags ~= "" then
+    setPick("atlasTag", me.tags, me.tags)
+  elseif not tagPick.value then
+    setPick("atlasTag", nil, "Pick specialty…")
+  end
+  tagPick:ClearAllPoints()
+  tagPick:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+  tagPick:SetScript("OnClick", function(self)
+    local opts = {}
+    for _, s in ipairs((profile().specialties) or {}) do
+      table.insert(opts, { label = s, value = s })
+    end
+    table.insert(opts, { label = "(clear)", value = "" })
+    openPicker(self, "Specialty", opts, function(value, label)
+      setPick("atlasTag", value ~= "" and value or nil, value ~= "" and label or "Pick specialty…")
+      TP.Atlas.SetTags(value or "")
+    end)
+  end)
+  tagPick:Show()
+  bump(34)
+
   local outgoing = {}
   local myKey = TP.PlayerKey()
   for _, p in ipairs(TP.Atlas.PendingList()) do
@@ -1034,7 +1095,8 @@ local function renderAtlas()
       for _, a in ipairs(row.alts) do
         table.insert(bits, TP.ShortName(a.key) .. (a.verified and " ok" or " ?"))
       end
-      local body = (row.publicNote ~= "" and row.publicNote .. "\n" or "")
+      local body = (row.tags and row.tags ~= "" and ("Specialty: " .. row.tags .. "\n") or "")
+        .. (row.publicNote ~= "" and row.publicNote .. "\n" or "")
         .. (#bits > 0 and table.concat(bits, " · ") or "No alts")
       if TP.CanManagePact and TP.CanManagePact() and row.officerNote ~= "" then
         body = body .. "\nOfficer: " .. row.officerNote
@@ -1156,7 +1218,9 @@ local function renderCraft()
         end
         if c.requester == me or TP.IsOfficer() then
           label2, handler2 = "Cancel", function()
-            TP.Craft.Cancel(c.id)
+            TP.Util.Confirm("Cancel this craft request?", function()
+              TP.Craft.Cancel(c.id)
+            end)
           end
         end
       elseif c.status == "claimed" then
@@ -1168,13 +1232,16 @@ local function renderCraft()
       if whisperTarget == me then
         whisperTarget = c.requester ~= me and c.requester or c.crafter
       end
+      local shown = (TP.Util and TP.Util.PlainItemName(c.item)) or c.item
       addCard({
-        title = c.item,
+        title = shown,
         body = TP.ShortName(c.requester) .. (c.crafter and (" > " .. TP.ShortName(c.crafter)) or ""),
         meta = c.matsReady and "Mats ready" or "Mats TBD",
         badge = string.upper(c.status),
         badgeColor = c.status == "open" and GOOD or (c.status == "claimed" and WARN or MUTED),
-        tipTitle = c.item,
+        icon = TP.Util and TP.Util.ItemIcon(c.item),
+        tipTitle = shown,
+        tipItem = c.item,
         tipBody = (c.note and c.note ~= "" and c.note .. "\n" or "")
           .. "Requester: "
           .. TP.ShortName(c.requester)
@@ -1191,7 +1258,16 @@ local function renderCraft()
     end
   end
   if not any then
-    addCard({ title = "Nothing here", body = "No crafts match this filter. Try Open or post one above." })
+    addCard({
+      title = "Nothing here",
+      body = "No crafts match this filter.",
+      btn = "Show Open",
+      onClick = function()
+        filters.craft = "open"
+        filters.craftQuery = ""
+        TP.UI.Refresh()
+      end,
+    })
   end
   finish()
 end
@@ -1289,7 +1365,9 @@ local function renderTrade()
         end
         if t.seller == me or TP.IsOfficer() then
           label2, handler2 = "Cancel", function()
-            TP.Trade.Cancel(t.id)
+            TP.Util.Confirm("Remove this trade listing?", function()
+              TP.Trade.Cancel(t.id)
+            end)
           end
           if not label then
             label, handler = label2, handler2
@@ -1302,13 +1380,16 @@ local function renderTrade()
         end
       end
       local whisperTarget = t.seller ~= me and t.seller or t.buyer
+      local shown = (TP.Util and TP.Util.PlainItemName(t.item)) or t.item
       addCard({
-        title = t.item,
+        title = shown,
         body = TP.ShortName(t.seller) .. (t.buyer and (" > " .. TP.ShortName(t.buyer)) or ""),
         meta = t.price,
         badge = string.upper(t.status),
         badgeColor = t.status == "open" and GOOD or WARN,
-        tipTitle = t.item,
+        icon = TP.Util and TP.Util.ItemIcon(t.item),
+        tipTitle = shown,
+        tipItem = t.item,
         tipBody = "Seller: " .. TP.ShortName(t.seller) .. "\nPrice: " .. tostring(t.price),
         btn = label,
         onClick = handler,
@@ -1322,7 +1403,16 @@ local function renderTrade()
     end
   end
   if not any then
-    addCard({ title = "Nothing here", body = "No listings match this filter." })
+    addCard({
+      title = "Nothing here",
+      body = "No listings match this filter.",
+      btn = "Show Open",
+      onClick = function()
+        filters.trade = "open"
+        filters.tradeQuery = ""
+        TP.UI.Refresh()
+      end,
+    })
   end
   finish()
 end
@@ -1656,8 +1746,10 @@ local function renderLead()
   resetBtn:ClearAllPoints()
   resetBtn:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
   resetBtn:SetScript("OnClick", function()
-    TP.Week.Reset()
-    TP.Print("Week cleared.")
+    TP.Util.Confirm("Reset the weekly scoreboard? Lifetime scores stay.", function()
+      TP.Week.Reset()
+      TP.Print("Week cleared.")
+    end)
   end)
   resetBtn:Show()
   bump(32)

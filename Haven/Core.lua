@@ -2,7 +2,13 @@ Haven = Haven or {}
 local TP = Haven
 
 TP.ADDON_NAME = "Haven"
-TP.VERSION = "2.3.0"
+TP.VERSION = "2.4.0"
+
+BINDING_HEADER_HAVEN = "Haven"
+BINDING_NAME_HAVEN_TOGGLE = "Toggle Haven"
+BINDING_NAME_HAVEN_CRAFT = "Open Craft"
+BINDING_NAME_HAVEN_TRADE = "Open Trade"
+BINDING_NAME_HAVEN_WEEK = "Open Week"
 TP.PREFIX = "Haven1"
 
 function TP.After(seconds, fn)

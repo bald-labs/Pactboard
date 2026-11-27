@@ -56,6 +56,24 @@ HavenProfile = {
     "250g",
   },
 
+  specialties = {
+    "Enchanting",
+    "Alchemy",
+    "Blacksmithing",
+    "Tailoring",
+    "Leatherworking",
+    "Engineering",
+    "Jewelcrafting",
+    "Herbalism",
+    "Mining",
+    "Skinning",
+    "Tank",
+    "Heals",
+    "DPS",
+    "Officer",
+    "Banker",
+  },
+
   weekWeights = {
     craftFulfilled = 3,
     tradeFreeCompleted = 2,

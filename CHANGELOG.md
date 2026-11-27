@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.4.0
+- Item icons + item-link tooltips on craft/trade cards
+- Confirm prompts for cancel / reset week
+- Atlas specialty picker (Enchanting, Alchemy, roles, …)
+- Keybinds: Toggle Haven, Craft, Trade, Week (Key Bindings menu)
+- Empty-board “Show Open” recovery
+
 ## 2.3.0
 - Gold spade crest as logo + minimap button
 - Shift-click item links into Craft/Trade (Other…)

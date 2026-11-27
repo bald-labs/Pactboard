@@ -1,6 +1,6 @@
 # Haven
 
-Guild desk for **Mercenary Pact** on **WoW Forever** (`Interface: 16001`). Version **2.3.0**.
+Guild desk for **Mercenary Pact** on **WoW Forever** (`Interface: 16001`). Version **2.4.0**.
 
 A focused in-game HQ: verified alts, craft queue, trade board, weekly contribution ranks, and officer tools — black and gold, built for Forever.
 
@@ -38,6 +38,8 @@ Saved data migrates from The Pact automatically.
 - Shift-click item links into Craft/Trade
 - Claim alerts when someone takes your post
 - `/pact export` posts week standings to guild
+- Keybinds for Toggle / Craft / Trade / Week
+- Atlas specialty tags
 - Live sync over guild addon messages
 
 ## Slash

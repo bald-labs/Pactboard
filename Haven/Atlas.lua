@@ -287,6 +287,19 @@ function TP.Atlas.SetPublicNote(note)
   end
 end
 
+function TP.Atlas.SetTags(tags)
+  TP.Atlas.EnsureSelf()
+  local main = TP.PersonKeyForPlayer(TP.PlayerKey())
+  local data = TP.db.persons[main]
+  if data then
+    data.tags = tostring(tags or ""):sub(1, 80)
+    TP.Print("Specialty set: " .. (data.tags ~= "" and data.tags or "(none)"))
+    if TP.UI then
+      TP.UI.Refresh()
+    end
+  end
+end
+
 function TP.Atlas.SetOfficerNote(personKey, note)
   if not TP.CanManagePact or not TP.CanManagePact() then
     TP.Print("Officers only.")
