@@ -1120,17 +1120,34 @@ local function renderWelcome()
   addText((p.guildName or "Mercenary Pact") .. " — crafts, trades, alts, ranks.", "GameFontHighlight", CREAM)
   addRule()
 
+  if not IsInGuild or not IsInGuild() then
+    addCard({
+      title = "Not in a guild",
+      body = "Join Mercenary Pact (or your guild) to sync Atlas, crafts, and trades with other Pactboard users.",
+      badge = "!",
+      badgeColor = WARN,
+    })
+  end
+
   local g = boardGlance()
   local pendingAlts = #(TP.Atlas.PendingForMe() or {})
+  local onlineBit = ""
+  if TP.Roster and TP.Roster.OnlineCount then
+    local on, total = TP.Roster.OnlineCount()
+    if total > 0 then
+      onlineBit = string.format("\n%d/%d guild online", on, total)
+    end
+  end
   addCard({
     title = "At a glance",
     body = string.format(
-      "%d open crafts  ·  %d open trades  ·  %d pinned  ·  %d stale\n%d alt confirms waiting",
+      "%d open crafts  ·  %d open trades  ·  %d pinned  ·  %d stale\n%d alt confirms waiting%s",
       g.openC,
       g.openT,
       g.pinnedN,
       g.staleN,
-      pendingAlts
+      pendingAlts,
+      onlineBit
     ),
     badge = "LIVE",
     badgeColor = GOLD,
@@ -1243,9 +1260,16 @@ local function renderWelcome()
   d:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
   d:SetScript("OnClick", TP.OpenDiscord)
   d:Show()
+  local openAtlas = btn("welcomeOpenAtlas", "Atlas", 80)
+  openAtlas:ClearAllPoints()
+  openAtlas:SetPoint("LEFT", d, "RIGHT", 8, 0)
+  openAtlas:SetScript("OnClick", function()
+    TP.UI.ShowTab("atlas")
+  end)
+  openAtlas:Show()
   local openSet = btn("welcomeOpenSettings", "Settings", 90)
   openSet:ClearAllPoints()
-  openSet:SetPoint("LEFT", d, "RIGHT", 8, 0)
+  openSet:SetPoint("LEFT", openAtlas, "RIGHT", 8, 0)
   openSet:SetScript("OnClick", function()
     TP.UI.ShowTab("settings")
   end)
@@ -1279,17 +1303,15 @@ local function renderSettings()
     or "Last sync · never"
   addCard({
     title = "Guild sync",
-    body = syncLabel .. "\nPulls open crafts/trades and ranks from other Pactboard users.",
+    body = syncLabel
+      .. "\nPulls crafts, trades, ranks, and Atlas cards from other Pactboard users.\nTimestamp updates when peer data arrives.",
     badge = lastSync > 0 and "OK" or "IDLE",
     badgeColor = lastSync > 0 and GOOD or MUTED,
     btn = "Resync",
     onClick = function()
       if TP.Comm and TP.Comm.RequestSync then
         TP.Comm.RequestSync()
-        if TP.Comm.MarkSync then
-          TP.Comm.MarkSync()
-        end
-        TP.Print("Requested guild sync.")
+        TP.Print("Requested guild sync — waiting for peers…")
         TP.UI.Refresh()
       end
     end,
@@ -1369,6 +1391,7 @@ local function renderSettings()
   toggleSetting("alertSound", "set_sound", "Claim sound: ON", "Claim sound: OFF", 180)
   toggleSetting("alertToast", "set_toast", "Claim toast: ON", "Claim toast: OFF", 180)
   toggleSetting("alertJump", "set_jump", "Jump to board on claim: ON", "Jump to board on claim: OFF", 230)
+  toggleSetting("discordJoined", "set_discordjoined", "Discord joined: YES", "Discord joined: NO", 190)
 
   local staleDays = TP.Util and TP.Util.StaleDays() or 7
   local staleBtn = btn("set_stale", "Stale after: " .. staleDays .. "d", 160)
@@ -1415,6 +1438,13 @@ local function renderSettings()
   end)
   defPick:Show()
   bump(32)
+  addText("About", "GameFontNormal", GOLD)
+  addCard({
+    title = "Pactboard v" .. tostring(TP.VERSION or "?"),
+    body = "WoW Forever · Interface 16001\n/pact version · /pact help · keys 1–7 · Key Bindings menu",
+    badge = "LIVE",
+    badgeColor = GOOD,
+  })
   addText("/pact settings  ·  keys 1–7 switch tabs  ·  Key Bindings menu", "GameFontDisableSmall", MUTED)
   finish()
 end
@@ -2411,16 +2441,13 @@ local function renderLead()
   syncLead:SetScript("OnClick", function()
     if TP.Comm and TP.Comm.RequestSync then
       TP.Comm.RequestSync()
-      if TP.Comm.MarkSync then
-        TP.Comm.MarkSync()
-      end
-      TP.Print("Requested guild sync.")
+      TP.Print("Requested guild sync — waiting for peers…")
     end
   end)
   syncLead:Show()
   bump(32)
   addText(
-    "Stale = open/claimed older than " .. ((TP.Util and TP.Util.StaleDays()) or 7) .. " days (Welcome setting).",
+    "Stale = open/claimed older than " .. ((TP.Util and TP.Util.StaleDays()) or 7) .. " days (Settings).",
     "GameFontDisableSmall",
     MUTED
   )
@@ -2892,8 +2919,20 @@ function TP.UI.Toast(msg, hold)
 end
 
 function TP.UI.Ding(msg)
-  if TP.Settings and TP.Settings.Get("alertSound") ~= false and PlaySound then
-    pcall(PlaySound, 5274)
+  if TP.Settings and TP.Settings.Get("alertSound") ~= false then
+    local played = false
+    if PlaySound then
+      -- Try a few common kit IDs; Forever/Classic builds vary
+      for _, id in ipairs({ 5274, 888, 845, SOUNDKIT and SOUNDKIT.IG_MAINMENU_OPEN }) do
+        if id and pcall(PlaySound, id) then
+          played = true
+          break
+        end
+      end
+    end
+    if not played and PlaySoundFile then
+      pcall(PlaySoundFile, "Sound\\Interface\\iTellMessage.wav")
+    end
   end
   if msg then
     TP.UI.Toast(msg, 4.5)

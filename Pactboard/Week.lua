@@ -64,9 +64,20 @@ function TP.Week.OfficerBonus(who, points, reason)
 end
 
 function TP.Week.Reset()
+  if not (TP.CanManagePact and TP.CanManagePact()) and not TP.IsOfficer() then
+    TP.Print("Officers only.")
+    return
+  end
   TP.EnsureDB()
-  TP.db.week = { weekId = TP.WeekId(), scores = {}, events = {} }
-  if TP.UI then TP.UI.Refresh() end
+  local wid = TP.WeekId()
+  TP.db.week = { weekId = wid, scores = {}, events = {} }
+  if TP.Comm and TP.Comm.BroadcastWeekReset then
+    TP.Comm.BroadcastWeekReset(wid)
+  end
+  TP.Print("Week scores reset (" .. wid .. ").")
+  if TP.UI then
+    TP.UI.Refresh()
+  end
 end
 
 function TP.Week.Digest()
@@ -131,16 +142,18 @@ function TP.Week.ExportStandings(limit)
       break
     end
     local mark = medals[i] or (tostring(i) .. ".")
-    TP.Roster.Announce(
-      string.format(
-        "%s %s — week %d · life %d · %s",
-        mark,
-        TP.ShortName(row.person),
-        row.week,
-        row.life,
-        row.rankName or "?"
-      )
+    local line = string.format(
+      "%s %s — week %d · life %d · %s",
+      mark,
+      TP.ShortName(row.person),
+      row.week,
+      row.life,
+      row.rankName or "?"
     )
+    -- Stagger guild chat to avoid Forever mute/throttle
+    TP.After((i - 1) * 0.55, function()
+      TP.Roster.Announce(line)
+    end)
   end
 end
 
@@ -197,7 +210,11 @@ function TP.Week.BumpStale(limit)
     end
     if c.status == "open" and TP.Util and TP.Util.IsStale(c.created, c.status) then
       local shown = (TP.Util and TP.Util.PlainItemName(c.item)) or c.item
-      TP.Roster.Announce(string.format("[Pactboard] Still need craft: %s — /pact craft", shown))
+      local line = string.format("[Pactboard] Still need craft: %s — /pact craft", shown)
+      local delay = n * 0.55
+      TP.After(delay, function()
+        TP.Roster.Announce(line)
+      end)
       n = n + 1
     end
   end
@@ -210,14 +227,16 @@ function TP.Week.BumpStale(limit)
       local delivery = (TP.Trade and TP.Trade.NormalizeDelivery and TP.Trade.NormalizeDelivery(t.delivery))
         or t.delivery
         or "Meet"
-      TP.Roster.Announce(
-        string.format(
-          "[Pactboard] Trade still up: %s (%s · %s) — /pact trade",
-          shown,
-          tostring(t.price or ""),
-          delivery
-        )
+      local line = string.format(
+        "[Pactboard] Trade still up: %s (%s · %s) — /pact trade",
+        shown,
+        tostring(t.price or ""),
+        delivery
       )
+      local delay = n * 0.55
+      TP.After(delay, function()
+        TP.Roster.Announce(line)
+      end)
       n = n + 1
     end
   end

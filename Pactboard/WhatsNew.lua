@@ -6,6 +6,11 @@ TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
+  ["3.5.0"] = {
+    "Guild sync: Atlas specialties & notes share with the guild · quieter Resync",
+    "Week reset syncs to everyone · /pact version · Discord checklist",
+    "Safer Forever name/online handling · CurseForge release packaging",
+  },
   ["3.4.1"] = {
     "Fix: guild online status (Atlas dots, Online filter, Week) — roster is cached on GUILD_ROSTER_UPDATE",
     "Atlas shows N/M online · /pact who online lists who’s up",
@@ -17,7 +22,7 @@ TP.WhatsNew.NOTES = {
   },
   ["3.3.0"] = {
     "/pact who Name · /pact find Specialty — look up members fast",
-    "Keys 1–6 switch tabs while Pactboard is open",
+    "Keys 1–7 switch tabs while Pactboard is open",
     "Trade Free filter + FREE badge · Free-first sort",
     "Live First Steps checklist · Copy standings · officer Bump stale",
   },

@@ -1,0 +1,99 @@
+# Pactboard
+
+Guild desk for **Mercenary Pact** on **WoW Forever** (`Interface: 16001`). Version **3.5.0**.
+
+A focused in-game HQ: verified alts, craft queue, trade board, weekly contribution ranks, and officer tools — black and gold, built for Forever.
+
+> **Client:** WoW Forever (and compatible Classic/1.12-style clients that load Interface `16001`). Not a retail or modern Classic Era CurseForge flavor.
+
+## Install
+
+### From zip (CurseForge / GitHub release)
+
+1. Download `Pactboard-<version>.zip`
+2. Extract so the folder is exactly:
+
+```
+World of Warcraft\_forever_\Interface\AddOns\Pactboard
+```
+
+3. Restart the client (or `/reload`)
+4. Type `/pact` (also `/pactboard` or legacy `/haven`)
+
+### From this repo
+
+Copy the `Pactboard/` folder into `Interface\AddOns\` as above.
+
+Build a release zip:
+
+```bash
+./scripts/package-pactboard.sh
+# → dist/Pactboard-3.5.0.zip
+```
+
+## Features
+
+| Tab | What it does |
+|---|---|
+| **Welcome** | Guild intro, Your Desk, First Steps checklist |
+| **Atlas** | Main/alt linking, specialties, online dots, officer verify — **syncs to the guild** |
+| **Craft** | Request queue, claim, pin, specialty hints |
+| **Trade** | BoE / mats board with Mail / Meet / COD |
+| **Week** | Contribution ladder, digests, copy/export |
+| **Settings** | Minimap, alerts, stale days, Discord companion bridge |
+| **Lead** | Officers: ranks, policies, pending alts, purge |
+
+## Quick start for a new member
+
+1. `/pact` → skim Welcome
+2. **Atlas** → set specialty · link alts (confirm on the alt)
+3. **Craft** / **Trade** → post or claim
+4. Join Discord (button copies the invite)
+5. Officers: **Settings** → paste Discord webhook if using the companion
+
+## Discord bridge
+
+Forever addons cannot call Discord directly. Pactboard queues events; the **companion** posts them:
+
+1. Create a Discord webhook for your channel
+2. `cp companion/config.example.json companion/config.json` and set `webhookUrl` + `wowDir`
+3. `node companion/pactboard-bridge.mjs` while you play
+4. In game: `/pact bridge test` then `/reload`
+
+Craft/trade lines also go to **guild chat** (if announce is on). If Forever already links guild↔Discord, those lines show in Discord with no companion.
+
+## Slash commands
+
+Primary: `/pact`
+
+```
+/pact                  open board
+/pact welcome|atlas|craft|trade|week|settings|lead|discord
+/pact who [online|Name] · /pact find Specialty
+/pact bonus Name 5 · /pact promote Name · /pact verify Main Alt
+/pact announce · /pact export [n|copy] · /pact copy · /pact digest · /pact bump
+/pact sync · /pact purge · /pact version
+/pact bridge [test|webhook-url] · /pact flush
+/pact ranks · /pact ranks import · /pact ranks names
+```
+
+With the board open, keys **1–7** switch tabs. Key Bindings: Toggle, Atlas, Craft, Trade, Week, Settings.
+
+Aliases: `/pactboard`, `/haven`
+
+## Guild sync
+
+Members running Pactboard share open crafts/trades, ranks, profile strings, and Atlas cards over the guild addon channel (`Pact1`). Use **Settings → Resync** (or `/pact sync`) after a reload — “Last sync” updates when peer data arrives.
+
+## Packaging
+
+- Folder name must be `Pactboard`
+- TOC: `Pactboard.toc` (+ Forever/Camelot variants)
+- SavedVariables: `PactboardDB` (migrates `HavenDB` / older names on load)
+- Comm prefix: `Pact1` (still accepts `Haven1` / ThePact prefixes)
+- License: All Rights Reserved (see `LICENSE`) — official CurseForge / WowUp distribution authorized by maintainers
+- Set `X-Curse-Project-ID` in the TOC once the CurseForge project exists, then tag a release
+
+## Profile
+
+Edit live settings in **Lead**, or ship defaults in `PactboardProfile.lua` (common crafts, prices, ranks, Discord invite).

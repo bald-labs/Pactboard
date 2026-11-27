@@ -15,6 +15,7 @@ local DEFAULTS = {
   staleDays = 7,
   lastSeenVersion = "",
   lastSyncAt = 0,
+  discordJoined = false,
 }
 
 function TP.Settings.All()

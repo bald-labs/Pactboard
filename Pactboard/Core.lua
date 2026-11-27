@@ -2,27 +2,40 @@ Pactboard = Pactboard or {}
 local TP = Pactboard
 
 TP.ADDON_NAME = "Pactboard"
-TP.VERSION = "3.4.1"
+TP.VERSION = "3.5.0"
 
 BINDING_HEADER_PACTBOARD = "Pactboard"
 BINDING_NAME_PACTBOARD_TOGGLE = "Toggle Pactboard"
 BINDING_NAME_PACTBOARD_CRAFT = "Open Craft"
 BINDING_NAME_PACTBOARD_TRADE = "Open Trade"
 BINDING_NAME_PACTBOARD_WEEK = "Open Week"
+BINDING_NAME_PACTBOARD_ATLAS = "Open Atlas"
+BINDING_NAME_PACTBOARD_SETTINGS = "Open Settings"
 TP.PREFIX = "Pact1"
+
+local afterPool = {}
 
 function TP.After(seconds, fn)
   if C_Timer and C_Timer.After then
     C_Timer.After(seconds, fn)
     return
   end
-  local f = CreateFrame("Frame")
+  local f = table.remove(afterPool)
+  if not f then
+    f = CreateFrame("Frame")
+  end
+  f:Show()
   local elapsed = 0
   f:SetScript("OnUpdate", function(self, e)
     elapsed = elapsed + e
     if elapsed >= seconds then
       self:SetScript("OnUpdate", nil)
-      fn()
+      self:Hide()
+      table.insert(afterPool, self)
+      local ok, err = pcall(fn)
+      if not ok then
+        TP.Print("Timer error: " .. tostring(err))
+      end
     end
   end)
 end
@@ -31,14 +44,38 @@ local function trim(s)
   return (tostring(s or ""):gsub("^%s+", ""):gsub("%s+$", ""))
 end
 
+local function realmName()
+  if GetNormalizedRealmName then
+    local r = GetNormalizedRealmName()
+    if r and r ~= "" then
+      return r
+    end
+  end
+  local r = (GetRealmName and GetRealmName()) or ""
+  return (r:gsub("%s+", ""))
+end
+
 function TP.PlayerKey(unit)
   unit = unit or "player"
-  local name, realm = UnitFullName(unit)
-  if not name then
+  local name, realm
+  if UnitFullName then
+    name, realm = UnitFullName(unit)
+  end
+  if not name or name == "" then
+    name = UnitName and UnitName(unit) or nil
+  end
+  if not name or name == "" then
     return nil
   end
+  -- UnitName can return "Name-Realm" on some builds
+  if name:find("-", 1, true) and (not realm or realm == "") then
+    return name
+  end
   if not realm or realm == "" then
-    realm = GetNormalizedRealmName and GetNormalizedRealmName() or GetRealmName():gsub("%s+", "")
+    realm = realmName()
+  end
+  if not realm or realm == "" then
+    return name
   end
   return name .. "-" .. realm
 end
@@ -63,8 +100,10 @@ function TP.NormalizeKey(input)
   end
   input = trim(input)
   if not input:find("-") then
-    local realm = GetNormalizedRealmName and GetNormalizedRealmName() or GetRealmName():gsub("%s+", "")
-    input = input .. "-" .. realm
+    local realm = realmName()
+    if realm and realm ~= "" then
+      input = input .. "-" .. realm
+    end
   end
   return input
 end
@@ -133,6 +172,10 @@ function TP.OpenDiscord()
     return
   end
 
+  TP.EnsureDB()
+  TP.db.settings = TP.db.settings or {}
+  TP.db.settings.discordJoined = true
+
   if CopyToClipboard then
     CopyToClipboard(url)
     TP.Print("Discord invite copied.")
@@ -148,6 +191,9 @@ function TP.OpenDiscord()
     nil,
     url
   )
+  if TP.UI and TP.UI.Refresh then
+    TP.UI.Refresh()
+  end
 end
 
 function TP.EnsureDB()
@@ -242,6 +288,17 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     end
     if TP.Atlas then
       TP.Atlas.EnsureSelf()
+      -- Share specialty/notes so newcomers see Atlas cards after sync
+      TP.After(6, function()
+        local me = TP.PlayerKey()
+        if me and TP.Comm and TP.Comm.BroadcastPerson then
+          local person = TP.PersonKeyForPlayer and TP.PersonKeyForPlayer(me) or me
+          local card = TP.db and TP.db.persons and TP.db.persons[person]
+          if card and ((card.tags and card.tags ~= "") or (card.alts and #card.alts > 0)) then
+            TP.Comm.BroadcastPerson(person)
+          end
+        end
+      end)
     end
     if TP.UI then
       TP.UI.Init()
@@ -424,10 +481,7 @@ local function handleSlash(msg)
   if cmd == "sync" or cmd == "resync" then
     if TP.Comm and TP.Comm.RequestSync then
       TP.Comm.RequestSync()
-      TP.Print("Requested guild sync.")
-      if TP.Comm.MarkSync then
-        TP.Comm.MarkSync()
-      end
+      TP.Print("Requested guild sync — waiting for peers…")
     end
     return
   end
@@ -493,12 +547,30 @@ local function handleSlash(msg)
     )
     return
   end
+  if cmd == "version" or cmd == "ver" then
+    TP.Print(string.format("Pactboard |cffffd100v%s|r · Interface 16001 · Forever", TP.VERSION))
+    local on, total = 0, 0
+    if TP.Roster and TP.Roster.OnlineCount then
+      on, total = TP.Roster.OnlineCount()
+    end
+    local last = TP.Comm and TP.Comm.LastSyncAt and TP.Comm.LastSyncAt() or 0
+    TP.Print(
+      string.format(
+        "Guild %s · roster %d/%d · last sync %s",
+        IsInGuild() and (GetGuildInfo("player") or "yes") or "no",
+        on,
+        total,
+        last > 0 and (TP.Util and TP.Util.RelativeTime and TP.Util.RelativeTime(last) or "yes") or "never"
+      )
+    )
+    return
+  end
   if cmd == "help" then
     TP.Print("/pact · /pact welcome|atlas|craft|trade|week|settings|lead|discord")
     TP.Print("/pact who Name · /pact find Specialty · /pact bonus Name 5 · /pact promote Name")
     TP.Print("/pact export [n|copy] · /pact copy · /pact digest · /pact bump · /pact sync · /pact purge")
     TP.Print("/pact bridge [test|webhook-url] · /pact flush — Discord companion")
-    TP.Print("With Pactboard open: keys 1–7 switch tabs")
+    TP.Print("/pact version · With Pactboard open: keys 1–7 switch tabs")
     return
   end
   TP.Print("Unknown. Try /pact help")

@@ -241,7 +241,7 @@ export default function App() {
             </h1>
             <p className="mt-1 max-w-xl text-ink-dim">{PROFILE.tagline}</p>
             <p className="mt-2 text-xs text-ink-mute">
-              Web preview · Pactboard 3.4 · Settings tab, layout fixes
+              Web preview · Pactboard 3.5 · guild sync + Atlas share
             </p>
           </div>
         </div>

@@ -2,6 +2,9 @@
   <Binding name="PACTBOARD_TOGGLE" header="PACTBOARD">
     Pactboard.UI.Toggle()
   </Binding>
+  <Binding name="PACTBOARD_ATLAS">
+    Pactboard.UI.ShowTab("atlas")
+  </Binding>
   <Binding name="PACTBOARD_CRAFT">
     Pactboard.UI.ShowTab("craft")
   </Binding>
@@ -10,5 +13,8 @@
   </Binding>
   <Binding name="PACTBOARD_WEEK">
     Pactboard.UI.ShowTab("week")
+  </Binding>
+  <Binding name="PACTBOARD_SETTINGS">
+    Pactboard.UI.ShowTab("settings")
   </Binding>
 </Bindings>

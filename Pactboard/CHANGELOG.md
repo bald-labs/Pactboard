@@ -1,0 +1,34 @@
+# Changelog
+
+## 3.5.0 — CurseForge release candidate
+- **Guild sync overhaul**: staggered + rate-limited SYNCREQ replies (no more full-guild stampede)
+- **Atlas sync**: specialties, notes, and alts broadcast as `PERSON` — newcomers see the roster after Resync
+- Long craft/trade item links truncate to plain names on the wire (keeps peers in sync under the 240-byte limit)
+- Week reset now syncs guild-wide; export standings are staggered to avoid chat mute
+- Online roster cache (from 3.4.1) + safer PlayerKey for Forever name APIs
+- Officer verify detaches alts from other mains; claim can't self-claim crafts
+- `/pact version` diagnostics · Discord “joined” checklist · Atlas/Settings keybinds
+- Localization stub (`Loc.lua`) · LICENSE/CHANGELOG/README shipped inside the zip
+- Classic specialties: First Aid / Cooking / Fishing (dropped Jewelcrafting)
+
+## 3.4.1
+- Fix online detection: cache guild roster on `GUILD_ROSTER_UPDATE` (Forever/Classic async)
+- Safe online map lookups (no `false or …` Lua pitfall)
+- Atlas header shows online count · `/pact who online` lists online members
+
+## 3.4.0
+- New Settings tab — Discord webhook, mirrors, and toggles moved off Welcome
+- Fix: leftover Lead/Atlas labels no longer bleed across tabs
+- Fix: Specialty/Roster text no longer clipped on the left
+
+## 3.3.0
+- `/pact who` / `/pact find` · keys 1–7 · Trade Free filter · live First Steps · copy standings · bump stale
+
+## 3.2.0
+- Your Desk · tab counts · pinned/stale filters · claim toast · Week online dots
+
+## 3.1.0
+- Pin crafts & trades · Atlas online filter · live search · Mercenary Pact rank names
+
+## 3.0.0
+- Renamed to Pactboard · migrates HavenDB · companion reads Pactboard.lua

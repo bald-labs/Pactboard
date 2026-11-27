@@ -33,6 +33,8 @@ function TP.Welcome.StatusItems()
   local weekPts = (TP.db.week and TP.db.week.scores and TP.db.week.scores[person]) or 0
   local life = TP.DB and TP.DB.GetContribution and TP.DB.GetContribution(person) or 0
   local discord = (TP.Profile and TP.Profile.Get and TP.Profile.Get() or {}).discordInvite
+  local discordDone = (TP.db.settings and TP.db.settings.discordJoined) and true or false
+  local specialtyDone = card and card.tags and card.tags ~= ""
   return {
     { id = "open", label = "Open Pactboard (/pact)", done = opened and true or false },
     {
@@ -41,14 +43,20 @@ function TP.Welcome.StatusItems()
       done = altOk,
     },
     {
+      id = "specialty",
+      label = specialtyDone and ("Specialty · " .. card.tags) or "Set your craft specialty on Atlas",
+      done = specialtyDone and true or false,
+      action = "atlas",
+    },
+    {
       id = "week",
       label = "Earn week contribution (crafts / trades)",
       done = (weekPts > 0) or (life > 0),
     },
     {
       id = "discord",
-      label = "Join guild Discord",
-      done = false, -- can't detect; still shown as a CTA
+      label = discordDone and "Guild Discord marked joined" or "Join guild Discord",
+      done = discordDone,
       action = discord and "discord" or nil,
     },
   }

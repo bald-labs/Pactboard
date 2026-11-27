@@ -151,7 +151,8 @@ function TP.Trade.Complete(id)
   for _, t in ipairs(TP.db.trades) do
     if t.id == id and t.status ~= "done" then
       local me = TP.PlayerKey()
-      if me ~= t.seller and me ~= t.buyer and not TP.IsOfficer() then
+      local officer = (TP.CanManagePact and TP.CanManagePact()) or (TP.IsOfficer and TP.IsOfficer())
+      if me ~= t.seller and me ~= t.buyer and not officer then
         TP.Print("Only seller, buyer, or an officer can complete this.")
         return
       end

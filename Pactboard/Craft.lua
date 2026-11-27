@@ -88,13 +88,18 @@ end
 
 function TP.Craft.Claim(id)
   TP.EnsureDB()
+  local me = TP.PlayerKey()
   for _, c in ipairs(TP.db.crafts) do
     if c.id == id and c.status == "open" then
+      if c.requester and me and c.requester == me then
+        TP.Print("You can't claim your own craft.")
+        return
+      end
       c.status = "claimed"
-      c.crafter = TP.PlayerKey()
+      c.crafter = me
       local shown = (TP.Util and TP.Util.PlainItemName(c.item)) or c.item
       TP.Print("Claimed craft: " .. shown)
-      if c.requester and c.requester ~= TP.PlayerKey() then
+      if c.requester and c.requester ~= me then
         if TP.Roster then
           TP.Roster.Whisper(c.requester, string.format("[Pactboard] I claimed your craft: %s", shown))
         end
@@ -105,8 +110,12 @@ function TP.Craft.Claim(id)
           TP.Discord.Alert("craft", shown, c.crafter)
         end
       end
-      if TP.Comm then TP.Comm.BroadcastCraft(c) end
-      if TP.UI then TP.UI.Refresh() end
+      if TP.Comm then
+        TP.Comm.BroadcastCraft(c)
+      end
+      if TP.UI then
+        TP.UI.Refresh()
+      end
       return
     end
   end
@@ -123,7 +132,8 @@ function TP.Craft.Complete(id)
       local actor = c.crafter or TP.PlayerKey()
       -- Only crafter or requester/officer can complete
       local me = TP.PlayerKey()
-      if me ~= actor and me ~= c.requester and not TP.IsOfficer() then
+      local officer = (TP.CanManagePact and TP.CanManagePact()) or (TP.IsOfficer and TP.IsOfficer())
+      if me ~= actor and me ~= c.requester and not officer then
         TP.Print("Only the crafter, requester, or an officer can complete this.")
         return
       end

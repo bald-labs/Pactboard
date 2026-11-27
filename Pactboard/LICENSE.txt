@@ -1,0 +1,8 @@
+All Rights Reserved.
+
+Copyright (c) Mercenary Pact.
+
+Permission is granted to install and use this addon for personal gameplay.
+Redistribution, modification for redistribution, and commercial use require
+prior written permission from the authors, except where CurseForge / WowUp
+distribution of official releases is authorized by the project maintainers.

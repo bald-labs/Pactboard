@@ -197,9 +197,13 @@ function TP.Atlas.ConfirmPending(pendingId)
   TP.db.persons[me] = nil
   TP.db.pendingAlts[pendingId] = nil
 
+  data._updated = TP.Now()
   TP.Print("Verified: |cffffd100" .. TP.ShortName(me) .. "|r is an alt of |cffffd100" .. TP.ShortName(main) .. "|r.")
   if TP.Comm and TP.Comm.BroadcastAltVerified then
     TP.Comm.BroadcastAltVerified(main, me, pendingId)
+  end
+  if TP.Comm and TP.Comm.BroadcastPerson then
+    TP.Comm.BroadcastPerson(main)
   end
   if TP.UI then
     TP.UI.Refresh()
@@ -222,6 +226,24 @@ function TP.Atlas.OfficerVerify(mainName, altName)
   local data = TP.db.persons[main]
   data.alts = data.alts or {}
   data.verified = data.verified or {}
+  -- Detach alt from every other main (and clear stale self-card)
+  for mainKey, pdata in pairs(TP.db.persons) do
+    if mainKey ~= main and pdata then
+      if pdata.alts then
+        for i = #pdata.alts, 1, -1 do
+          if pdata.alts[i] == alt then
+            table.remove(pdata.alts, i)
+          end
+        end
+      end
+      if pdata.verified then
+        pdata.verified[alt] = nil
+      end
+    end
+  end
+  if TP.db.persons[alt] and alt ~= main then
+    TP.db.persons[alt] = nil
+  end
   local found = false
   for _, a in ipairs(data.alts) do
     if a == alt then
@@ -233,6 +255,7 @@ function TP.Atlas.OfficerVerify(mainName, altName)
     table.insert(data.alts, alt)
   end
   data.verified[alt] = true
+  data._updated = TP.Now()
   -- clear matching pendings
   for id, p in pairs(TP.db.pendingAlts or {}) do
     if p.main == main and p.alt == alt then
@@ -242,6 +265,9 @@ function TP.Atlas.OfficerVerify(mainName, altName)
   TP.Print("Officer verified " .. TP.ShortName(alt) .. " under " .. TP.ShortName(main))
   if TP.Comm and TP.Comm.BroadcastAltVerified then
     TP.Comm.BroadcastAltVerified(main, alt, "officer")
+  end
+  if TP.Comm and TP.Comm.BroadcastPerson then
+    TP.Comm.BroadcastPerson(main)
   end
   if TP.UI then
     TP.UI.Refresh()
@@ -280,7 +306,11 @@ function TP.Atlas.SetPublicNote(note)
   local data = TP.db.persons[main]
   if data then
     data.publicNote = tostring(note or ""):sub(1, 120)
+    data._updated = TP.Now()
     TP.Print("Atlas note updated.")
+    if TP.Comm and TP.Comm.BroadcastPerson then
+      TP.Comm.BroadcastPerson(main)
+    end
     if TP.UI then
       TP.UI.Refresh()
     end
@@ -293,7 +323,11 @@ function TP.Atlas.SetTags(tags)
   local data = TP.db.persons[main]
   if data then
     data.tags = tostring(tags or ""):sub(1, 80)
+    data._updated = TP.Now()
     TP.Print("Specialty set: " .. (data.tags ~= "" and data.tags or "(none)"))
+    if TP.Comm and TP.Comm.BroadcastPerson then
+      TP.Comm.BroadcastPerson(main)
+    end
     if TP.UI then
       TP.UI.Refresh()
     end
@@ -311,7 +345,11 @@ function TP.Atlas.SetOfficerNote(personKey, note)
     TP.db.persons[personKey] = { main = personKey, alts = {}, verified = {}, publicNote = "", tags = "", officerNote = "" }
   end
   TP.db.persons[personKey].officerNote = tostring(note or ""):sub(1, 160)
+  TP.db.persons[personKey]._updated = TP.Now()
   TP.Print("Officer note saved for " .. TP.ShortName(personKey))
+  if TP.Comm and TP.Comm.BroadcastPerson then
+    TP.Comm.BroadcastPerson(personKey)
+  end
   if TP.UI then
     TP.UI.Refresh()
   end
