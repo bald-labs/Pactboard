@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.4.0
+- New **Settings** tab: Discord bridge, webhook, mirrors, preferences
+- Welcome cleaned up (desk + checklist only)
+- Fix tab bleed: chrome hide now works on Forever userdata frames
+- Fix clipped Specialty/Roster labels (content inset)
+
 ## 3.3.0
 - `/pact who Name` and `/pact find Specialty` for fast member lookup
 - Keyboard `1`–`6` switches tabs while the board is open

@@ -2,7 +2,7 @@ Pactboard = Pactboard or {}
 local TP = Pactboard
 
 TP.ADDON_NAME = "Pactboard"
-TP.VERSION = "3.3.0"
+TP.VERSION = "3.4.0"
 
 BINDING_HEADER_PACTBOARD = "Pactboard"
 BINDING_NAME_PACTBOARD_TOGGLE = "Toggle Pactboard"
@@ -292,7 +292,7 @@ local function handleSlash(msg)
     TP.UI.Toggle()
     return
   end
-  if cmd == "atlas" or cmd == "craft" or cmd == "trade" or cmd == "welcome" or cmd == "week" or cmd == "lead" then
+  if cmd == "atlas" or cmd == "craft" or cmd == "trade" or cmd == "welcome" or cmd == "week" or cmd == "lead" or cmd == "settings" then
     TP.UI.ShowTab(cmd)
     return
   end
@@ -359,9 +359,8 @@ local function handleSlash(msg)
     TP.OpenDiscord()
     return
   end
-  if cmd == "settings" or cmd == "options" or cmd == "config" then
-    TP.UI.ShowTab("welcome")
-    TP.Print("Toggle Guild announce / Minimap at the bottom of Welcome.")
+  if cmd == "options" or cmd == "config" then
+    TP.UI.ShowTab("settings")
     return
   end
   if cmd == "announce" then
@@ -474,11 +473,11 @@ local function handleSlash(msg)
     return
   end
   if cmd == "help" then
-    TP.Print("/pact · /pact welcome|atlas|craft|trade|week|lead|discord|settings")
+    TP.Print("/pact · /pact welcome|atlas|craft|trade|week|settings|lead|discord")
     TP.Print("/pact who Name · /pact find Specialty · /pact bonus Name 5 · /pact promote Name")
     TP.Print("/pact export [n|copy] · /pact copy · /pact digest · /pact bump · /pact sync · /pact purge")
     TP.Print("/pact bridge [test|webhook-url] · /pact flush — Discord companion")
-    TP.Print("With Pactboard open: keys 1–6 switch tabs")
+    TP.Print("With Pactboard open: keys 1–7 switch tabs")
     return
   end
   TP.Print("Unknown. Try /pact help")

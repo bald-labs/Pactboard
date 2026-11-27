@@ -1,4 +1,4 @@
-import { ExternalLink, Hammer, ScrollText, Shield, Store, Users, Trophy } from "lucide-react";
+import { ExternalLink, Hammer, ScrollText, Settings, Shield, Store, Users, Trophy } from "lucide-react";
 import { useMemo, useState, type SVGProps } from "react";
 import {
   COMMON_CRAFTS,
@@ -19,7 +19,7 @@ import {
   type TradeListing,
 } from "./data";
 
-type Tab = "welcome" | "atlas" | "craft" | "trade" | "week" | "lead";
+type Tab = "welcome" | "atlas" | "craft" | "trade" | "week" | "settings" | "lead";
 
 const TABS: { id: Tab; label: string; icon: typeof Users }[] = [
   { id: "welcome", label: "Welcome", icon: ScrollText },
@@ -27,6 +27,7 @@ const TABS: { id: Tab; label: string; icon: typeof Users }[] = [
   { id: "craft", label: "Craft", icon: Hammer },
   { id: "trade", label: "Trade", icon: Store },
   { id: "week", label: "Week", icon: Trophy },
+  { id: "settings", label: "Settings", icon: Settings },
   { id: "lead", label: "Lead", icon: Shield },
 ];
 
@@ -240,7 +241,7 @@ export default function App() {
             </h1>
             <p className="mt-1 max-w-xl text-ink-dim">{PROFILE.tagline}</p>
             <p className="mt-2 text-xs text-ink-mute">
-              Web preview · Pactboard 3.3 · who/find, Free trades, tab keys
+              Web preview · Pactboard 3.4 · Settings tab, layout fixes
             </p>
           </div>
         </div>
@@ -624,43 +625,13 @@ export default function App() {
                 </button>
               ))}
             </div>
-            <div className="rounded-lg border border-gold/30 bg-panel-2 p-4">
-              <h3 className="font-semibold text-gold-soft">Discord bridge</h3>
-              <p className="mt-2 text-sm leading-relaxed text-ink-dim">
-                Forever addons cannot call Discord. Pactboard queues guild chat, crafts, and
-                trades; the companion (<code className="text-ink">companion/pactboard-bridge.mjs</code>)
-                posts them to a channel webhook so people can read along without linking
-                their Discord account to the game.
-              </p>
-              <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm text-ink-dim">
-                <li>Create a Discord webhook for your guild channel</li>
-                <li>
-                  Copy <code className="text-ink">companion/config.example.json</code> →{" "}
-                  <code className="text-ink">config.json</code> (webhook + WoW folder)
-                </li>
-                <li>
-                  Run <code className="text-ink">node companion/pactboard-bridge.mjs</code>
-                </li>
-                <li>
-                  In game: <code className="text-ink">/pact bridge test</code> then{" "}
-                  <code className="text-ink">/reload</code>
-                </li>
-              </ol>
-              <p className="mt-3 text-xs text-ink-mute">
-                If Forever already mirrors guild chat into Discord, craft/trade guild lines
-                appear there automatically. Use the companion for a dedicated Pactboard channel
-                or when that link isn’t set up.
-              </p>
-              <button
-                type="button"
-                onClick={() =>
-                  flash("Sample: queued craft + guild line for the companion (in-game).")
-                }
-                className="mt-3 rounded-md border border-gold/40 px-3 py-1.5 text-sm text-gold-soft hover:bg-gold/10"
-              >
-                Simulate bridge test
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setTab("settings")}
+              className="rounded-md border border-gold/40 px-3 py-1.5 text-sm text-gold-soft hover:bg-gold/10"
+            >
+              Open Settings (Discord bridge & toggles)
+            </button>
             {WELCOME_PAGES.map((page) => (
               <div key={page.title}>
                 <h3 className="font-semibold text-gold">{page.title}</h3>
@@ -674,6 +645,67 @@ export default function App() {
                   <li key={item}>• {item}</li>
                 ))}
               </ul>
+            </div>
+          </section>
+        )}
+
+        {tab === "settings" && (
+          <section className="space-y-5">
+            <h2 className="font-display text-2xl text-gold-soft">Settings</h2>
+            <p className="text-sm text-ink-dim">
+              Discord bridge, webhook, and board preferences — moved off Welcome.
+            </p>
+            <div className="rounded-lg border border-gold/30 bg-panel-2 p-4">
+              <h3 className="font-semibold text-gold-soft">Discord bridge</h3>
+              <p className="mt-2 text-sm leading-relaxed text-ink-dim">
+                Paste a webhook URL from Discord → Integrations → Webhooks. It looks like{" "}
+                <code className="text-ink">https://discord.com/api/webhooks/ID/TOKEN</code>
+                — not a channel link.
+              </p>
+              <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm text-ink-dim">
+                <li>Create a Discord webhook for your guild channel</li>
+                <li>
+                  Save it in-game on Settings, or in{" "}
+                  <code className="text-ink">companion/config.json</code>
+                </li>
+                <li>
+                  Run <code className="text-ink">node companion/pactboard-bridge.mjs</code>
+                </li>
+                <li>
+                  <code className="text-ink">/pact bridge test</code> then{" "}
+                  <code className="text-ink">/reload</code>
+                </li>
+              </ol>
+              <button
+                type="button"
+                onClick={() =>
+                  flash("Sample: queued craft + guild line for the companion (in-game).")
+                }
+                className="mt-3 rounded-md border border-gold/40 px-3 py-1.5 text-sm text-gold-soft hover:bg-gold/10"
+              >
+                Simulate bridge test
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {(
+                [
+                  "Mirror guild chat: ON",
+                  "Mirror crafts: ON",
+                  "Mirror trades: ON",
+                  "Guild announce: ON",
+                  "Minimap button: ON",
+                  "Compact cards: OFF",
+                ] as const
+              ).map((label) => (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => flash(`${label} (sample toggle).`)}
+                  className="rounded-md border border-gold/40 px-3 py-1.5 text-sm text-gold-soft hover:bg-gold/10"
+                >
+                  {label}
+                </button>
+              ))}
             </div>
           </section>
         )}

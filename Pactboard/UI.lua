@@ -6,15 +6,18 @@ Pactboard = Pactboard or {}
 local TP = Pactboard
 TP.UI = {}
 
-local TAB_ORDER = { "welcome", "atlas", "craft", "trade", "week", "lead" }
+local TAB_ORDER = { "welcome", "atlas", "craft", "trade", "week", "settings", "lead" }
 local TAB_LABELS = {
   welcome = "Welcome",
   atlas = "Atlas",
   craft = "Craft",
   trade = "Trade",
   week = "Week",
+  settings = "Settings",
   lead = "Lead",
 }
+-- Left inset inside the scroll child (ScrollFrame templates clip the first ~16px)
+local CONTENT_X = 20
 
 local GOLD = { 0.95, 0.78, 0.20 }
 local CREAM = { 0.93, 0.90, 0.84 }
@@ -99,9 +102,16 @@ local function paintSoft(f, a)
   f:SetBackdropColor(0.07, 0.07, 0.07, a or 0.95)
 end
 
-local function hideAll(pool)
-  for _, w in ipairs(pool) do
+local function hideWidget(w)
+  -- Forever/WoW frames are userdata; also accept tables with Hide.
+  if w and w.Hide then
     w:Hide()
+  end
+end
+
+local function hideAll(pool)
+  for _, w in pairs(pool) do
+    hideWidget(w)
   end
 end
 
@@ -560,18 +570,20 @@ end
 
 local function hideEdits()
   for _, w in pairs(editBoxes) do
-    w:Hide()
+    hideWidget(w)
   end
 end
 
 local function hideChrome()
-  for _, b in pairs(chrome) do
-    if type(b) == "table" and b.Hide then
-      b:Hide()
+  -- IMPORTANT: WoW frames are userdata, not tables — never gate on type()=="table"
+  -- or leftover buttons/labels from other tabs bleed through (Lead text on Welcome).
+  for k, b in pairs(chrome) do
+    if k ~= "_y" and k ~= "_ti" and k ~= "_ri" then
+      hideWidget(b)
     end
   end
   for _, b in pairs(picks) do
-    b:Hide()
+    hideWidget(b)
   end
   closePicker()
 end
@@ -612,8 +624,8 @@ local function addText(text, template, color, width)
   chrome._ti = (chrome._ti or 0) + 1
   local fs = getText(chrome._ti, template)
   fs:ClearAllPoints()
-  fs:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
-  fs:SetWidth(width or 560)
+  fs:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
+  fs:SetWidth(width or 540)
   fs:SetText(text or "")
   color = color or CREAM
   fs:SetTextColor(color[1], color[2], color[3])
@@ -632,7 +644,7 @@ local function addRule()
   end
   local tex = chrome[key]
   tex:ClearAllPoints()
-  tex:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+  tex:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
   tex:SetPoint("TOPRIGHT", scrollChild, "TOPRIGHT", -12, y())
   tex:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 0.25)
   tex:Show()
@@ -643,7 +655,7 @@ local function addCard(opts)
   chrome._ri = (chrome._ri or 0) + 1
   local row = getRow(chrome._ri)
   row:ClearAllPoints()
-  row:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 10, y())
+  row:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X - 2, y())
   row:SetPoint("RIGHT", scrollChild, "RIGHT", -6, 0)
   row.title:SetText(opts.title or "")
   row.body:SetText(opts.body or "")
@@ -937,7 +949,7 @@ end
 
 local function addFilterRow(key, labels)
   addText("Show", "GameFontDisableSmall", MUTED)
-  local x = 12
+  local x = CONTENT_X
   local rowY = y()
   local bw = (#labels > 4) and 68 or 78
   local step = bw + 4
@@ -958,7 +970,7 @@ local function addFilterRow(key, labels)
   local qKey = key .. "Query"
   local search = getEdit("search_" .. key, 220)
   search:ClearAllPoints()
-  search:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+  search:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
   search:Show()
   search.edit:SetText(filters[qKey] or "")
   if not search._pactSearch then
@@ -998,7 +1010,7 @@ local function addFilterRow(key, labels)
   local curSort = filters[sortKey] or "newest"
   setPick(sortKey, curSort, sortLabels[curSort] or "Newest")
   sortPick:ClearAllPoints()
-  sortPick:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+  sortPick:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
   sortPick:SetScript("OnClick", function(self)
     local opts = {
       { label = "Newest", value = "newest" },
@@ -1155,7 +1167,7 @@ local function renderWelcome()
     { "jumpAtlas", "Atlas", "atlas", 80 },
     { "jumpWeek", "Week", "week", 70 },
   }
-  local jx = 12
+  local jx = CONTENT_X
   for _, j in ipairs(jumps) do
     local b = btn(j[1], j[2], j[4])
     b:ClearAllPoints()
@@ -1171,7 +1183,7 @@ local function renderWelcome()
   if TP.IsOfficer() or (TP.CanManagePact and TP.CanManagePact()) then
     local dig = btn("welcomeDigest", "Post digest", 110)
     dig:ClearAllPoints()
-    dig:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+    dig:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
     dig:SetScript("OnClick", function()
       TP.Week.Digest()
     end)
@@ -1228,23 +1240,40 @@ local function renderWelcome()
   bump(6)
   local d = btn("discordCta", p.discordLabel or "Join Discord", 140)
   d:ClearAllPoints()
-  d:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+  d:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
   d:SetScript("OnClick", TP.OpenDiscord)
   d:Show()
-  bump(30)
+  local openSet = btn("welcomeOpenSettings", "Settings", 90)
+  openSet:ClearAllPoints()
+  openSet:SetPoint("LEFT", d, "RIGHT", 8, 0)
+  openSet:SetScript("OnClick", function()
+    TP.UI.ShowTab("settings")
+  end)
+  openSet:Show()
+  bump(32)
+  addText("Discord bridge, webhook, and toggles live on the Settings tab.", "GameFontDisableSmall", MUTED)
+  TP.Welcome.MarkSeen()
+  finish()
+end
 
-  addText("Settings", "GameFontNormal", GOLD)
+local function renderSettings()
+  reset()
+  addText("Settings", "GameFontNormalLarge", GOLD)
+  addText("Board preferences and Discord companion bridge.", "GameFontHighlight", CREAM)
+  addRule()
+
   local function toggleSetting(key, chromeKey, onLabel, offLabel, width)
     local on = TP.Settings.Get(key)
     local b = btn(chromeKey, on and onLabel or offLabel, width or 200)
     b:ClearAllPoints()
-    b:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+    b:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
     b:SetScript("OnClick", function()
       TP.Settings.Toggle(key)
     end)
     b:Show()
     bump(28)
   end
+
   local lastSync = (TP.Comm and TP.Comm.LastSyncAt and TP.Comm.LastSyncAt()) or 0
   local syncLabel = lastSync > 0 and ("Last sync · " .. (TP.Util.RelativeTime(lastSync) or "?"))
     or "Last sync · never"
@@ -1269,7 +1298,7 @@ local function renderWelcome()
   if TP.Discord then
     addText("Discord bridge", "GameFontNormal", GOLD)
     addText(
-      "Queues guild chat, crafts, and trades for the Pactboard companion (Forever can’t HTTP).",
+      "Queues guild chat, crafts, and trades for the companion (Forever can’t HTTP).",
       "GameFontDisableSmall",
       MUTED
     )
@@ -1291,7 +1320,7 @@ local function renderWelcome()
       local on = TP.Discord.Config()[key]
       local b = btn("disc_" .. key, on and onLabel or offLabel, 170)
       b:ClearAllPoints()
-      b:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+      b:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
       b:SetScript("OnClick", function()
         TP.Discord.Toggle(key)
       end)
@@ -1302,10 +1331,11 @@ local function renderWelcome()
     discToggle("mirrorCraft", "Mirror crafts: ON", "Mirror crafts: OFF")
     discToggle("mirrorTrade", "Mirror trades: ON", "Mirror trades: OFF")
     if TP.CanManagePact and TP.CanManagePact() then
-      addText("Webhook (officers) — or set in companion config.json", "GameFontDisableSmall", MUTED)
+      addText("Webhook URL — Discord → Integrations → Webhooks → Copy URL", "GameFontDisableSmall", MUTED)
+      addText("Looks like https://discord.com/api/webhooks/ID/TOKEN (not a channel link).", "GameFontDisableSmall", MUTED)
       local wh = getEdit("discordWebhook", 360)
       wh:ClearAllPoints()
-      wh:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+      wh:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
       wh:Show()
       wh.edit:SetText(TP.Discord.Config().webhook or "")
       local saveWh = btn("saveWebhook", "Save", 64)
@@ -1327,9 +1357,11 @@ local function renderWelcome()
       end)
       saveWh:Show()
       bump(32)
+      addText("Or set webhookUrl in companion/config.json instead.", "GameFontDisableSmall", MUTED)
     end
   end
 
+  addText("Preferences", "GameFontNormal", GOLD)
   toggleSetting("announceGuild", "set_announce", "Guild announce: ON", "Guild announce: OFF", 200)
   toggleSetting("showMinimap", "set_mini", "Minimap button: ON", "Minimap button: OFF", 200)
   toggleSetting("compactCards", "set_compact", "Compact cards: ON", "Compact cards: OFF", 180)
@@ -1341,7 +1373,7 @@ local function renderWelcome()
   local staleDays = TP.Util and TP.Util.StaleDays() or 7
   local staleBtn = btn("set_stale", "Stale after: " .. staleDays .. "d", 160)
   staleBtn:ClearAllPoints()
-  staleBtn:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+  staleBtn:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
   staleBtn:SetScript("OnClick", function()
     local opts = {
       { label = "3 days", value = 3 },
@@ -1364,15 +1396,16 @@ local function renderWelcome()
     craft = "Craft",
     trade = "Trade",
     week = "Week",
+    settings = "Settings",
   }
   local def = TP.Settings.Get("defaultTab") or "welcome"
   setPick("defaultTab", def, tabNames[def] or "Welcome")
   addText("Open on /pact", "GameFontDisableSmall", MUTED)
   defPick:ClearAllPoints()
-  defPick:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+  defPick:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
   defPick:SetScript("OnClick", function(self)
     local opts = {}
-    for _, id in ipairs({ "welcome", "atlas", "craft", "trade", "week" }) do
+    for _, id in ipairs({ "welcome", "atlas", "craft", "trade", "week", "settings" }) do
       table.insert(opts, { label = tabNames[id], value = id })
     end
     openPicker(self, "Default tab", opts, function(value, label)
@@ -1382,8 +1415,7 @@ local function renderWelcome()
   end)
   defPick:Show()
   bump(32)
-  addText("/pact  ·  keybinds in Key Bindings", "GameFontDisableSmall", MUTED)
-  TP.Welcome.MarkSeen()
+  addText("/pact settings  ·  keys 1–7 switch tabs  ·  Key Bindings menu", "GameFontDisableSmall", MUTED)
   finish()
 end
 
@@ -1418,7 +1450,7 @@ local function renderAtlas()
     setPick("atlasAlt", nil, "Pick guild character…")
   end
   altPick:ClearAllPoints()
-  altPick:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+  altPick:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
   altPick:SetScript("OnClick", function(self)
     openPicker(self, "Alt character", rosterOptions(true), function(value, label)
       if value and value ~= "" then
@@ -1444,7 +1476,7 @@ local function renderAtlas()
 
   local note = getEdit("atlasNote", 360)
   note:ClearAllPoints()
-  note:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+  note:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
   note:Show()
   local me = TP.Atlas.Get(TP.PersonKeyForPlayer(TP.PlayerKey()))
   note.edit:SetText((me and me.publicNote) or "")
@@ -1465,7 +1497,7 @@ local function renderAtlas()
     setPick("atlasTag", nil, "Pick specialty…")
   end
   tagPick:ClearAllPoints()
-  tagPick:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+  tagPick:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
   tagPick:SetScript("OnClick", function(self)
     local opts = {}
     for _, s in ipairs((profile().specialties) or {}) do
@@ -1513,7 +1545,7 @@ local function renderAtlas()
     curTag == "all" and "All specialties" or curTag
   )
   tagFilter:ClearAllPoints()
-  tagFilter:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+  tagFilter:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
   tagFilter:SetScript("OnClick", function(self)
     local opts = { { label = "All specialties", value = "all" } }
     local seen = {}
@@ -1562,7 +1594,7 @@ local function renderAtlas()
 
   local atlasSearch = getEdit("search_atlas", 220)
   atlasSearch:ClearAllPoints()
-  atlasSearch:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+  atlasSearch:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
   atlasSearch:Show()
   atlasSearch.edit:SetText(filters.atlasQuery or "")
   if not atlasSearch._pactSearch then
@@ -1701,7 +1733,7 @@ local function renderCraft()
     setPick("craftItem", nil, "Pick craft…")
   end
   craftPick:ClearAllPoints()
-  craftPick:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+  craftPick:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
   craftPick:SetScript("OnClick", function(self)
     openPicker(self, "Craft", craftOptions(), function(value, label)
       if value == "__other__" then
@@ -1780,7 +1812,7 @@ local function renderCraft()
   addText("Note (optional)", "GameFontDisableSmall", MUTED)
   local craftNote = getEdit("craftNote", 360)
   craftNote:ClearAllPoints()
-  craftNote:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+  craftNote:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
   craftNote:Show()
   bump(30)
 
@@ -1932,7 +1964,7 @@ local function renderTrade()
     setPick("tradeItem", nil, "Pick item…")
   end
   itemPick:ClearAllPoints()
-  itemPick:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+  itemPick:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
   itemPick:SetScript("OnClick", function(self)
     openPicker(self, "Item", tradeItemOptions(), function(value, label)
       if value == "__other__" then
@@ -2024,7 +2056,7 @@ local function renderTrade()
   addText("Note (optional)", "GameFontDisableSmall", MUTED)
   local tradeNote = getEdit("tradeNote", 360)
   tradeNote:ClearAllPoints()
-  tradeNote:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+  tradeNote:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
   tradeNote:Show()
   bump(30)
   addText("Delivery: Meet in world · Mail · COD", "GameFontDisableSmall", MUTED)
@@ -2280,7 +2312,7 @@ local function renderWeek()
   bump(6)
   local exp = btn("exportWeek", "Post standings", 130)
   exp:ClearAllPoints()
-  exp:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+  exp:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
   exp:SetScript("OnClick", function()
     TP.Week.ExportStandings(10)
   end)
@@ -2329,7 +2361,7 @@ local function renderLead()
   addText("Board maintenance", "GameFontNormal", GOLD)
   local purge = btn("leadPurge", "Purge done + stale", 160)
   purge:ClearAllPoints()
-  purge:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+  purge:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
   purge:SetScript("OnClick", function()
     TP.Util.Confirm("Remove done and stale crafts/trades for the guild?", function()
       local n = (TP.Craft.Purge({ done = true, stale = true }) or 0)
@@ -2369,7 +2401,7 @@ local function renderLead()
     addText(label, "GameFontNormalSmall", GOLD)
     local e = getEdit("lead_" .. key, width or 400)
     e:ClearAllPoints()
-    e:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+    e:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
     e:Show()
     e.edit:SetText(tostring(p[key] or ""))
     local save = btn("save_" .. key, "Save", 64)
@@ -2389,20 +2421,14 @@ local function renderLead()
   field("Trade policy", "tradePolicy", 380)
 
   addText("Discord bridge", "GameFontNormal", GOLD)
-  addText(
-    "Webhook + companion post guild/crafts/trades to Discord. Configure on Welcome or /pact bridge.",
-    "GameFontDisableSmall",
-    MUTED
-  )
-  local bridgeTest = btn("leadBridgeTest", "Queue Discord test", 150)
-  bridgeTest:ClearAllPoints()
-  bridgeTest:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
-  bridgeTest:SetScript("OnClick", function()
-    if TP.Discord then
-      TP.Discord.Test()
-    end
+  addText("Webhook and mirror toggles are on the Settings tab.", "GameFontDisableSmall", MUTED)
+  local openBridge = btn("leadOpenSettings", "Open Settings", 120)
+  openBridge:ClearAllPoints()
+  openBridge:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
+  openBridge:SetScript("OnClick", function()
+    TP.UI.ShowTab("settings")
   end)
-  bridgeTest:Show()
+  openBridge:Show()
   bump(32)
 
   addText("Weights", "GameFontNormal", GOLD)
@@ -2410,7 +2436,7 @@ local function renderLead()
   for _, key in ipairs({ "craftFulfilled", "tradeFreeCompleted", "tradePricedCompleted" }) do
     local e = getEdit("w_" .. key, 60)
     e:ClearAllPoints()
-    e:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+    e:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
     e:Show()
     e.edit:SetText(tostring(weights[key] or 0))
     local save = btn("sw_" .. key, WEIGHT_LABELS[key] or key, 130)
@@ -2431,7 +2457,7 @@ local function renderLead()
   )
   local importBtn = btn("rankImport", "Import guild ranks", 150)
   importBtn:ClearAllPoints()
-  importBtn:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+  importBtn:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
   importBtn:SetScript("OnClick", function()
     TP.Util.Confirm("Replace Pactboard ranks with current guild ranks?", function()
       TP.Ranks.ImportFromGuild()
@@ -2477,7 +2503,7 @@ local function renderLead()
     )
     local nameEdit = getEdit("rankname_" .. rankId, 140)
     nameEdit:ClearAllPoints()
-    nameEdit:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+    nameEdit:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
     nameEdit:Show()
     nameEdit.edit:SetText(r.name or "")
     local minEdit = getEdit("rank_" .. rankId, 50)
@@ -2524,7 +2550,7 @@ local function renderLead()
   addText("Add rank", "GameFontNormalSmall", GOLD)
   local addName = getEdit("rank_add_name", 140)
   addName:ClearAllPoints()
-  addName:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+  addName:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
   addName:Show()
   if addName.edit:GetText() == "" then
     addName.edit:SetText("")
@@ -2556,7 +2582,7 @@ local function renderLead()
     setPick("bonus_who", nil, "Member…")
   end
   bonusWho:ClearAllPoints()
-  bonusWho:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+  bonusWho:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
   bonusWho:SetScript("OnClick", function(self)
     openPicker(self, "Member", rosterOptions(false), function(value, label)
       if value ~= "" then
@@ -2634,7 +2660,7 @@ local function renderLead()
   end
   mainPick:ClearAllPoints()
   altPick:ClearAllPoints()
-  mainPick:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+  mainPick:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
   altPick:SetPoint("LEFT", mainPick, "RIGHT", 8, 0)
   mainPick:SetScript("OnClick", function(self)
     openPicker(self, "Main", rosterOptions(false), function(value, label)
@@ -2673,7 +2699,7 @@ local function renderLead()
     setPick("on_who", nil, "Member…")
   end
   whoPick:ClearAllPoints()
-  whoPick:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+  whoPick:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
   whoPick:SetScript("OnClick", function(self)
     openPicker(self, "Member", rosterOptions(false), function(value, label)
       if value ~= "" then
@@ -2704,7 +2730,7 @@ local function renderLead()
   bump(6)
   local resetBtn = btn("resetWeek", "Reset week", 120)
   resetBtn:ClearAllPoints()
-  resetBtn:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+  resetBtn:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
   resetBtn:SetScript("OnClick", function()
     TP.Util.Confirm("Reset the weekly scoreboard? Lifetime scores stay.", function()
       TP.Week.Reset()
@@ -2723,6 +2749,7 @@ local renderers = {
   craft = renderCraft,
   trade = renderTrade,
   week = renderWeek,
+  settings = renderSettings,
   lead = renderLead,
 }
 
@@ -2884,7 +2911,8 @@ function TP.UI.Init()
         ["3"] = "craft",
         ["4"] = "trade",
         ["5"] = "week",
-        ["6"] = "lead",
+        ["6"] = "settings",
+        ["7"] = "lead",
       }
       local tab = map[key]
       if tab then
@@ -2959,10 +2987,11 @@ function TP.UI.Init()
     rule:SetPoint("TOPRIGHT", -12, -50)
 
     tabButtons = {}
-    local x = 12
+    local x = 10
     for _, id in ipairs(TAB_ORDER) do
       local b = makeBtn(frame)
-      b:SetSize(84, 24)
+      local tw = (id == "settings" or id == "welcome") and 78 or 70
+      b:SetSize(tw, 24)
       b:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -56)
       b:SetText(TAB_LABELS[id])
       -- underline marker for active tab (drawn under Blizzard button)
@@ -2978,7 +3007,7 @@ function TP.UI.Init()
         setTab(id)
       end)
       tabButtons[id] = b
-      x = x + 88
+      x = x + tw + 4
     end
 
     local discordBtn = makeBtn(frame)

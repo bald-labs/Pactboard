@@ -6,6 +6,11 @@ TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
+  ["3.4.0"] = {
+    "New Settings tab — Discord webhook, mirrors, and toggles moved off Welcome",
+    "Fix: leftover Lead/Atlas labels no longer bleed across tabs",
+    "Fix: Specialty/Roster text no longer clipped on the left",
+  },
   ["3.3.0"] = {
     "/pact who Name · /pact find Specialty — look up members fast",
     "Keys 1–6 switch tabs while Pactboard is open",
