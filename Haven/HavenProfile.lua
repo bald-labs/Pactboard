@@ -1,0 +1,107 @@
+--[[
+  Haven — Guild Profile (Mercenary Pact)
+  Officers can also edit live values in-game via the Lead tab.
+]]
+
+HavenProfile = {
+  guildName = "Mercenary Pact",
+  tagline = "Earn your keep.",
+
+  slashAliases = { "haven" },
+
+  discordInvite = "https://discord.gg/NftGBw9r",
+  discordLabel = "Discord",
+
+  craftPolicy = "Mats unless the crafter offers otherwise. Tips welcome, never required.",
+  tradePolicy = "Members first. Mark Free to guild when you can.",
+
+  -- Dropdown options (edit or extend; recent crafts also appear automatically)
+  commonCrafts = {
+    "Crusader",
+    "Fiery Weapon",
+    "Lifestealing",
+    "Icy Chill",
+    "Unholy Weapon",
+    "Superior Strength",
+    "Superior Stamina",
+    "Greater Agility",
+    "Minor Speed",
+    "Flask of the Titans",
+    "Flask of Supreme Power",
+    "Flask of Distilled Wisdom",
+    "Arcanite Bar",
+    "Mooncloth",
+    "Cured Rugged Hide",
+  },
+
+  commonTrades = {
+    "BoE weapon",
+    "BoE armor",
+    "Herb stack",
+    "Ore / bars",
+    "Leather / hides",
+    "Cloth",
+    "Flask / pot stack",
+    "Enchanting mats",
+  },
+
+  tradePrices = {
+    "Free to guild",
+    "Negotiate",
+    "Tip only",
+    "10g",
+    "25g",
+    "50g",
+    "100g",
+    "250g",
+  },
+
+  weekWeights = {
+    craftFulfilled = 3,
+    tradeFreeCompleted = 2,
+    tradePricedCompleted = 1,
+  },
+
+  ranks = {
+    { id = "recruit", name = "Recruit", minLifetime = 0, blizzardIndex = 9 },
+    { id = "member", name = "Member", minLifetime = 25, blizzardIndex = 8 },
+    { id = "regular", name = "Regular", minLifetime = 75, blizzardIndex = 7 },
+    { id = "veteran", name = "Veteran", minLifetime = 150, blizzardIndex = 6 },
+    { id = "elite", name = "Elite", minLifetime = 300, blizzardIndex = 5 },
+    { id = "core", name = "Core", minLifetime = 500, blizzardIndex = 4 },
+  },
+
+  autoSuggestPromotions = true,
+  promoteMaxBlizzardIndex = 4,
+
+  welcomePages = {
+    {
+      title = "Welcome",
+      body = "You're in Mercenary Pact. Haven is the in-game desk — alts, crafts, trades, and weekly ranks. Open with /pact. Discord is for voice.",
+    },
+    {
+      title = "How rank-ups work",
+      body = "Crafts, trades (especially Free to guild), and officer bonuses add lifetime contribution. Cross a threshold on This Week and officers can promote you.",
+    },
+    {
+      title = "Crafts & trades",
+      body = "Need a craft? Craft tab. BoE or mats? Trade tab. Pick from the lists — no typing names by hand.",
+    },
+    {
+      title = "Alts",
+      body = "Atlas: pick your alt from the guild roster, then log onto that character and Confirm. Officers can force-verify.",
+    },
+    {
+      title = "Who to whisper",
+      body = "Replace this page with crafting leads, bank officers, and recruiters.",
+    },
+  },
+
+  welcomeChecklist = {
+    "Open /pact and skim every tab",
+    "Verify alts on Atlas (pick + confirm on the alt)",
+    "Check This Week for rank progress",
+    "Say hi in guild chat",
+    "Join Discord",
+  },
+}

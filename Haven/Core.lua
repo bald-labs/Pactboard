@@ -1,11 +1,10 @@
-ThePact = ThePact or {}
-local TP = ThePact
+Haven = Haven or {}
+local TP = Haven
 
-TP.ADDON_NAME = "ThePact"
-TP.VERSION = "1.4.2"
-TP.PREFIX = "ThePact2"
+TP.ADDON_NAME = "Haven"
+TP.VERSION = "2.0.0"
+TP.PREFIX = "Haven1"
 
--- After() works even if C_Timer is missing on very old clients.
 function TP.After(seconds, fn)
   if C_Timer and C_Timer.After then
     C_Timer.After(seconds, fn)
@@ -44,7 +43,6 @@ function TP.ShortName(playerKey)
   end
   local name = strsplit("-", tostring(playerKey))
   name = tostring(name or playerKey)
-  -- strip junk that some Forever name APIs can leave behind
   name = name:gsub("[^%w%s%-_']", "")
   name = name:gsub("^%s+", ""):gsub("%s+$", "")
   if name == "" then
@@ -95,12 +93,10 @@ function TP.IsOfficer()
 end
 
 function TP.Print(msg)
-  local profile = (TP.Profile and TP.Profile.Get and TP.Profile.Get()) or ThePactProfile or {}
-  local label = profile.guildName or "The Pact"
-  DEFAULT_CHAT_FRAME:AddMessage("|cffffd100[" .. label .. "]|r " .. tostring(msg))
+  DEFAULT_CHAT_FRAME:AddMessage("|cffffd100[Haven]|r " .. tostring(msg))
 end
 
-StaticPopupDialogs["THEPACT_DISCORD"] = {
+StaticPopupDialogs["HAVEN_DISCORD"] = {
   text = "%s",
   button1 = OKAY,
   hasEditBox = true,
@@ -124,16 +120,16 @@ StaticPopupDialogs["THEPACT_DISCORD"] = {
 }
 
 function TP.OpenDiscord()
-  local profile = (TP.Profile and TP.Profile.Get and TP.Profile.Get()) or ThePactProfile or {}
+  local profile = (TP.Profile and TP.Profile.Get and TP.Profile.Get()) or HavenProfile or {}
   local url = profile.discordInvite
   if not url or url == "" then
-    TP.Print("No Discord link set. Officers: use the Lead tab or edit ThePactProfile.lua")
+    TP.Print("No Discord link set. Officers: use the Lead tab.")
     return
   end
 
   if CopyToClipboard then
     CopyToClipboard(url)
-    TP.Print("Discord invite copied to clipboard.")
+    TP.Print("Discord invite copied.")
   else
     TP.Print("Discord invite:")
   end
@@ -141,29 +137,30 @@ function TP.OpenDiscord()
 
   local guild = profile.guildName or "Mercenary Pact"
   StaticPopup_Show(
-    "THEPACT_DISCORD",
-    guild .. " Discord — copy this invite into your browser:",
+    "HAVEN_DISCORD",
+    guild .. " Discord — paste into your browser:",
     nil,
     url
   )
 end
 
 function TP.EnsureDB()
-  -- Migrate older SavedVariables names if present.
-  if not ThePactDB or not next(ThePactDB) then
-    if _G.BlackSpadeDB and next(_G.BlackSpadeDB) then
-      ThePactDB = _G.BlackSpadeDB
+  if not HavenDB or not next(HavenDB) then
+    if _G.ThePactDB and next(_G.ThePactDB) then
+      HavenDB = _G.ThePactDB
+    elseif _G.BlackSpadeDB and next(_G.BlackSpadeDB) then
+      HavenDB = _G.BlackSpadeDB
     elseif _G.MercPactDB and next(_G.MercPactDB) then
-      ThePactDB = _G.MercPactDB
+      HavenDB = _G.MercPactDB
     elseif _G.GuildhavenDB and next(_G.GuildhavenDB) then
-      ThePactDB = _G.GuildhavenDB
+      HavenDB = _G.GuildhavenDB
     end
   end
-  if not ThePactDB then
-    ThePactDB = {}
+  if not HavenDB then
+    HavenDB = {}
   end
-  local db = ThePactDB
-  db.version = db.version or 2
+  local db = HavenDB
+  db.version = db.version or 3
   db.persons = db.persons or {}
   db.crafts = db.crafts or {}
   db.trades = db.trades or {}
@@ -175,7 +172,6 @@ function TP.EnsureDB()
   db.settings = db.settings or { showMinimap = true, welcomeSeen = {} }
   db._seq = db._seq or 0
 
-  -- normalize person records
   for _, pdata in pairs(db.persons) do
     pdata.alts = pdata.alts or {}
     pdata.verified = pdata.verified or {}
@@ -207,7 +203,7 @@ eventFrame:RegisterEvent("CHAT_MSG_ADDON")
 eventFrame:SetScript("OnEvent", function(_, event, ...)
   if event == "ADDON_LOADED" then
     local name = ...
-    if name == "ThePact" then
+    if name == "Haven" then
       TP.EnsureDB()
       if TP.Comm and TP.Comm.Init then
         TP.Comm.Init()
@@ -218,20 +214,23 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     if math.randomseed then
       math.randomseed(time() % 100000 + (TP.db._seq or 0))
     end
-    if TP.Atlas then TP.Atlas.EnsureSelf() end
-    if TP.UI then TP.UI.Init() end
-    if TP.Welcome then TP.Welcome.MaybePrompt() end
-    if TP.Ranks then TP.Ranks.CheckSelfProgress(true) end
-    TP.Print("Loaded v" .. TP.VERSION .. ". Type |cffffff00/thepact|r or |cffffff00/pact|r — contribution earns rank.")
+    if TP.Atlas then
+      TP.Atlas.EnsureSelf()
+    end
+    if TP.UI then
+      TP.UI.Init()
+    end
+    if TP.Welcome then
+      TP.Welcome.MaybePrompt()
+    end
+    if TP.Ranks then
+      TP.Ranks.CheckSelfProgress(true)
+    end
+    TP.Print("Loaded v" .. TP.VERSION .. ". Type |cffffff00/pact|r")
     if TP.Atlas and TP.Atlas.PendingForMe then
       local pending = TP.Atlas.PendingForMe()
       if #pending > 0 then
-        TP.Print(
-          string.format(
-            "You have %d alt link(s) to confirm — open |cffffff00/tp atlas|r.",
-            #pending
-          )
-        )
+        TP.Print(string.format("%d alt link(s) waiting — |cffffff00/pact atlas|r", #pending))
       end
     end
   elseif event == "PLAYER_GUILD_UPDATE" then
@@ -239,9 +238,13 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
       TP.Comm.RequestSync()
     end
   elseif event == "CHAT_MSG_SYSTEM" then
-    if TP.Welcome then TP.Welcome.OnSystemMessage(...) end
+    if TP.Welcome then
+      TP.Welcome.OnSystemMessage(...)
+    end
   elseif event == "CHAT_MSG_ADDON" then
-    if TP.Comm then TP.Comm.OnAddonMessage(...) end
+    if TP.Comm then
+      TP.Comm.OnAddonMessage(...)
+    end
   end
 end)
 
@@ -264,7 +267,7 @@ local function handleSlash(msg)
     if main and alt then
       TP.Atlas.OfficerVerify(main, alt)
     else
-      TP.Print("Usage: /tp verify Main Alt")
+      TP.Print("Usage: /pact verify Main Alt  (or use Lead pickers)")
     end
     return
   end
@@ -273,13 +276,13 @@ local function handleSlash(msg)
     if who and pts then
       TP.Week.OfficerBonus(who, tonumber(pts), reason)
     else
-      TP.Print("Usage: /tp bonus Name 5 optional reason")
+      TP.Print("Usage: /pact bonus Name 5 [reason]")
     end
     return
   end
   if cmd == "promote" then
     if rest == "" then
-      TP.Print("Usage: /tp promote Name")
+      TP.Print("Usage: /pact promote Name")
       return
     end
     TP.Ranks.PromoteToEarned(rest)
@@ -288,7 +291,7 @@ local function handleSlash(msg)
   if cmd == "resetweek" then
     if TP.IsOfficer() then
       TP.Week.Reset()
-      TP.Print("Weekly scoreboard reset. Lifetime contribution kept.")
+      TP.Print("Weekly scoreboard reset.")
     else
       TP.Print("Officers only.")
     end
@@ -299,24 +302,33 @@ local function handleSlash(msg)
     return
   end
   if cmd == "help" then
-    TP.Print(" /tp · /tp welcome|atlas|craft|trade|week|lead|discord")
-    TP.Print(" /tp bonus Name 5 [reason] · /tp promote Name · /tp verify Main Alt")
-    TP.Print(" /tp resetweek")
+    TP.Print("/pact · /pact welcome|atlas|craft|trade|week|lead|discord")
+    TP.Print("/pact bonus Name 5 · /pact promote Name · /pact verify Main Alt")
     return
   end
-  TP.Print("Unknown command. Try /tp help")
+  TP.Print("Unknown. Try /pact help")
 end
 
-SLASH_THEPACT1 = "/thepact"
-SLASH_THEPACT2 = "/pact"
-SLASH_THEPACT3 = "/tp"
-SlashCmdList.THEPACT = handleSlash
+SLASH_HAVEN1 = "/pact"
+SLASH_HAVEN2 = "/haven"
+SlashCmdList.HAVEN = handleSlash
 
--- Extra aliases from ThePactProfile.slashAliases
-local aliases = (ThePactProfile and ThePactProfile.slashAliases) or {}
+local aliases = (HavenProfile and HavenProfile.slashAliases) or {}
 for i, alias in ipairs(aliases) do
-  _G["SLASH_THEPACTALT" .. i] = "/" .. alias
+  if alias ~= "haven" and alias ~= "pact" then
+    _G["SLASH_HAVENALT" .. i] = "/" .. alias
+  end
 end
+-- /haven already registered; avoid duplicate if listed in aliases
 if #aliases > 0 then
-  SlashCmdList.THEPACTALT = handleSlash
+  local extra = false
+  for _, alias in ipairs(aliases) do
+    if alias ~= "haven" and alias ~= "pact" then
+      extra = true
+      break
+    end
+  end
+  if extra then
+    SlashCmdList.HAVENALT = handleSlash
+  end
 end

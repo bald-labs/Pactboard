@@ -1,6 +1,7 @@
 import { ExternalLink, Hammer, ScrollText, Shield, Store, Users, Trophy } from "lucide-react";
 import { useMemo, useState, type SVGProps } from "react";
 import {
+  COMMON_CRAFTS,
   DISCORD_INVITE,
   EVENTS,
   INITIAL_CRAFTS,
@@ -9,6 +10,7 @@ import {
   PEOPLE,
   PROFILE,
   RANKS,
+  TRADE_PRICES,
   WEEK_ID,
   WELCOME_CHECKLIST,
   WELCOME_PAGES,
@@ -24,7 +26,7 @@ const TABS: { id: Tab; label: string; icon: typeof Users }[] = [
   { id: "atlas", label: "Atlas", icon: Users },
   { id: "craft", label: "Craft", icon: Hammer },
   { id: "trade", label: "Trade", icon: Store },
-  { id: "week", label: "This Week", icon: Trophy },
+  { id: "week", label: "Week", icon: Trophy },
   { id: "lead", label: "Lead", icon: Shield },
 ];
 
@@ -180,7 +182,7 @@ export default function App() {
           <div>
             <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.22em] text-gold">
               <SpadeIcon className="size-3.5 text-gold" />
-              The Pact
+              Haven
             </p>
             <h1 className="font-display text-4xl font-semibold tracking-tight text-ink sm:text-5xl">
               {PROFILE.guildName}
@@ -294,12 +296,18 @@ export default function App() {
             <h2 className="font-display text-2xl text-gold-soft">Craft</h2>
             <p className="text-sm text-ink-dim">{PROFILE.craftPolicy}</p>
             <div className="flex flex-col gap-2 sm:flex-row">
-              <input
+              <select
                 value={craftItem}
                 onChange={(e) => setCraftItem(e.target.value)}
-                placeholder="Item name or enchant"
-                className="flex-1 rounded-md border border-line bg-panel-2 px-3 py-2 text-sm text-ink outline-none ring-gold/40 placeholder:text-ink-mute focus:ring-2"
-              />
+                className="flex-1 rounded-md border border-line bg-panel-2 px-3 py-2 text-sm text-ink outline-none ring-gold/40 focus:ring-2"
+              >
+                <option value="">Pick craft…</option>
+                {COMMON_CRAFTS.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
               <button
                 type="button"
                 onClick={postCraft}
@@ -356,18 +364,29 @@ export default function App() {
             <h2 className="font-display text-2xl text-gold-soft">Trade</h2>
             <p className="text-sm text-ink-dim">{PROFILE.tradePolicy}</p>
             <div className="flex flex-col gap-2 sm:flex-row">
-              <input
+              <select
                 value={tradeItem}
                 onChange={(e) => setTradeItem(e.target.value)}
-                placeholder="BoE or mats"
-                className="flex-1 rounded-md border border-line bg-panel-2 px-3 py-2 text-sm outline-none ring-gold/40 placeholder:text-ink-mute focus:ring-2"
-              />
-              <input
+                className="flex-1 rounded-md border border-line bg-panel-2 px-3 py-2 text-sm outline-none ring-gold/40 focus:ring-2"
+              >
+                <option value="">Pick item…</option>
+                <option value="BoE weapon">BoE weapon</option>
+                <option value="BoE armor">BoE armor</option>
+                <option value="Herb stack">Herb stack</option>
+                <option value="Ore / bars">Ore / bars</option>
+                <option value="Flask / pot stack">Flask / pot stack</option>
+              </select>
+              <select
                 value={tradePrice}
                 onChange={(e) => setTradePrice(e.target.value)}
-                placeholder="Price"
-                className="w-full rounded-md border border-line bg-panel-2 px-3 py-2 text-sm outline-none ring-gold/40 sm:w-40 focus:ring-2"
-              />
+                className="w-full rounded-md border border-line bg-panel-2 px-3 py-2 text-sm outline-none ring-gold/40 sm:w-44 focus:ring-2"
+              >
+                {TRADE_PRICES.map((price) => (
+                  <option key={price} value={price}>
+                    {price}
+                  </option>
+                ))}
+              </select>
               <button
                 type="button"
                 onClick={postTrade}
@@ -639,8 +658,8 @@ export default function App() {
         <p className="flex items-center gap-2">
           <SpadeIcon className="size-3 text-gold" />
           In-game install: drop the addon folder into{" "}
-          <code className="text-ink-dim">Interface/AddOns/ThePact</code> ·{" "}
-          <code className="text-ink-dim">/thepact</code>
+          <code className="text-ink-dim">Interface/AddOns/Haven</code> ·{" "}
+          <code className="text-ink-dim">/pact</code>
         </p>
         <a
           href={DISCORD_INVITE}

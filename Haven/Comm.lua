@@ -1,8 +1,8 @@
-ThePact = ThePact or {}
-local TP = ThePact
+Haven = Haven or {}
+local TP = Haven
 TP.Comm = {}
 
-local PREFIX = "ThePact2"
+local PREFIX = "Haven1"
 
 function TP.Comm.Init()
   if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then
@@ -132,7 +132,8 @@ function TP.Comm.BroadcastAltVerified(main, alt, pendingId)
 end
 
 function TP.Comm.OnAddonMessage(prefix, message, channel, sender)
-  if prefix ~= PREFIX and prefix ~= "ThePact1" then
+  -- Accept legacy The Pact prefixes so mixed-version guilds still sync.
+  if prefix ~= PREFIX and prefix ~= "ThePact2" and prefix ~= "ThePact1" and prefix ~= "Haven0" then
     return
   end
   if not message then
@@ -243,8 +244,8 @@ function TP.Comm.OnAddonMessage(prefix, message, channel, sender)
   elseif kind == "RANKMIN" and a and b then
     local live = TP.Profile.Live()
     live.ranks = live.ranks or {}
-    if #live.ranks == 0 and ThePactProfile and ThePactProfile.ranks then
-      for _, r in ipairs(ThePactProfile.ranks) do
+    if #live.ranks == 0 and HavenProfile and HavenProfile.ranks then
+      for _, r in ipairs(HavenProfile.ranks) do
         table.insert(live.ranks, {
           id = r.id,
           name = r.name,

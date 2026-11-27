@@ -2,11 +2,11 @@ export const DISCORD_INVITE = "https://discord.gg/NftGBw9r";
 
 export const PROFILE = {
   guildName: "Mercenary Pact",
-  tagline: "The Pact — earn your keep.",
+  tagline: "Haven — earn your keep.",
   craftPolicy:
-    "Provide mats unless the crafter offers otherwise. Tips appreciated, never required.",
+    "Mats unless the crafter offers otherwise. Tips welcome, never required.",
   tradePolicy:
-    "Members first. Price fairly. Mark Free to guild when you can spare it.",
+    "Members first. Mark Free to guild when you can.",
 };
 
 export const RANKS = [
@@ -149,7 +149,7 @@ export const INITIAL_TRADES: TradeListing[] = [
 export const WELCOME_PAGES = [
   {
     title: "Welcome",
-    body: "You're in Mercenary Pact. The Pact is our in-game desk — Atlas, crafts, trades, and the weekly board that feeds rank-ups. Discord is for voice and scheduling.",
+    body: "You're in Mercenary Pact. Haven is our in-game desk — Atlas, crafts, trades, and the weekly board that feeds rank-ups. Discord is for voice and scheduling.",
   },
   {
     title: "How rank-ups work",
@@ -162,11 +162,27 @@ export const WELCOME_PAGES = [
 ];
 
 export const WELCOME_CHECKLIST = [
-  "Skim every tab in The Pact",
-  "Claim your main and alts on Atlas",
-  "Read how rank-ups work on This Week",
+  "Open /pact and skim every tab",
+  "Verify alts on Atlas (pick + confirm on the alt)",
+  "Check Week for rank progress",
   "Say hi in guild chat",
-  "Join Discord with the button above",
+  "Join Discord",
+];
+
+export const COMMON_CRAFTS = [
+  "Crusader",
+  "Fiery Weapon",
+  "Flask of the Titans",
+  "Mooncloth",
+  "Arcanite Bar",
+];
+
+export const TRADE_PRICES = [
+  "Free to guild",
+  "Negotiate",
+  "Tip only",
+  "50g",
+  "100g",
 ];
 
 export const EVENTS = [

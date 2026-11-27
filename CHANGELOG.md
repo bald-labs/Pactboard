@@ -1,22 +1,22 @@
 # Changelog
 
+## 2.0.0
+- Renamed addon to **Haven** (folder `Haven/`, SavedVariables `HavenDB`)
+- Primary slash command is **/pact** (alias `/haven`)
+- Dropdown pickers for alts, crafts, mats, trade items/prices, officer verify
+- Streamlined black/gold UI; shorter copy
+- Migrates data from ThePactDB / older names
+
 ## 1.4.2
-- Craft/Trade boards sync over guild addon messages (post/claim/done/cancel)
-- Cancel buttons on your open crafts and trades
+- Craft/Trade boards sync over guild addon messages
+- Cancel buttons on open crafts and trades
 
 ## 1.4.1
-- Custom black/gold chrome (tabs, buttons, badges) — no default red UIPanel look
-- Gold header rail, section rules, denser cards
-- Lead: officer notes, friendlier weight labels
-- Fix alt EnsureSelf creating a fake main card for verified alts
-- Leaders without officer-note permission can still edit via CanManagePact
+- Custom black/gold chrome; Lead officer notes
+- Alt EnsureSelf fix for verified alts
 
 ## 1.4.0
-- Lead tab for officers/leader: edit policies, Discord, weights, rank thresholds in-game
-- Alt verification: request on main → confirm while logged in as alt; officer force-verify/reject
-- Live profile overrides sync over guild addon messages
-- UI pass: badges, gold accent cards, clearer hierarchy
-- Sanitize character name display (fixes odd symbols)
+- Lead tab, alt verification, profile sync
 
 ## 1.3.0
 - Polished Forever UI shell

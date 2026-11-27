@@ -1,4 +1,4 @@
-package-as: ThePact
+package-as: Haven
 
 ignore:
   - web

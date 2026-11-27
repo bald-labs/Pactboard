@@ -1,5 +1,5 @@
-ThePact = ThePact or {}
-local TP = ThePact
+Haven = Haven or {}
+local TP = Haven
 TP.Trade = {}
 
 function TP.Trade.List()
@@ -57,7 +57,7 @@ end
 
 function TP.Trade.Complete(id)
   TP.EnsureDB()
-  local profile = (TP.Profile and TP.Profile.Get and TP.Profile.Get()) or ThePactProfile or {}
+  local profile = (TP.Profile and TP.Profile.Get and TP.Profile.Get()) or HavenProfile or {}
   local weights = profile.weekWeights or {}
   for _, t in ipairs(TP.db.trades) do
     if t.id == id and t.status ~= "done" then

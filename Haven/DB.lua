@@ -1,5 +1,5 @@
-ThePact = ThePact or {}
-local TP = ThePact
+Haven = Haven or {}
+local TP = Haven
 TP.DB = {}
 
 function TP.DB.GetContribution(personKey)

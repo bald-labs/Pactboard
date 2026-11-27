@@ -1,5 +1,5 @@
-ThePact = ThePact or {}
-local TP = ThePact
+Haven = Haven or {}
+local TP = Haven
 TP.Profile = {}
 
 local DEFAULT_KEYS = {
@@ -12,7 +12,7 @@ local DEFAULT_KEYS = {
 }
 
 function TP.Profile.Defaults()
-  return ThePactProfile or {}
+  return HavenProfile or {}
 end
 
 function TP.Profile.Live()

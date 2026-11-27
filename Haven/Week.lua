@@ -1,5 +1,5 @@
-ThePact = ThePact or {}
-local TP = ThePact
+Haven = Haven or {}
+local TP = Haven
 TP.Week = {}
 
 function TP.Week.Id()
@@ -54,7 +54,7 @@ function TP.Week.OfficerBonus(who, points, reason)
   end
   points = tonumber(points)
   if not points then
-    TP.Print("Usage: /tp bonus Name 5 optional reason")
+    TP.Print("Usage: /pact bonus Name 5 optional reason")
     return
   end
   local key = TP.NormalizeKey(who) or who

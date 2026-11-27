@@ -1,9 +1,9 @@
-ThePact = ThePact or {}
-local TP = ThePact
+Haven = Haven or {}
+local TP = Haven
 TP.Ranks = {}
 
 local function profileRanks()
-  local profile = (TP.Profile and TP.Profile.Get and TP.Profile.Get()) or ThePactProfile or {}
+  local profile = (TP.Profile and TP.Profile.Get and TP.Profile.Get()) or HavenProfile or {}
   local ranks = profile.ranks
   if not ranks or #ranks == 0 then
     return {
@@ -130,7 +130,7 @@ function TP.Ranks.OnContributionChanged(personKey, before, after)
     elseif TP.IsOfficer() then
       TP.Print(
         string.format(
-          "%s earned |cffffd100%s|r (%d lifetime). /tp promote %s",
+          "%s earned |cffffd100%s|r (%d lifetime). /pact promote %s",
           TP.ShortName(personKey),
           afterRank.name,
           after,
@@ -201,7 +201,7 @@ function TP.Ranks.PromoteToEarned(who)
     return false
   end
 
-  local profile = (TP.Profile and TP.Profile.Get and TP.Profile.Get()) or ThePactProfile or {}
+  local profile = (TP.Profile and TP.Profile.Get and TP.Profile.Get()) or HavenProfile or {}
   local maxIdx = profile.promoteMaxBlizzardIndex
   if rank.blizzardIndex ~= nil and maxIdx ~= nil and rank.blizzardIndex < maxIdx then
     TP.Print("That Haven rank maps above the promote safety cap. Promote manually in guild roster.")

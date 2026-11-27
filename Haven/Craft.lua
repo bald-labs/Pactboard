@@ -1,5 +1,5 @@
-ThePact = ThePact or {}
-local TP = ThePact
+Haven = Haven or {}
+local TP = Haven
 TP.Craft = {}
 
 function TP.Craft.List()
@@ -47,7 +47,7 @@ end
 
 function TP.Craft.Complete(id)
   TP.EnsureDB()
-  local profile = (TP.Profile and TP.Profile.Get and TP.Profile.Get()) or ThePactProfile or {}
+  local profile = (TP.Profile and TP.Profile.Get and TP.Profile.Get()) or HavenProfile or {}
   local weights = profile.weekWeights or {}
   local pts = weights.craftFulfilled or 3
   for _, c in ipairs(TP.db.crafts) do

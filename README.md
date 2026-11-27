@@ -1,40 +1,37 @@
-# The Pact
+# Haven
 
-Guild desk for **Mercenary Pact** on **WoW Forever** (`Interface: 16001`). Version **1.4.1**.
+Guild desk for **Mercenary Pact** on **WoW Forever** (`Interface: 16001`). Version **2.0.0**.
 
-Welcome · Atlas (verified alts) · Craft · Trade · This Week · **Lead** (officers)
+Welcome · Atlas (verified alts) · Craft · Trade · Week · **Lead** (officers)
 
 ## Install
 
-Copy the `ThePact/` folder (or unzip `dist/ThePact-1.4.2.zip`) into:
+1. Remove any old `ThePact` folder from AddOns.
+2. Copy `Haven/` into:
 
 ```
-World of Warcraft\_forever_\Interface\AddOns\ThePact
+World of Warcraft\_forever_\Interface\AddOns\Haven
 ```
 
-Restart the client → `/thepact`
+3. Restart → `/pact`
 
-Officers see an extra **Lead** tab. Alts: request on main → log onto alt → **Confirm**.
+Saved data migrates from The Pact automatically.
 
 ## Members
 
-- **Atlas:** Request an alt link on your main, then log onto the alt and **Confirm** (proves you control it).
-- **Craft / Trade:** Post, claim, complete — earns contribution.
-- **This Week:** Standings and rank progress.
-- **Discord** button copies the guild invite.
+- **Atlas:** Pick an alt from the guild roster → log onto that alt → **Confirm**
+- **Craft / Trade:** Pick from dropdowns (no typed names). Cancel your own posts.
+- **Week:** Standings and rank progress
+- **Discord** button copies the guild invite
 
-## Officers / Leader (Lead tab)
+## Officers (Lead)
 
-Visible only if you can manage guild officer tools.
-
-- Edit guild display name, tagline, Discord URL, craft/trade policies (live sync)
-- Tune contribution weights and rank lifetime thresholds
-- Force-verify or reject pending alt links
-- Manual main+alt verify
-- Reset the weekly board
-
-Also: `/tp verify Main Alt`
+- Edit guild name, tagline, Discord, policies
+- Tune weights and rank thresholds
+- Force-verify / reject pending alts (roster pickers)
+- Officer notes · reset week
 
 ## Slash
 
-`/thepact` `/pact` `/tp` · `/tp lead` · `/tp discord` · `/tp help`
+`/pact` · `/pact atlas|craft|trade|week|lead|discord|help`  
+Alias: `/haven`

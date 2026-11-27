@@ -1,14 +1,14 @@
-ThePact = ThePact or {}
-local TP = ThePact
+Haven = Haven or {}
+local TP = Haven
 TP.Welcome = {}
 
 function TP.Welcome.Pages()
-  local profile = (TP.Profile and TP.Profile.Get and TP.Profile.Get()) or ThePactProfile or {}
+  local profile = (TP.Profile and TP.Profile.Get and TP.Profile.Get()) or HavenProfile or {}
   return profile.welcomePages or {}
 end
 
 function TP.Welcome.Checklist()
-  local profile = (TP.Profile and TP.Profile.Get and TP.Profile.Get()) or ThePactProfile or {}
+  local profile = (TP.Profile and TP.Profile.Get and TP.Profile.Get()) or HavenProfile or {}
   return profile.welcomeChecklist or {}
 end
 
@@ -24,8 +24,8 @@ function TP.Welcome.MaybePrompt()
   end
   -- Soft prompt once per character
   TP.After(5, function()
-    if ThePactDB and ThePactDB.settings and not ThePactDB.settings.welcomeSeen[key] then
-      TP.Print("New here? Open the Welcome tab: |cffffff00/tp welcome|r")
+    if HavenDB and HavenDB.settings and not HavenDB.settings.welcomeSeen[key] then
+      TP.Print("New here? Open Welcome: |cffffff00/pact welcome|r")
     end
   end)
 end
@@ -52,7 +52,7 @@ function TP.Welcome.OnSystemMessage(msg)
     if key then
       TP.db.settings.welcomeSeen[key] = nil
       TP.After(3, function()
-        TP.Print("Welcome to the guild — start with |cffffff00/tp welcome|r. Contribution earns rank.")
+        TP.Print("Welcome — start with |cffffff00/pact welcome|r.")
         if TP.UI then TP.UI.ShowTab("welcome") end
       end)
     end
