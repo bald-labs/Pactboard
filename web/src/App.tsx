@@ -46,7 +46,7 @@ function DiscordButton({ className = "" }: { className?: string }) {
       href={DISCORD_INVITE}
       target="_blank"
       rel="noreferrer"
-      className={`inline-flex items-center justify-center gap-2 rounded-md border border-gold/40 bg-plum px-3 py-2 text-sm font-semibold text-ink transition hover:bg-plum-bright hover:border-gold/60 ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-md border border-gold/50 bg-panel-2 px-3 py-2 text-sm font-semibold text-gold-soft transition hover:bg-gold hover:text-[#1a1608] ${className}`}
     >
       Discord
       <ExternalLink className="size-3.5 opacity-80" />
@@ -205,7 +205,7 @@ export default function App() {
               className={`inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm font-medium transition ${
                 active
                   ? "border-gold/55 bg-panel-2 text-gold-soft shadow-[inset_0_0_0_1px_rgba(212,175,55,0.15)]"
-                  : "border-line/80 bg-panel text-ink-dim hover:border-plum-bright/50 hover:text-ink"
+                  : "border-line/80 bg-panel text-ink-dim hover:border-gold/35 hover:text-ink"
               }`}
             >
               <Icon className="size-4" />
@@ -533,7 +533,7 @@ export default function App() {
           href={DISCORD_INVITE}
           target="_blank"
           rel="noreferrer"
-          className="text-plum-bright hover:text-gold-soft hover:underline"
+          className="text-gold hover:text-gold-soft hover:underline"
         >
           discord.gg/NftGBw9r
         </a>
