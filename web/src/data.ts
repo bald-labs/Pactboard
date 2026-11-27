@@ -2,7 +2,7 @@ export const DISCORD_INVITE = "https://discord.gg/NftGBw9r";
 
 export const PROFILE = {
   guildName: "Mercenary Pact",
-  tagline: "Haven — earn your keep.",
+  tagline: "Pactboard — earn your keep.",
   craftPolicy:
     "Mats unless the crafter offers otherwise. Tips welcome, never required.",
   tradePolicy:
@@ -155,7 +155,7 @@ export const INITIAL_TRADES: TradeListing[] = [
 export const WELCOME_PAGES = [
   {
     title: "Welcome",
-    body: "You're in Mercenary Pact. Haven is our in-game desk — Atlas, crafts, trades, and the weekly board that feeds rank-ups. Discord is for voice and scheduling.",
+    body: "You're in Mercenary Pact. Pactboard is our in-game desk — Atlas, crafts, trades, and the weekly board that feeds rank-ups. Discord is for voice and scheduling.",
   },
   {
     title: "How rank-ups work",

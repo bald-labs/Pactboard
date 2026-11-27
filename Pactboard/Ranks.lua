@@ -1,5 +1,5 @@
-Haven = Haven or {}
-local TP = Haven
+Pactboard = Pactboard or {}
+local TP = Pactboard
 TP.Ranks = {}
 
 local function slugify(name)
@@ -12,7 +12,7 @@ local function slugify(name)
 end
 
 local function cloneDefaults()
-  local defaults = ((TP.Profile and TP.Profile.Defaults and TP.Profile.Defaults()) or HavenProfile or {}).ranks
+  local defaults = ((TP.Profile and TP.Profile.Defaults and TP.Profile.Defaults()) or PactboardProfile or {}).ranks
     or {}
   local out = {}
   for _, r in ipairs(defaults) do
@@ -39,7 +39,7 @@ function TP.Ranks.EnsureLive()
 end
 
 local function profileRanks()
-  local profile = (TP.Profile and TP.Profile.Get and TP.Profile.Get()) or HavenProfile or {}
+  local profile = (TP.Profile and TP.Profile.Get and TP.Profile.Get()) or PactboardProfile or {}
   local ranks = profile.ranks
   if not ranks or #ranks == 0 then
     return {
@@ -76,7 +76,7 @@ function TP.Ranks.GuildRanks()
     n = GetNumGuildRanks() or 0
   end
   -- Classic: indices 1..n where 1 is often Guild Master; roster rankIndex is 0-based.
-  -- Haven stores blizzardIndex as GetGuildRosterInfo rankIndex (0 = GM).
+  -- Pactboard stores blizzardIndex as GetGuildRosterInfo rankIndex (0 = GM).
   for i = 1, n do
     local name
     if GuildControlGetRankName then
@@ -268,7 +268,7 @@ function TP.Ranks.Delete(rankId)
   return false
 end
 
---- Replace Haven ladder with current guild ranks (keeps mins when names match).
+--- Replace Pactboard ladder with current guild ranks (keeps mins when names match).
 function TP.Ranks.ImportFromGuild()
   if not TP.CanManagePact or not TP.CanManagePact() then
     TP.Print("Officers only.")
@@ -283,7 +283,7 @@ function TP.Ranks.ImportFromGuild()
   for _, r in ipairs(TP.Ranks.List()) do
     oldByName[r.name:lower()] = r
   end
-  -- Guild list is GM-first (low index). Haven ladder is recruit-first (high index / low authority).
+  -- Guild list is GM-first (low index). Pactboard ladder is recruit-first (high index / low authority).
   -- Assign rising contribution thresholds from bottom ranks upward.
   local ordered = {}
   for _, g in ipairs(guild) do
@@ -323,7 +323,7 @@ function TP.Ranks.ImportFromGuild()
       TP.Comm.BroadcastRankUpsert(r)
     end
   end
-  TP.Print(string.format("Imported %d guild ranks into Haven.", #live.ranks))
+  TP.Print(string.format("Imported %d guild ranks into Pactboard.", #live.ranks))
   if TP.UI then
     TP.UI.Refresh()
   end
@@ -389,7 +389,7 @@ function TP.Ranks.PromotionCandidates()
     local meta = TP.db.rankMeta[personKey] or {}
     local earnedId = prog.current and prog.current.id
     if earnedId and meta.lastPromotedRankId ~= earnedId then
-      -- Candidate if their earned Haven rank is above last promoted snapshot
+      -- Candidate if their earned Pactboard rank is above last promoted snapshot
       -- Always include if never promoted and above recruit
       local ranks = profileRanks()
       local earnedIdx, promotedIdx = 0, 0
@@ -506,10 +506,10 @@ function TP.Ranks.PromoteToEarned(who)
     return false
   end
 
-  local profile = (TP.Profile and TP.Profile.Get and TP.Profile.Get()) or HavenProfile or {}
+  local profile = (TP.Profile and TP.Profile.Get and TP.Profile.Get()) or PactboardProfile or {}
   local maxIdx = profile.promoteMaxBlizzardIndex
   if rank.blizzardIndex ~= nil and maxIdx ~= nil and rank.blizzardIndex < maxIdx then
-    TP.Print("That Haven rank maps above the promote safety cap. Promote manually in guild roster.")
+    TP.Print("That Pactboard rank maps above the promote safety cap. Promote manually in guild roster.")
     return false
   end
 
@@ -540,7 +540,7 @@ function TP.Ranks.PromoteToEarned(who)
   else
     TP.Print(
       string.format(
-        "Marked %s as promoted to |cffffd100%s|r in Haven%s.",
+        "Marked %s as promoted to |cffffd100%s|r in Pactboard%s.",
         TP.ShortName(personKey),
         rank.name,
         rank.blizzardIndex ~= nil and " (apply the guild roster rank if needed)" or ""
@@ -559,7 +559,7 @@ function TP.Ranks.PromoteToEarned(who)
     )
   end
   if TP.Settings and TP.Settings.Get("announceGuild") and TP.Roster and TP.Roster.Announce then
-    TP.Roster.Announce(string.format("[Haven] %s promoted to %s", TP.ShortName(personKey), rank.name))
+    TP.Roster.Announce(string.format("[Pactboard] %s promoted to %s", TP.ShortName(personKey), rank.name))
   end
   if TP.UI then
     TP.UI.Refresh()

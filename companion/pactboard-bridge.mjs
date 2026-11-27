@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
- * Haven Discord bridge companion
+ * Pactboard Discord bridge companion
  *
- * WoW Forever addons cannot HTTP. Haven queues events in SavedVariables
- * (Haven.lua). This process polls that file and POSTs to a Discord webhook.
+ * WoW Forever addons cannot HTTP. Pactboard queues events in SavedVariables
+ * (Pactboard.lua). This process polls that file and POSTs to a Discord webhook.
  *
  * Usage:
  *   cp config.example.json config.json   # set webhookUrl + wowDir
- *   node haven-bridge.mjs
+ *   node pactboard-bridge.mjs
  *
  * Events flush when the game writes SavedVariables (/reload or logout).
  */
@@ -26,7 +26,7 @@ const DEFAULTS = {
   savedVariablesPath: "",
   pollMs: 2000,
   dryRun: false,
-  username: "Haven",
+  username: "Pactboard",
 };
 
 function loadJson(file, fallback) {
@@ -41,7 +41,7 @@ function saveJson(file, data) {
   fs.writeFileSync(file, JSON.stringify(data, null, 2) + "\n");
 }
 
-function findHavenLua(cfg) {
+function findSavedVariablesLua(cfg) {
   if (cfg.savedVariablesPath && fs.existsSync(cfg.savedVariablesPath)) {
     return cfg.savedVariablesPath;
   }
@@ -51,17 +51,23 @@ function findHavenLua(cfg) {
   if (!fs.existsSync(wtf)) return null;
   const hits = [];
   for (const account of fs.readdirSync(wtf)) {
-    const candidate = path.join(wtf, account, "SavedVariables", "Haven.lua");
-    if (fs.existsSync(candidate)) hits.push(candidate);
+    for (const name of ["Pactboard.lua", "Haven.lua", "ThePact.lua"]) {
+      const candidate = path.join(wtf, account, "SavedVariables", name);
+      if (fs.existsSync(candidate)) hits.push(candidate);
+    }
   }
   if (hits.length === 0) return null;
   hits.sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs);
   return hits[0];
 }
 
-/** Parse HavenDB = { ... } from WoW SavedVariables Lua (simple subset). */
-function parseHavenQueue(luaText) {
-  const start = luaText.indexOf("HavenDB");
+/** Parse PactboardDB / HavenDB = { ... } from WoW SavedVariables Lua (simple subset). */
+function parseDiscordQueue(luaText) {
+  let start = -1;
+  for (const key of ["PactboardDB", "HavenDB", "ThePactDB"]) {
+    start = luaText.indexOf(key);
+    if (start >= 0) break;
+  }
   if (start < 0) return { queue: [], webhook: "" };
   const discordIdx = luaText.indexOf("discord", start);
   if (discordIdx < 0) return { queue: [], webhook: "" };
@@ -105,14 +111,14 @@ function embedColor(kind) {
 
 async function postDiscord(webhookUrl, entry, username, dryRun) {
   const payload = {
-    username: username || "Haven",
+    username: username || "Pactboard",
     content: entry.kind === "guild" ? entry.content : undefined,
     embeds:
       entry.kind === "guild"
         ? undefined
         : [
             {
-              title: `Haven · ${entry.kind}`,
+              title: `Pactboard · ${entry.kind}`,
               description: entry.content.slice(0, 4000),
               color: embedColor(entry.kind),
               timestamp: new Date((entry.t || Date.now() / 1000) * 1000).toISOString(),
@@ -139,15 +145,15 @@ async function postDiscord(webhookUrl, entry, username, dryRun) {
 }
 
 async function tick(cfg, state) {
-  const luaPath = findHavenLua(cfg);
+  const luaPath = findSavedVariablesLua(cfg);
   if (!luaPath) {
-    return { ok: false, reason: "Haven.lua not found — set wowDir or savedVariablesPath" };
+    return { ok: false, reason: "Pactboard.lua not found — set wowDir or savedVariablesPath" };
   }
   const lua = fs.readFileSync(luaPath, "utf8");
-  const { queue, webhook: svWebhook } = parseHavenQueue(lua);
+  const { queue, webhook: svWebhook } = parseDiscordQueue(lua);
   const webhookUrl = cfg.webhookUrl || svWebhook;
   if (!webhookUrl) {
-    return { ok: false, reason: "No webhookUrl in config.json or Haven settings" };
+    return { ok: false, reason: "No webhookUrl in config.json or Pactboard settings" };
   }
 
   state.sent = state.sent || {};
@@ -186,7 +192,7 @@ async function main() {
   const cfg = loadJson(CONFIG_PATH, DEFAULTS);
   const state = loadJson(STATE_PATH, { sent: {} });
   const once = process.argv.includes("--once");
-  console.log("Haven Discord bridge" + (once ? " (once)" : " running"));
+  console.log("Pactboard Discord bridge" + (once ? " (once)" : " running"));
   console.log(`  poll ${cfg.pollMs}ms · dryRun=${!!cfg.dryRun}`);
   if (cfg.webhookUrl) console.log("  webhook: (from config.json)");
   else console.log("  webhook: (will use in-game /pact bridge <url> if set)");

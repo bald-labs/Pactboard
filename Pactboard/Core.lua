@@ -1,15 +1,15 @@
-Haven = Haven or {}
-local TP = Haven
+Pactboard = Pactboard or {}
+local TP = Pactboard
 
-TP.ADDON_NAME = "Haven"
-TP.VERSION = "2.8.0"
+TP.ADDON_NAME = "Pactboard"
+TP.VERSION = "3.0.0"
 
-BINDING_HEADER_HAVEN = "Haven"
-BINDING_NAME_HAVEN_TOGGLE = "Toggle Haven"
-BINDING_NAME_HAVEN_CRAFT = "Open Craft"
-BINDING_NAME_HAVEN_TRADE = "Open Trade"
-BINDING_NAME_HAVEN_WEEK = "Open Week"
-TP.PREFIX = "Haven1"
+BINDING_HEADER_PACTBOARD = "Pactboard"
+BINDING_NAME_PACTBOARD_TOGGLE = "Toggle Pactboard"
+BINDING_NAME_PACTBOARD_CRAFT = "Open Craft"
+BINDING_NAME_PACTBOARD_TRADE = "Open Trade"
+BINDING_NAME_PACTBOARD_WEEK = "Open Week"
+TP.PREFIX = "Pact1"
 
 function TP.After(seconds, fn)
   if C_Timer and C_Timer.After then
@@ -99,10 +99,10 @@ function TP.IsOfficer()
 end
 
 function TP.Print(msg)
-  DEFAULT_CHAT_FRAME:AddMessage("|cffffd100[Haven]|r " .. tostring(msg))
+  DEFAULT_CHAT_FRAME:AddMessage("|cffffd100[Pactboard]|r " .. tostring(msg))
 end
 
-StaticPopupDialogs["HAVEN_DISCORD"] = {
+StaticPopupDialogs["PACTBOARD_DISCORD"] = {
   text = "%s",
   button1 = OKAY,
   hasEditBox = true,
@@ -126,7 +126,7 @@ StaticPopupDialogs["HAVEN_DISCORD"] = {
 }
 
 function TP.OpenDiscord()
-  local profile = (TP.Profile and TP.Profile.Get and TP.Profile.Get()) or HavenProfile or {}
+  local profile = (TP.Profile and TP.Profile.Get and TP.Profile.Get()) or PactboardProfile or {}
   local url = profile.discordInvite
   if not url or url == "" then
     TP.Print("No Discord link set. Officers: use the Lead tab.")
@@ -143,7 +143,7 @@ function TP.OpenDiscord()
 
   local guild = profile.guildName or "Mercenary Pact"
   StaticPopup_Show(
-    "HAVEN_DISCORD",
+    "PACTBOARD_DISCORD",
     guild .. " Discord — paste into your browser:",
     nil,
     url
@@ -151,21 +151,23 @@ function TP.OpenDiscord()
 end
 
 function TP.EnsureDB()
-  if not HavenDB or not next(HavenDB) then
-    if _G.ThePactDB and next(_G.ThePactDB) then
-      HavenDB = _G.ThePactDB
+  if not PactboardDB or not next(PactboardDB) then
+    if _G.HavenDB and next(_G.HavenDB) then
+      PactboardDB = _G.HavenDB
+    elseif _G.ThePactDB and next(_G.ThePactDB) then
+      PactboardDB = _G.ThePactDB
     elseif _G.BlackSpadeDB and next(_G.BlackSpadeDB) then
-      HavenDB = _G.BlackSpadeDB
+      PactboardDB = _G.BlackSpadeDB
     elseif _G.MercPactDB and next(_G.MercPactDB) then
-      HavenDB = _G.MercPactDB
+      PactboardDB = _G.MercPactDB
     elseif _G.GuildhavenDB and next(_G.GuildhavenDB) then
-      HavenDB = _G.GuildhavenDB
+      PactboardDB = _G.GuildhavenDB
     end
   end
-  if not HavenDB then
-    HavenDB = {}
+  if not PactboardDB then
+    PactboardDB = {}
   end
-  local db = HavenDB
+  local db = PactboardDB
   db.version = db.version or 3
   db.persons = db.persons or {}
   db.crafts = db.crafts or {}
@@ -215,7 +217,7 @@ eventFrame:RegisterEvent("CHAT_MSG_ADDON")
 eventFrame:SetScript("OnEvent", function(_, event, ...)
   if event == "ADDON_LOADED" then
     local name = ...
-    if name == "Haven" then
+    if name == "Pactboard" then
       TP.EnsureDB()
       if TP.Comm and TP.Comm.Init then
         TP.Comm.Init()
@@ -316,7 +318,7 @@ local function handleSlash(msg)
       TP.Ranks.ImportFromGuild()
       return
     end
-    TP.Print("Haven ranks:")
+    TP.Print("Pactboard ranks:")
     for _, r in ipairs(TP.Ranks.List()) do
       local g = TP.Ranks.GuildRankName(r.blizzardIndex)
       TP.Print(
@@ -408,7 +410,7 @@ local function handleSlash(msg)
             #(d.queue or {})
           )
         )
-        TP.Print("Companion: companion/haven-bridge.mjs · flush with /reload")
+        TP.Print("Companion: companion/pactboard-bridge.mjs · flush with /reload")
       end
       return
     end
@@ -448,26 +450,27 @@ local function handleSlash(msg)
   TP.Print("Unknown. Try /pact help")
 end
 
-SLASH_HAVEN1 = "/pact"
-SLASH_HAVEN2 = "/haven"
-SlashCmdList.HAVEN = handleSlash
+SLASH_PACTBOARD1 = "/pact"
+SLASH_PACTBOARD2 = "/pactboard"
+SLASH_PACTBOARD3 = "/haven"
+SlashCmdList.PACTBOARD = handleSlash
 
-local aliases = (HavenProfile and HavenProfile.slashAliases) or {}
+local aliases = (PactboardProfile and PactboardProfile.slashAliases) or {}
+local reserved = { pact = true, pactboard = true, haven = true }
 for i, alias in ipairs(aliases) do
-  if alias ~= "haven" and alias ~= "pact" then
-    _G["SLASH_HAVENALT" .. i] = "/" .. alias
+  if not reserved[alias] then
+    _G["SLASH_PACTBOARDALT" .. i] = "/" .. alias
   end
 end
--- /haven already registered; avoid duplicate if listed in aliases
 if #aliases > 0 then
   local extra = false
   for _, alias in ipairs(aliases) do
-    if alias ~= "haven" and alias ~= "pact" then
+    if not reserved[alias] then
       extra = true
       break
     end
   end
   if extra then
-    SlashCmdList.HAVENALT = handleSlash
+    SlashCmdList.PACTBOARDALT = handleSlash
   end
 end

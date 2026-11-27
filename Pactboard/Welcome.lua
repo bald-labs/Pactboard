@@ -1,14 +1,14 @@
-Haven = Haven or {}
-local TP = Haven
+Pactboard = Pactboard or {}
+local TP = Pactboard
 TP.Welcome = {}
 
 function TP.Welcome.Pages()
-  local profile = (TP.Profile and TP.Profile.Get and TP.Profile.Get()) or HavenProfile or {}
+  local profile = (TP.Profile and TP.Profile.Get and TP.Profile.Get()) or PactboardProfile or {}
   return profile.welcomePages or {}
 end
 
 function TP.Welcome.Checklist()
-  local profile = (TP.Profile and TP.Profile.Get and TP.Profile.Get()) or HavenProfile or {}
+  local profile = (TP.Profile and TP.Profile.Get and TP.Profile.Get()) or PactboardProfile or {}
   return profile.welcomeChecklist or {}
 end
 
@@ -24,7 +24,7 @@ function TP.Welcome.MaybePrompt()
   end
   -- Soft prompt once per character
   TP.After(5, function()
-    if HavenDB and HavenDB.settings and not HavenDB.settings.welcomeSeen[key] then
+    if PactboardDB and PactboardDB.settings and not PactboardDB.settings.welcomeSeen[key] then
       TP.Print("New here? Open Welcome: |cffffff00/pact welcome|r")
     end
   end)

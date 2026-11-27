@@ -1,7 +1,7 @@
 --[[ Guild roster helpers for pickers — online status + whisper targets. ]]
 
-Haven = Haven or {}
-local TP = Haven
+Pactboard = Pactboard or {}
+local TP = Pactboard
 TP.Roster = {}
 
 function TP.Roster.Refresh()

@@ -1,1 +1,1 @@
-Installable WoW addon: `../Haven/`. Slash: `/pact`.
+Installable WoW addon: `../Pactboard/`. Slash: `/pact`.

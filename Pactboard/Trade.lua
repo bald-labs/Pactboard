@@ -1,5 +1,5 @@
-Haven = Haven or {}
-local TP = Haven
+Pactboard = Pactboard or {}
+local TP = Pactboard
 TP.Trade = {}
 
 function TP.Trade.List()
@@ -58,7 +58,7 @@ function TP.Trade.Post(item, price, note, delivery)
     local noteBit = entry.note ~= "" and (" · " .. entry.note) or ""
     TP.Roster.Announce(
       string.format(
-        "[Haven] Trade: %s (%s · %s)%s — /pact trade",
+        "[Pactboard] Trade: %s (%s · %s)%s — /pact trade",
         shown,
         entry.price,
         entry.delivery,
@@ -86,7 +86,7 @@ function TP.Trade.Claim(id)
       local shown = (TP.Util and TP.Util.PlainItemName(t.item)) or t.item
       TP.Print("Claimed: " .. shown)
       if t.seller and TP.Roster then
-        TP.Roster.Whisper(t.seller, string.format("[Haven] I claimed your trade: %s", shown))
+        TP.Roster.Whisper(t.seller, string.format("[Pactboard] I claimed your trade: %s", shown))
       end
       if TP.Comm and TP.Comm.BroadcastAlert then
         TP.Comm.BroadcastAlert("trade", t.seller, shown, t.buyer)
@@ -109,7 +109,7 @@ end
 
 function TP.Trade.Complete(id)
   TP.EnsureDB()
-  local profile = (TP.Profile and TP.Profile.Get and TP.Profile.Get()) or HavenProfile or {}
+  local profile = (TP.Profile and TP.Profile.Get and TP.Profile.Get()) or PactboardProfile or {}
   local weights = profile.weekWeights or {}
   for _, t in ipairs(TP.db.trades) do
     if t.id == id and t.status ~= "done" then

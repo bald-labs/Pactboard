@@ -1,5 +1,5 @@
-Haven = Haven or {}
-local TP = Haven
+Pactboard = Pactboard or {}
+local TP = Pactboard
 TP.Week = {}
 
 function TP.Week.Id()
@@ -99,7 +99,7 @@ function TP.Week.Digest()
   local scores = TP.Week.Scores()
   local top = scores[1] and TP.ShortName(scores[1].person) or "—"
   local line = string.format(
-    "[Haven] Digest · crafts %d open/%d claimed · trades %d open/%d claimed · stale %d · week lead %s",
+    "[Pactboard] Digest · crafts %d open/%d claimed · trades %d open/%d claimed · stale %d · week lead %s",
     openC,
     claimedC,
     openT,
@@ -125,7 +125,7 @@ function TP.Week.ExportStandings(limit)
     return
   end
   local medals = { "①", "②", "③" }
-  TP.Roster.Announce(string.format("[Haven] Week %s — top %d", TP.Week.Id(), math.min(limit, #rows)))
+  TP.Roster.Announce(string.format("[Pactboard] Week %s — top %d", TP.Week.Id(), math.min(limit, #rows)))
   for i, row in ipairs(rows) do
     if i > limit then
       break

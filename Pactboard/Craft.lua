@@ -1,5 +1,5 @@
-Haven = Haven or {}
-local TP = Haven
+Pactboard = Pactboard or {}
+local TP = Pactboard
 TP.Craft = {}
 
 function TP.Craft.List()
@@ -39,7 +39,7 @@ function TP.Craft.Post(item, matsReady, note)
     local mats = entry.matsReady and "mats ready" or "mats TBD"
     local noteBit = entry.note ~= "" and (" · " .. entry.note) or ""
     TP.Roster.Announce(
-      string.format("[Haven] Craft needed: %s (%s)%s — /pact craft", shown, mats, noteBit)
+      string.format("[Pactboard] Craft needed: %s (%s)%s — /pact craft", shown, mats, noteBit)
     )
   end
   if TP.Discord and TP.Discord.Craft then
@@ -59,7 +59,7 @@ function TP.Craft.Claim(id)
       TP.Print("Claimed craft: " .. shown)
       if c.requester and c.requester ~= TP.PlayerKey() then
         if TP.Roster then
-          TP.Roster.Whisper(c.requester, string.format("[Haven] I claimed your craft: %s", shown))
+          TP.Roster.Whisper(c.requester, string.format("[Pactboard] I claimed your craft: %s", shown))
         end
         if TP.Comm and TP.Comm.BroadcastAlert then
           TP.Comm.BroadcastAlert("craft", c.requester, shown, c.crafter)
@@ -78,7 +78,7 @@ end
 
 function TP.Craft.Complete(id)
   TP.EnsureDB()
-  local profile = (TP.Profile and TP.Profile.Get and TP.Profile.Get()) or HavenProfile or {}
+  local profile = (TP.Profile and TP.Profile.Get and TP.Profile.Get()) or PactboardProfile or {}
   local weights = profile.weekWeights or {}
   local pts = weights.craftFulfilled or 3
   for _, c in ipairs(TP.db.crafts) do

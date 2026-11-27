@@ -206,21 +206,21 @@ export default function App() {
           <div className="tabard-frame relative shrink-0 overflow-hidden rounded-lg bg-panel ring-1 ring-gold/35">
             <img
               src="/spade.png"
-              alt="Haven gold spade crest"
+              alt="Pactboard gold spade crest"
               className="h-24 w-24 object-cover sm:h-28 sm:w-28"
             />
           </div>
           <div>
             <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.22em] text-gold">
               <img src="/spade.png" alt="" className="size-4 rounded-sm object-cover" />
-              Haven
+              Pactboard
             </p>
             <h1 className="font-display text-4xl font-semibold tracking-tight text-ink sm:text-5xl">
               {PROFILE.guildName}
             </h1>
             <p className="mt-1 max-w-xl text-ink-dim">{PROFILE.tagline}</p>
             <p className="mt-2 text-xs text-ink-mute">
-              Web preview · Haven 2.8 · rank editor + Discord bridge
+              Web preview · Pactboard 3.0 · rank editor + Discord bridge
             </p>
           </div>
         </div>
@@ -554,8 +554,8 @@ export default function App() {
             <div className="rounded-lg border border-gold/30 bg-panel-2 p-4">
               <h3 className="font-semibold text-gold-soft">Discord bridge</h3>
               <p className="mt-2 text-sm leading-relaxed text-ink-dim">
-                Forever addons cannot call Discord. Haven queues guild chat, crafts, and
-                trades; the companion (<code className="text-ink">companion/haven-bridge.mjs</code>)
+                Forever addons cannot call Discord. Pactboard queues guild chat, crafts, and
+                trades; the companion (<code className="text-ink">companion/pactboard-bridge.mjs</code>)
                 posts them to a channel webhook so people can read along without linking
                 their Discord account to the game.
               </p>
@@ -566,7 +566,7 @@ export default function App() {
                   <code className="text-ink">config.json</code> (webhook + WoW folder)
                 </li>
                 <li>
-                  Run <code className="text-ink">node companion/haven-bridge.mjs</code>
+                  Run <code className="text-ink">node companion/pactboard-bridge.mjs</code>
                 </li>
                 <li>
                   In game: <code className="text-ink">/pact bridge test</code> then{" "}
@@ -575,7 +575,7 @@ export default function App() {
               </ol>
               <p className="mt-3 text-xs text-ink-mute">
                 If Forever already mirrors guild chat into Discord, craft/trade guild lines
-                appear there automatically. Use the companion for a dedicated Haven channel
+                appear there automatically. Use the companion for a dedicated Pactboard channel
                 or when that link isn’t set up.
               </p>
               <button
@@ -749,7 +749,7 @@ export default function App() {
               ))}
             </div>
             <div>
-              <h3 className="mb-2 font-semibold text-gold">Ranks (Haven ↔ guild)</h3>
+              <h3 className="mb-2 font-semibold text-gold">Ranks (Pactboard ↔ guild)</h3>
               <p className="mb-2 text-xs text-ink-mute">
                 Officers add, rename, delete, and map each threshold to a guild roster rank.
                 Import guild ranks rebuilds the ladder from the roster.
@@ -792,7 +792,7 @@ export default function App() {
               </ul>
               <button
                 type="button"
-                onClick={() => flash("Imported guild ranks into Haven (sample).")}
+                onClick={() => flash("Imported guild ranks into Pactboard (sample).")}
                 className="mt-2 rounded-md border border-gold/40 px-3 py-1.5 text-sm text-gold-soft hover:bg-gold/10"
               >
                 Import guild ranks
@@ -847,7 +847,7 @@ export default function App() {
         <p className="flex items-center gap-2">
           <SpadeIcon className="size-3 text-gold" />
           In-game install: drop the addon folder into{" "}
-          <code className="text-ink-dim">Interface/AddOns/Haven</code> ·{" "}
+          <code className="text-ink-dim">Interface/AddOns/Pactboard</code> ·{" "}
           <code className="text-ink-dim">/pact</code>
         </p>
         <a

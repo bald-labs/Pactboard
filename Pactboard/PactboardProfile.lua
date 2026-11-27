@@ -1,13 +1,13 @@
 --[[
-  Haven — Guild Profile (Mercenary Pact)
+  Pactboard — Guild Profile (Mercenary Pact)
   Officers can also edit live values in-game via the Lead tab.
 ]]
 
-HavenProfile = {
+PactboardProfile = {
   guildName = "Mercenary Pact",
   tagline = "Earn your keep.",
 
-  slashAliases = { "haven" },
+  slashAliases = { "haven" }, -- legacy; /pact and /pactboard always work
 
   discordInvite = "https://discord.gg/NftGBw9r",
   discordLabel = "Discord",
@@ -95,7 +95,7 @@ HavenProfile = {
   welcomePages = {
     {
       title = "Welcome",
-      body = "You're in Mercenary Pact. Haven is the in-game desk — alts, crafts, trades, and weekly ranks. Open with /pact. Discord is for voice.",
+      body = "You're in Mercenary Pact. Pactboard is the in-game desk — alts, crafts, trades, and weekly ranks. Open with /pact. Discord is for voice.",
     },
     {
       title = "How rank-ups work",

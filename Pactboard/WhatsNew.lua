@@ -1,11 +1,16 @@
 --[[ Changelog blurbs shown once per client version. ]]
 
-Haven = Haven or {}
-local TP = Haven
+Pactboard = Pactboard or {}
+local TP = Pactboard
 TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
+  ["3.0.0"] = {
+    "Renamed to Pactboard (folder Pactboard/, SavedVariables PactboardDB)",
+    "Migrates HavenDB / older DBs automatically; slash /pact · /pactboard · /haven",
+    "Companion reads Pactboard.lua; still accepts legacy Haven.lua",
+  },
   ["2.8.0"] = {
     "Lead: add / rename / delete ranks; map to guild ranks; Import guild ranks",
     "Promote announces to guild + Discord queue; Week shows your guild rank",
@@ -51,12 +56,12 @@ function TP.WhatsNew.MaybeAnnounce()
     return
   end
   TP.After(2.5, function()
-    TP.Print("|cffffd100Haven " .. TP.VERSION .. "|r — what's new:")
+    TP.Print("|cffffd100Pactboard " .. TP.VERSION .. "|r — what's new:")
     for _, line in ipairs(lines) do
       TP.Print("  · " .. line)
     end
     if TP.UI and TP.UI.Toast then
-      TP.UI.Toast("Haven " .. TP.VERSION .. " — see chat for what's new", 5)
+      TP.UI.Toast("Pactboard " .. TP.VERSION .. " — see chat for what's new", 5)
     end
     TP.EnsureDB()
     TP.db.settings.lastSeenVersion = TP.VERSION

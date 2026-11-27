@@ -1,4 +1,4 @@
-package-as: Haven
+package-as: Pactboard
 
 ignore:
   - web

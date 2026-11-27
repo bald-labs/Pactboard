@@ -1,5 +1,5 @@
-Haven = Haven or {}
-local TP = Haven
+Pactboard = Pactboard or {}
+local TP = Pactboard
 TP.Util = {}
 
 local CLASS_COLORS = RAID_CLASS_COLORS
@@ -106,7 +106,7 @@ function TP.Util.IsStale(created, status)
 end
 
 function TP.Util.Confirm(title, onAccept)
-  StaticPopupDialogs["HAVEN_CONFIRM"] = StaticPopupDialogs["HAVEN_CONFIRM"]
+  StaticPopupDialogs["PACTBOARD_CONFIRM"] = StaticPopupDialogs["PACTBOARD_CONFIRM"]
     or {
       text = "%s",
       button1 = YES,
@@ -122,7 +122,7 @@ function TP.Util.Confirm(title, onAccept)
         end
       end,
     }
-  StaticPopup_Show("HAVEN_CONFIRM", title, nil, onAccept)
+  StaticPopup_Show("PACTBOARD_CONFIRM", title, nil, onAccept)
 end
 
 function TP.Util.HookItemLinks()

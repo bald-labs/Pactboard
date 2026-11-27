@@ -1,8 +1,8 @@
-Haven = Haven or {}
-local TP = Haven
+Pactboard = Pactboard or {}
+local TP = Pactboard
 TP.Comm = {}
 
-local PREFIX = "Haven1"
+local PREFIX = "Pact1"
 
 function TP.Comm.Init()
   if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then
@@ -182,7 +182,7 @@ end
 
 function TP.Comm.OnAddonMessage(prefix, message, channel, sender)
   -- Accept legacy The Pact prefixes so mixed-version guilds still sync.
-  if prefix ~= PREFIX and prefix ~= "ThePact2" and prefix ~= "ThePact1" and prefix ~= "Haven0" then
+  if prefix ~= PREFIX and prefix ~= "Haven1" and prefix ~= "ThePact2" and prefix ~= "ThePact1" and prefix ~= "Pact0" then
     return
   end
   if not message then

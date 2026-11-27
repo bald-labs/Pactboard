@@ -1,17 +1,17 @@
 --[[
-  Haven → Discord bridge.
+  Pactboard → Discord bridge.
 
   Forever addons cannot call the network. This module queues structured
-  events into HavenDB.discord.queue. The Haven companion
-  (companion/haven-bridge.mjs) reads SavedVariables and POSTs to a Discord
+  events into PactboardDB.discord.queue. The Pactboard companion
+  (companion/pactboard-bridge.mjs) reads SavedVariables and POSTs to a Discord
   webhook.
 
   If your guild already uses Forever's built-in guild↔Discord link, craft
   and trade guild-chat lines also appear there with no companion.
 ]]
 
-Haven = Haven or {}
-local TP = Haven
+Pactboard = Pactboard or {}
+local TP = Pactboard
 TP.Discord = {}
 
 local MAX_QUEUE = 80
@@ -185,15 +185,15 @@ function TP.Discord.Digest(text)
     return
   end
   enqueue("digest", text, {
-    title = "Haven digest",
+    title = "Pactboard digest",
     description = TP.Discord.Strip(text),
     color = 0x8b7355,
   })
 end
 
 function TP.Discord.Test()
-  local entry = enqueue("test", "**Haven bridge test** — if you see this, the companion + webhook are working.", {
-    title = "Haven test",
+  local entry = enqueue("test", "**Pactboard bridge test** — if you see this, the companion + webhook are working.", {
+    title = "Pactboard test",
     description = "Companion read the queue and posted to Discord.",
     color = 0xd4af37,
   })

@@ -1,9 +1,9 @@
 --[[
-  Haven UI — black/gold guild desk with roster/item pickers.
+  Pactboard UI — black/gold guild desk with roster/item pickers.
 ]]
 
-Haven = Haven or {}
-local TP = Haven
+Pactboard = Pactboard or {}
+local TP = Pactboard
 TP.UI = {}
 
 local TAB_ORDER = { "welcome", "atlas", "craft", "trade", "week", "lead" }
@@ -102,7 +102,7 @@ local function makeBtn(parent)
       fs:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
     end
   end
-  b._haven = true
+  b._pact = true
   return b
 end
 
@@ -254,7 +254,7 @@ local function getEdit(name, width)
     wrap:SetBackdropColor(0.05, 0.05, 0.05, 1)
     wrap:SetHeight(26)
     wrap:SetWidth(width or 200)
-    local eb = CreateFrame("EditBox", "HavenEdit_" .. name, wrap)
+    local eb = CreateFrame("EditBox", "PactboardEdit_" .. name, wrap)
     eb:SetAutoFocus(false)
     eb:SetFontObject("GameFontHighlight")
     eb:SetTextInsets(8, 8, 0, 0)
@@ -328,7 +328,7 @@ local function ensurePicker()
   end
 
   -- Frame catcher (not Button) — reliable mouse sink on Forever
-  pickerCatcher = CreateFrame("Frame", "HavenPickerCatcher", UIParent)
+  pickerCatcher = CreateFrame("Frame", "PactboardPickerCatcher", UIParent)
   pickerCatcher:SetAllPoints(UIParent)
   pickerCatcher:SetFrameStrata("FULLSCREEN_DIALOG")
   pickerCatcher:SetFrameLevel(1)
@@ -339,7 +339,7 @@ local function ensurePicker()
   end)
 
   local parentFrame = frame or UIParent
-  picker = CreateFrame("Frame", "HavenPicker", parentFrame, "BackdropTemplate")
+  picker = CreateFrame("Frame", "PactboardPicker", parentFrame, "BackdropTemplate")
   paint(picker, 0.98, 0.8, 1)
   picker:SetBackdropColor(0.05, 0.05, 0.05, 0.99)
   picker:SetFrameStrata("FULLSCREEN_DIALOG")
@@ -703,7 +703,7 @@ local function finish()
 end
 
 local function profile()
-  return (TP.Profile and TP.Profile.Get and TP.Profile.Get()) or HavenProfile or {}
+  return (TP.Profile and TP.Profile.Get and TP.Profile.Get()) or PactboardProfile or {}
 end
 
 local function craftOptions()
@@ -827,7 +827,7 @@ end
 
 local function paintHeader()
   local p = profile()
-  frame.brand:SetText("Haven")
+  frame.brand:SetText("Pactboard")
   frame.guild:SetText(p.guildName or "Mercenary Pact")
   frame.tagline:SetText(p.tagline or "Earn your keep.")
   frame.role:SetText(TP.Officers and TP.Officers.RoleLabel() or "")
@@ -870,8 +870,8 @@ local function addFilterRow(key, labels)
   search:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
   search:Show()
   search.edit:SetText(filters[qKey] or "")
-  if not search._havenSearch then
-    search._havenSearch = true
+  if not search._pactSearch then
+    search._pactSearch = true
     search.edit:SetScript("OnEnterPressed", function(self)
       filters[qKey] = self:GetText() or ""
       self:ClearFocus()
@@ -1077,7 +1077,7 @@ local function renderWelcome()
     or "Last sync · never"
   addCard({
     title = "Guild sync",
-    body = syncLabel .. "\nPulls open crafts/trades and ranks from other Haven users.",
+    body = syncLabel .. "\nPulls open crafts/trades and ranks from other Pactboard users.",
     badge = lastSync > 0 and "OK" or "IDLE",
     badgeColor = lastSync > 0 and GOOD or MUTED,
     btn = "Resync",
@@ -1096,13 +1096,13 @@ local function renderWelcome()
   if TP.Discord then
     addText("Discord bridge", "GameFontNormal", GOLD)
     addText(
-      "Queues guild chat, crafts, and trades for the Haven companion (Forever can’t HTTP).",
+      "Queues guild chat, crafts, and trades for the Pactboard companion (Forever can’t HTTP).",
       "GameFontDisableSmall",
       MUTED
     )
     addCard({
       title = TP.Discord.StatusLine(),
-      body = "Run companion/haven-bridge.mjs · /pact bridge test · /reload to flush.\nIf Forever already links guild↔Discord, chat/craft lines appear there too.",
+      body = "Run companion/pactboard-bridge.mjs · /pact bridge test · /reload to flush.\nIf Forever already links guild↔Discord, chat/craft lines appear there too.",
       badge = TP.Discord.Config().enabled and "ON" or "OFF",
       badgeColor = TP.Discord.Config().enabled and GOOD or MUTED,
       btn = "Test queue",
@@ -1367,8 +1367,8 @@ local function renderAtlas()
   atlasSearch:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
   atlasSearch:Show()
   atlasSearch.edit:SetText(filters.atlasQuery or "")
-  if not atlasSearch._havenSearch then
-    atlasSearch._havenSearch = true
+  if not atlasSearch._pactSearch then
+    atlasSearch._pactSearch = true
     atlasSearch.edit:SetScript("OnEnterPressed", function(self)
       filters.atlasQuery = self:GetText() or ""
       self:ClearFocus()
@@ -1599,7 +1599,7 @@ local function renderCraft()
         if c.requester == me then
           local sayFn = function()
             local shown = (TP.Util and TP.Util.PlainItemName(c.item)) or c.item
-            TP.Roster.Announce(string.format("[Haven] Still need craft: %s — /pact craft", shown))
+            TP.Roster.Announce(string.format("[Pactboard] Still need craft: %s — /pact craft", shown))
           end
           if not label2 then
             label2, handler2 = "Say", sayFn
@@ -1830,7 +1830,7 @@ local function renderTrade()
               or "Meet"
             TP.Roster.Announce(
               string.format(
-                "[Haven] Trade: %s (%s · %s) — /pact trade",
+                "[Pactboard] Trade: %s (%s · %s) — /pact trade",
                 shown,
                 tostring(t.price or ""),
                 delivery
@@ -2042,7 +2042,7 @@ local function renderLead()
 
   local p = profile()
   addText("Lead · " .. TP.Officers.RoleLabel(), "GameFontNormalLarge", GOLD)
-  addText("Live settings sync to members on Haven.", "GameFontHighlight", CREAM)
+  addText("Live settings sync to members on Pactboard.", "GameFontHighlight", CREAM)
   addRule()
 
   addText("Board maintenance", "GameFontNormal", GOLD)
@@ -2142,7 +2142,7 @@ local function renderLead()
     bump(30)
   end
 
-  addText("Ranks (Haven ladder ↔ guild ranks)", "GameFontNormal", GOLD)
+  addText("Ranks (Pactboard ladder ↔ guild ranks)", "GameFontNormal", GOLD)
   addText(
     "Lifetime thresholds for contribution. Map each row to a real guild rank for one-click promote.",
     "GameFontDisableSmall",
@@ -2152,7 +2152,7 @@ local function renderLead()
   importBtn:ClearAllPoints()
   importBtn:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
   importBtn:SetScript("OnClick", function()
-    TP.Util.Confirm("Replace Haven ranks with current guild ranks?", function()
+    TP.Util.Confirm("Replace Pactboard ranks with current guild ranks?", function()
       TP.Ranks.ImportFromGuild()
     end)
   end)
@@ -2490,7 +2490,7 @@ function TP.UI.Toast(msg, hold)
     return
   end
   if not toastFrame then
-    toastFrame = CreateFrame("Frame", "HavenToast", UIParent, "BackdropTemplate")
+    toastFrame = CreateFrame("Frame", "PactboardToast", UIParent, "BackdropTemplate")
     paint(toastFrame, 0.96, 0.9, 1)
     toastFrame:SetBackdropColor(0.05, 0.04, 0.02, 0.96)
     toastFrame:SetSize(360, 48)
@@ -2547,7 +2547,7 @@ function TP.UI.Ding(msg)
 end
 
 function TP.UI.ApplyMinimap()
-  local mini = _G.HavenMinimapButton
+  local mini = _G.PactboardMinimapButton
   if not mini then
     return
   end
@@ -2563,7 +2563,7 @@ function TP.UI.Init()
     return
   end
   local ok, err = pcall(function()
-    frame = CreateFrame("Frame", "HavenFrame", UIParent, "BackdropTemplate")
+    frame = CreateFrame("Frame", "PactboardFrame", UIParent, "BackdropTemplate")
     frame:SetSize(680, 600)
     frame:SetPoint("CENTER")
     frame:SetMovable(true)
@@ -2581,7 +2581,7 @@ function TP.UI.Init()
         pickerCatcher:EnableMouse(false)
       end
     end)
-    tinsert(UISpecialFrames, "HavenFrame")
+    tinsert(UISpecialFrames, "PactboardFrame")
 
     local topBar = frame:CreateTexture(nil, "ARTWORK")
     topBar:SetTexture("Interface\\Buttons\\WHITE8X8")
@@ -2602,7 +2602,7 @@ function TP.UI.Init()
     close:HookScript("OnClick", closePicker)
 
     frame.logo = frame:CreateTexture(nil, "ARTWORK")
-    frame.logo:SetTexture("Interface\\AddOns\\Haven\\Media\\Spade")
+    frame.logo:SetTexture("Interface\\AddOns\\Pactboard\\Media\\Spade")
     frame.logo:SetSize(36, 36)
     frame.logo:SetPoint("TOPLEFT", 12, -8)
     frame.logo:SetTexCoord(0, 1, 0, 1)
@@ -2666,7 +2666,7 @@ function TP.UI.Init()
     paint(panel, 0.96, 0.3, 1)
     panel:SetBackdropColor(0.04, 0.04, 0.04, 0.98)
 
-    scroll = CreateFrame("ScrollFrame", "HavenScroll", panel, "UIPanelScrollFrameTemplate")
+    scroll = CreateFrame("ScrollFrame", "PactboardScroll", panel, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 4, -4)
     scroll:SetPoint("BOTTOMRIGHT", -26, 4)
 
@@ -2677,7 +2677,7 @@ function TP.UI.Init()
     paintHeader()
     activeTab = "welcome"
 
-    local mini = CreateFrame("Button", "HavenMinimapButton", Minimap or UIParent)
+    local mini = CreateFrame("Button", "PactboardMinimapButton", Minimap or UIParent)
     mini:SetSize(32, 32)
     mini:SetFrameStrata("MEDIUM")
     mini:SetMovable(true)
@@ -2716,8 +2716,8 @@ function TP.UI.Init()
     mini:SetScript("OnDragStop", function(self)
       self:SetScript("OnUpdate", nil)
     end)
-    mini:SetNormalTexture("Interface\\AddOns\\Haven\\Media\\Spade")
-    mini:SetPushedTexture("Interface\\AddOns\\Haven\\Media\\Spade")
+    mini:SetNormalTexture("Interface\\AddOns\\Pactboard\\Media\\Spade")
+    mini:SetPushedTexture("Interface\\AddOns\\Pactboard\\Media\\Spade")
     mini:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
     local nt = mini:GetNormalTexture()
     if nt then
@@ -2741,7 +2741,7 @@ function TP.UI.Init()
     end)
     mini:SetScript("OnEnter", function(self)
       GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-      GameTooltip:AddLine("Haven", 1, 0.82, 0.22)
+      GameTooltip:AddLine("Pactboard", 1, 0.82, 0.22)
       GameTooltip:AddLine("Drag to move · Left /pact · Right Welcome", 0.8, 0.8, 0.8)
       GameTooltip:Show()
     end)
