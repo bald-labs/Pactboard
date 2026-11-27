@@ -4,6 +4,8 @@ Premier private guild addon for World of Warcraft: **Atlas**, **Craft**, **Trade
 
 Discord can keep voice and scheduling. Haven is the in-game guild desk.
 
+A browser preview of the desk lives in [`web/`](web/) (`npm run dev` there). Discord invite: https://discord.gg/NftGBw9r
+
 ## Leader rule
 
 **More activity and contribution = rank up.**
