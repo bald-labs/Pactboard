@@ -1,6 +1,6 @@
 # Pactboard
 
-Guild desk for **Mercenary Pact** on **WoW Forever** (`Interface: 16001`). Version **3.2.0**.
+Guild desk for **Mercenary Pact** on **WoW Forever** (`Interface: 16001`). Version **3.3.0**.
 
 A focused in-game HQ: verified alts, craft queue, trade board, weekly contribution ranks, and officer tools — black and gold, built for Forever.
 
@@ -43,13 +43,16 @@ Primary: `/pact`
 ```
 /pact                  open board
 /pact welcome|atlas|craft|trade|week|lead|discord|settings
+/pact who Name · /pact find Specialty
 /pact bonus Name 5
 /pact promote Name
 /pact verify Main Alt
-/pact announce · /pact export [n] · /pact digest · /pact sync · /pact purge
+/pact announce · /pact export [n|copy] · /pact copy · /pact digest · /pact bump · /pact sync · /pact purge
 /pact bridge [test|webhook-url] · /pact flush
-/pact ranks · /pact ranks import
+/pact ranks · /pact ranks import · /pact ranks names
 ```
+
+With the board open, keys **1–6** switch tabs.
 
 Aliases: `/pactboard`, `/haven`
 

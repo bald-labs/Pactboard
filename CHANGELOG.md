@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.3.0
+- `/pact who Name` and `/pact find Specialty` for fast member lookup
+- Keyboard `1`–`6` switches tabs while the board is open
+- Trade **Free** filter, FREE badge, Free-first sort
+- Welcome First Steps tracks real progress (alts, contribution)
+- Week: **Copy** standings to clipboard · officer **Bump stale** re-announces
+
 ## 3.2.0
 - Welcome **Your Desk** (my posts / claims / stale shortcuts) + officer digest button
 - Tab labels show open Craft/Trade counts and pending Atlas confirms

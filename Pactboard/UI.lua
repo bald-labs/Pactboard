@@ -993,18 +993,23 @@ local function addFilterRow(key, labels)
     mine = "Mine first",
     name = "A–Z",
     pinned = "Pinned first",
+    free = "Free first",
   }
   local curSort = filters[sortKey] or "newest"
   setPick(sortKey, curSort, sortLabels[curSort] or "Newest")
   sortPick:ClearAllPoints()
   sortPick:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
   sortPick:SetScript("OnClick", function(self)
-    openPicker(self, "Sort", {
+    local opts = {
       { label = "Newest", value = "newest" },
       { label = "Pinned first", value = "pinned" },
       { label = "Mine first", value = "mine" },
       { label = "A–Z", value = "name" },
-    }, function(value, label)
+    }
+    if key == "trade" then
+      table.insert(opts, 3, { label = "Free first", value = "free" })
+    end
+    openPicker(self, "Sort", opts, function(value, label)
       filters[sortKey] = value
       setPick(sortKey, value, label)
       TP.UI.Refresh()
@@ -1039,6 +1044,15 @@ local function sortedBoard(kind, list, me)
       if am ~= bm then
         return am < bm
       end
+    elseif mode == "free" and kind == "trade" then
+      local function freeScore(e)
+        local p = tostring(e.price or ""):lower()
+        return (p == "" or p:find("free", 1, true)) and 0 or 1
+      end
+      local af, bf = freeScore(a), freeScore(b)
+      if af ~= bf then
+        return af < bf
+      end
     elseif mode == "name" then
       local an = (TP.Util and TP.Util.PlainItemName(a.item) or a.item or ""):lower()
       local bn = (TP.Util and TP.Util.PlainItemName(b.item) or b.item or ""):lower()
@@ -1070,6 +1084,9 @@ local function passesFilter(kind, entry, me)
     ok = TP.Util and TP.Util.IsStale(entry.created, entry.status)
   elseif f == "pinned" then
     ok = entry.pinned and true or false
+  elseif f == "free" then
+    local p = tostring(entry.price or ""):lower()
+    ok = entry.status == "open" and (p == "" or p:find("free", 1, true) ~= nil)
   end
   if not ok then
     return false
@@ -1191,8 +1208,22 @@ local function renderWelcome()
     addCard({ title = page.title, body = page.body })
   end
   addText("First steps", "GameFontNormal", GOLD)
-  for _, item in ipairs(TP.Welcome.Checklist()) do
-    addText("  ·  " .. item, "GameFontHighlightSmall", CREAM)
+  local statusItems = (TP.Welcome.StatusItems and TP.Welcome.StatusItems()) or {}
+  if #statusItems > 0 then
+    local doneN = 0
+    for _, item in ipairs(statusItems) do
+      if item.done then
+        doneN = doneN + 1
+      end
+      local mark = item.done and "|cff55d46a✓|r" or "|cff888888○|r"
+      addText("  " .. mark .. "  " .. item.label, "GameFontHighlightSmall", item.done and GOOD or CREAM)
+    end
+    bump(2)
+    addText(string.format("Progress %d/%d", doneN, #statusItems), "GameFontDisableSmall", MUTED)
+  else
+    for _, item in ipairs(TP.Welcome.Checklist()) do
+      addText("  ·  " .. item, "GameFontHighlightSmall", CREAM)
+    end
   end
   bump(6)
   local d = btn("discordCta", p.discordLabel or "Join Discord", 140)
@@ -2000,6 +2031,7 @@ local function renderTrade()
 
   addFilterRow("trade", {
     { "open", "Open" },
+    { "free", "Free" },
     { "active", "Active" },
     { "mine", "Mine" },
     { "pinned", "Pinned" },
@@ -2079,13 +2111,21 @@ local function renderTrade()
       end
       local ago = TP.Util and TP.Util.RelativeTime(t.created) or ""
       local stale = TP.Util and TP.Util.IsStale(t.created, t.status)
+      local priceLower = tostring(t.price or ""):lower()
+      local isFree = priceLower == "" or priceLower:find("free", 1, true) ~= nil
       local meta = tostring(t.price or "")
         .. (t.pinned and " · pinned" or "")
         .. (ago ~= "" and (" · " .. ago) or "")
-      local badge = t.pinned and "PIN" or (stale and "STALE" or string.upper(t.status))
-      local badgeColor = t.pinned and GOLD or (stale and WARN or (t.status == "open" and GOOD or WARN))
+      local badge = t.pinned and "PIN" or (isFree and t.status == "open" and "FREE")
+        or (stale and "STALE" or string.upper(t.status))
+      local badgeColor = t.pinned and GOLD
+        or (isFree and t.status == "open" and GOOD)
+        or (stale and WARN or (t.status == "open" and GOOD or WARN))
       addCard({
-        title = (t.pinned and "|cffffd100★|r " or "") .. shown,
+        title = (t.pinned and "|cffffd100★|r " or "")
+          .. (isFree and t.status == "open" and "|cff55d46a" or "")
+          .. shown
+          .. (isFree and t.status == "open" and "|r" or ""),
         body = who,
         meta = meta,
         badge = badge,
@@ -2245,14 +2285,28 @@ local function renderWeek()
     TP.Week.ExportStandings(10)
   end)
   exp:Show()
+  local copy = btn("copyWeek", "Copy", 70)
+  copy:ClearAllPoints()
+  copy:SetPoint("LEFT", exp, "RIGHT", 8, 0)
+  copy:SetScript("OnClick", function()
+    TP.Week.CopyStandings(10)
+  end)
+  copy:Show()
   if TP.IsOfficer() or (TP.CanManagePact and TP.CanManagePact()) then
     local dig = btn("weekDigest", "Digest", 80)
     dig:ClearAllPoints()
-    dig:SetPoint("LEFT", exp, "RIGHT", 8, 0)
+    dig:SetPoint("LEFT", copy, "RIGHT", 8, 0)
     dig:SetScript("OnClick", function()
       TP.Week.Digest()
     end)
     dig:Show()
+    local bumpBtn = btn("weekBump", "Bump stale", 100)
+    bumpBtn:ClearAllPoints()
+    bumpBtn:SetPoint("LEFT", dig, "RIGHT", 8, 0)
+    bumpBtn:SetScript("OnClick", function()
+      TP.Week.BumpStale(5)
+    end)
+    bumpBtn:Show()
   end
   bump(32)
   finish()
@@ -2813,9 +2867,38 @@ function TP.UI.Init()
     frame:SetPoint("CENTER")
     frame:SetMovable(true)
     frame:EnableMouse(true)
+    frame:EnableKeyboard(true)
+    if frame.SetPropagateKeyboardInput then
+      frame:SetPropagateKeyboardInput(true)
+    end
     frame:RegisterForDrag("LeftButton")
     frame:SetScript("OnDragStart", frame.StartMoving)
     frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
+    frame:SetScript("OnKeyDown", function(self, key)
+      if picker and picker:IsShown() then
+        return
+      end
+      local map = {
+        ["1"] = "welcome",
+        ["2"] = "atlas",
+        ["3"] = "craft",
+        ["4"] = "trade",
+        ["5"] = "week",
+        ["6"] = "lead",
+      }
+      local tab = map[key]
+      if tab then
+        if self.SetPropagateKeyboardInput then
+          self:SetPropagateKeyboardInput(false)
+        end
+        setTab(tab)
+        TP.After(0.05, function()
+          if self.SetPropagateKeyboardInput then
+            self:SetPropagateKeyboardInput(true)
+          end
+        end)
+      end
+    end)
     frame:SetFrameStrata("DIALOG")
     frame:Hide()
     paint(frame, 0.98, 0.65, 1)

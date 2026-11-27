@@ -240,7 +240,7 @@ export default function App() {
             </h1>
             <p className="mt-1 max-w-xl text-ink-dim">{PROFILE.tagline}</p>
             <p className="mt-2 text-xs text-ink-mute">
-              Web preview · Pactboard 3.2 · Your Desk, tab counts, stale filters
+              Web preview · Pactboard 3.3 · who/find, Free trades, tab keys
             </p>
           </div>
         </div>

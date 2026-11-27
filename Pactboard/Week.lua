@@ -143,3 +143,84 @@ function TP.Week.ExportStandings(limit)
     )
   end
 end
+
+function TP.Week.CopyStandings(limit)
+  limit = tonumber(limit) or 10
+  local rows = TP.Week.Scores()
+  if #rows == 0 then
+    TP.Print("No standings to copy.")
+    return
+  end
+  local lines = {
+    string.format("Pactboard Week %s — top %d", TP.Week.Id(), math.min(limit, #rows)),
+  }
+  for i, row in ipairs(rows) do
+    if i > limit then
+      break
+    end
+    table.insert(
+      lines,
+      string.format(
+        "%d. %s — week %d · life %d · %s",
+        i,
+        TP.ShortName(row.person),
+        row.week,
+        row.life,
+        row.rankName or "?"
+      )
+    )
+  end
+  local text = table.concat(lines, "\n")
+  if CopyToClipboard then
+    CopyToClipboard(text)
+    TP.Print("Standings copied to clipboard.")
+  else
+    TP.Print("Clipboard unavailable — printing standings:")
+    for _, line in ipairs(lines) do
+      TP.Print(line)
+    end
+  end
+  return text
+end
+
+--- Re-announce open stale crafts/trades (officers).
+function TP.Week.BumpStale(limit)
+  if not TP.IsOfficer() and not (TP.CanManagePact and TP.CanManagePact()) then
+    TP.Print("Officers only.")
+    return 0
+  end
+  limit = tonumber(limit) or 5
+  local n = 0
+  for _, c in ipairs(TP.Craft.List() or {}) do
+    if n >= limit then
+      break
+    end
+    if c.status == "open" and TP.Util and TP.Util.IsStale(c.created, c.status) then
+      local shown = (TP.Util and TP.Util.PlainItemName(c.item)) or c.item
+      TP.Roster.Announce(string.format("[Pactboard] Still need craft: %s — /pact craft", shown))
+      n = n + 1
+    end
+  end
+  for _, t in ipairs(TP.Trade.List() or {}) do
+    if n >= limit then
+      break
+    end
+    if t.status == "open" and TP.Util and TP.Util.IsStale(t.created, t.status) then
+      local shown = (TP.Util and TP.Util.PlainItemName(t.item)) or t.item
+      local delivery = (TP.Trade and TP.Trade.NormalizeDelivery and TP.Trade.NormalizeDelivery(t.delivery))
+        or t.delivery
+        or "Meet"
+      TP.Roster.Announce(
+        string.format(
+          "[Pactboard] Trade still up: %s (%s · %s) — /pact trade",
+          shown,
+          tostring(t.price or ""),
+          delivery
+        )
+      )
+      n = n + 1
+    end
+  end
+  TP.Print(n == 0 and "No stale open posts to bump." or string.format("Bumped %d stale post(s) to guild.", n))
+  return n
+end

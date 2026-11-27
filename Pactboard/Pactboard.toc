@@ -2,7 +2,7 @@
 ## Title: |cffffd100Pactboard|r
 ## Notes: Mercenary Pact guild desk — alts, crafts, trades, ranks. Type /pact
 ## Author: Mercenary Pact
-## Version: 3.2.0
+## Version: 3.3.0
 ## SavedVariables: PactboardDB
 ## DefaultState: enabled
 ## Category: Guild

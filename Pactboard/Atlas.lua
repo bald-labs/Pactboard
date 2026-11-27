@@ -415,3 +415,110 @@ function TP.Atlas.CraftersForItem(itemName, limit)
   end
   return names, tag
 end
+
+function TP.Atlas.FindRow(nameOrKey)
+  local want = TP.NormalizeKey(nameOrKey) or nameOrKey
+  local wantShort = tostring(TP.ShortName(want) or ""):lower()
+  for _, row in ipairs(TP.Atlas.List() or {}) do
+    if row.main == want or TP.ShortName(row.main):lower() == wantShort then
+      return row
+    end
+    for _, a in ipairs(row.alts or {}) do
+      if a.key == want or TP.ShortName(a.key):lower() == wantShort then
+        return row, a.key
+      end
+    end
+  end
+  -- Fall back to guild roster key even without an Atlas card
+  if TP.Roster and TP.Roster.FindKey then
+    local key = TP.Roster.FindKey(nameOrKey)
+    if key then
+      return {
+        main = key,
+        alts = {},
+        tags = "",
+        publicNote = "",
+        officerNote = "",
+      }
+    end
+  end
+  return nil
+end
+
+--- Print a member card to chat: specialty, rank, online, alts.
+function TP.Atlas.Who(nameOrKey)
+  if not nameOrKey or nameOrKey == "" then
+    TP.Print("Usage: /pact who Name")
+    return
+  end
+  local row, matchedAlt = TP.Atlas.FindRow(nameOrKey)
+  if not row then
+    TP.Print("No Atlas/guild match for |cffffd100" .. tostring(nameOrKey) .. "|r.")
+    return
+  end
+  local online = TP.Roster and TP.Roster.IsOnline and TP.Roster.IsOnline(row.main)
+  local prog = TP.Ranks and TP.Ranks.Progress and TP.Ranks.Progress(row.main)
+  local gRank = TP.Roster and TP.Roster.GuildRank and select(1, TP.Roster.GuildRank(row.main))
+  local bits = {}
+  table.insert(bits, (online and "|cff55d46aonline|r" or "|cff888888offline|r"))
+  if row.tags and row.tags ~= "" then
+    table.insert(bits, row.tags)
+  end
+  if prog and prog.current then
+    table.insert(bits, prog.current.name .. " (" .. (prog.score or 0) .. " life)")
+  end
+  if gRank then
+    table.insert(bits, "guild " .. gRank)
+  end
+  TP.Print(
+    string.format(
+      "|cffffd100%s|r%s — %s",
+      TP.ShortName(row.main),
+      matchedAlt and (" (via " .. TP.ShortName(matchedAlt) .. ")") or "",
+      table.concat(bits, " · ")
+    )
+  )
+  if row.publicNote and row.publicNote ~= "" then
+    TP.Print("  Note: " .. row.publicNote)
+  end
+  if #row.alts > 0 then
+    local altBits = {}
+    for _, a in ipairs(row.alts) do
+      table.insert(altBits, TP.ShortName(a.key) .. (a.verified and "" or "?"))
+    end
+    TP.Print("  Alts: " .. table.concat(altBits, ", "))
+  end
+  if TP.CanManagePact and TP.CanManagePact() and row.officerNote and row.officerNote ~= "" then
+    TP.Print("  Officer: " .. row.officerNote)
+  end
+end
+
+function TP.Atlas.FindSpecialty(tag)
+  tag = tostring(tag or ""):gsub("^%s+", ""):gsub("%s+$", "")
+  if tag == "" then
+    TP.Print("Usage: /pact find Enchanting")
+    return
+  end
+  local rows = TP.Atlas.BySpecialty(tag)
+  if #rows == 0 then
+    TP.Print("No Atlas cards tagged |cffffd100" .. tag .. "|r.")
+    return
+  end
+  local onlineMap = (TP.Roster and TP.Roster.OnlineMap and TP.Roster.OnlineMap()) or {}
+  TP.Print(string.format("Specialty |cffffd100%s|r — %d member(s):", tag, #rows))
+  for i, row in ipairs(rows) do
+    if i > 12 then
+      TP.Print("  …")
+      break
+    end
+    local on = onlineMap[row.main] or onlineMap[TP.ShortName(row.main)]
+    TP.Print(
+      string.format(
+        "  %s%s%s",
+        on and "|cff55d46a●|r " or "|cff666666●|r ",
+        TP.ShortName(row.main),
+        row.publicNote ~= "" and (" — " .. row.publicNote) or ""
+      )
+    )
+  end
+end

@@ -2,7 +2,7 @@ Pactboard = Pactboard or {}
 local TP = Pactboard
 
 TP.ADDON_NAME = "Pactboard"
-TP.VERSION = "3.2.0"
+TP.VERSION = "3.3.0"
 
 BINDING_HEADER_PACTBOARD = "Pactboard"
 BINDING_NAME_PACTBOARD_TOGGLE = "Toggle Pactboard"
@@ -370,7 +370,27 @@ local function handleSlash(msg)
     return
   end
   if cmd == "export" or cmd == "standings" then
-    TP.Week.ExportStandings(tonumber(rest) or 10)
+    if rest == "copy" or rest:find("^copy") then
+      TP.Week.CopyStandings(tonumber(rest:match("(%d+)")) or 10)
+    else
+      TP.Week.ExportStandings(tonumber(rest) or 10)
+    end
+    return
+  end
+  if cmd == "copy" then
+    TP.Week.CopyStandings(tonumber(rest) or 10)
+    return
+  end
+  if cmd == "who" then
+    TP.Atlas.Who(rest)
+    return
+  end
+  if cmd == "find" then
+    TP.Atlas.FindSpecialty(rest)
+    return
+  end
+  if cmd == "bump" then
+    TP.Week.BumpStale(tonumber(rest) or 5)
     return
   end
   if cmd == "digest" then
@@ -455,9 +475,10 @@ local function handleSlash(msg)
   end
   if cmd == "help" then
     TP.Print("/pact · /pact welcome|atlas|craft|trade|week|lead|discord|settings")
-    TP.Print("/pact bonus Name 5 · /pact promote Name · /pact verify Main Alt")
-    TP.Print("/pact announce · /pact export [n] · /pact digest · /pact sync · /pact purge")
+    TP.Print("/pact who Name · /pact find Specialty · /pact bonus Name 5 · /pact promote Name")
+    TP.Print("/pact export [n|copy] · /pact copy · /pact digest · /pact bump · /pact sync · /pact purge")
     TP.Print("/pact bridge [test|webhook-url] · /pact flush — Discord companion")
+    TP.Print("With Pactboard open: keys 1–6 switch tabs")
     return
   end
   TP.Print("Unknown. Try /pact help")

@@ -6,6 +6,12 @@ TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
+  ["3.3.0"] = {
+    "/pact who Name · /pact find Specialty — look up members fast",
+    "Keys 1–6 switch tabs while Pactboard is open",
+    "Trade Free filter + FREE badge · Free-first sort",
+    "Live First Steps checklist · Copy standings · officer Bump stale",
+  },
   ["3.2.0"] = {
     "Your Desk on Welcome — my posts, claims, stale shortcuts",
     "Tab counts (Craft/Trade/Atlas) · minimap tooltip with board glance",

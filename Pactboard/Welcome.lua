@@ -12,6 +12,48 @@ function TP.Welcome.Checklist()
   return profile.welcomeChecklist or {}
 end
 
+--- Auto-progress against real state (not just static bullets).
+function TP.Welcome.StatusItems()
+  TP.EnsureDB()
+  local me = TP.PlayerKey()
+  local person = TP.PersonKeyForPlayer(me)
+  local card = TP.Atlas and TP.Atlas.Get and TP.Atlas.Get(person)
+  local hasAlt = false
+  local altOk = false
+  if card and card.alts then
+    for _, a in ipairs(card.alts) do
+      hasAlt = true
+      if card.verified and card.verified[a] then
+        altOk = true
+        break
+      end
+    end
+  end
+  local opened = TP.db.settings and TP.db.settings.welcomeSeen and me and TP.db.settings.welcomeSeen[me]
+  local weekPts = (TP.db.week and TP.db.week.scores and TP.db.week.scores[person]) or 0
+  local life = TP.DB and TP.DB.GetContribution and TP.DB.GetContribution(person) or 0
+  local discord = (TP.Profile and TP.Profile.Get and TP.Profile.Get() or {}).discordInvite
+  return {
+    { id = "open", label = "Open Pactboard (/pact)", done = opened and true or false },
+    {
+      id = "alts",
+      label = altOk and "Alts verified on Atlas" or (hasAlt and "Confirm pending alts on Atlas" or "Link an alt on Atlas"),
+      done = altOk,
+    },
+    {
+      id = "week",
+      label = "Earn week contribution (crafts / trades)",
+      done = (weekPts > 0) or (life > 0),
+    },
+    {
+      id = "discord",
+      label = "Join guild Discord",
+      done = false, -- can't detect; still shown as a CTA
+      action = discord and "discord" or nil,
+    },
+  }
+end
+
 function TP.Welcome.MaybePrompt()
   TP.EnsureDB()
   local key = TP.PlayerKey()
