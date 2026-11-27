@@ -2,7 +2,7 @@
 ## Title: |cffffd100The Pact|r
 ## Notes: Guild desk for Mercenary Pact on WoW Forever — Welcome, Atlas, Craft, Trade, This Week. /thepact
 ## Author: Mercenary Pact
-## Version: 1.2.2
+## Version: 1.3.0
 ## SavedVariables: ThePactDB
 ## DefaultState: enabled
 ## Category: Guild
