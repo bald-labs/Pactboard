@@ -6,13 +6,15 @@ Welcome · Atlas (verified alts) · Craft · Trade · This Week · **Lead** (off
 
 ## Install
 
-Copy `ThePact/` to:
+Copy the `ThePact/` folder (or unzip `dist/ThePact-1.4.2.zip`) into:
 
 ```
 World of Warcraft\_forever_\Interface\AddOns\ThePact
 ```
 
 Restart the client → `/thepact`
+
+Officers see an extra **Lead** tab. Alts: request on main → log onto alt → **Confirm**.
 
 ## Members
 
