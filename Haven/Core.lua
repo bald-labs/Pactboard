@@ -2,7 +2,7 @@ Haven = Haven or {}
 local TP = Haven
 
 TP.ADDON_NAME = "Haven"
-TP.VERSION = "2.1.0"
+TP.VERSION = "2.2.0"
 TP.PREFIX = "Haven1"
 
 function TP.After(seconds, fn)
@@ -169,7 +169,13 @@ function TP.EnsureDB()
   db.pendingAlts = db.pendingAlts or {}
   db.liveProfile = db.liveProfile or {}
   db.week = db.week or { weekId = TP.WeekId(), scores = {}, events = {} }
-  db.settings = db.settings or { showMinimap = true, welcomeSeen = {} }
+  db.settings = db.settings or { showMinimap = true, welcomeSeen = {}, announceGuild = true, defaultTab = "welcome" }
+  if db.settings.announceGuild == nil then
+    db.settings.announceGuild = true
+  end
+  if db.settings.defaultTab == nil then
+    db.settings.defaultTab = "welcome"
+  end
   db._seq = db._seq or 0
 
   for _, pdata in pairs(db.persons) do
@@ -301,9 +307,20 @@ local function handleSlash(msg)
     TP.OpenDiscord()
     return
   end
+  if cmd == "settings" or cmd == "options" or cmd == "config" then
+    TP.UI.ShowTab("welcome")
+    TP.Print("Toggle Guild announce / Minimap at the bottom of Welcome.")
+    return
+  end
+  if cmd == "announce" then
+    TP.Settings.Toggle("announceGuild")
+    TP.Print("Guild announce " .. (TP.Settings.Get("announceGuild") and "ON" or "OFF"))
+    return
+  end
   if cmd == "help" then
-    TP.Print("/pact · /pact welcome|atlas|craft|trade|week|lead|discord")
+    TP.Print("/pact · /pact welcome|atlas|craft|trade|week|lead|discord|settings")
     TP.Print("/pact bonus Name 5 · /pact promote Name · /pact verify Main Alt")
+    TP.Print("/pact announce — toggle guild chat posts")
     return
   end
   TP.Print("Unknown. Try /pact help")

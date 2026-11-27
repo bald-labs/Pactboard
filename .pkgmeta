@@ -2,8 +2,7 @@ package-as: Haven
 
 ignore:
   - web
-  - README.md
-  - CHANGELOG.md
+  - dist
   - .github
   - .pkgmeta
   - .gitignore

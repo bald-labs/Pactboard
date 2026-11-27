@@ -152,6 +152,21 @@ local function getRow(i)
     row.body:SetWordWrap(true)
     row.body:SetTextColor(CREAM[1], CREAM[2], CREAM[3])
 
+    row.barBg = row:CreateTexture(nil, "ARTWORK")
+    row.barBg:SetTexture("Interface\\Buttons\\WHITE8X8")
+    row.barBg:SetVertexColor(0.15, 0.15, 0.15, 1)
+    row.barBg:SetHeight(4)
+    row.barBg:SetPoint("TOPLEFT", row.body, "BOTTOMLEFT", 0, -6)
+    row.barBg:SetPoint("RIGHT", row, "RIGHT", -12, 0)
+    row.barBg:Hide()
+    row.barFill = row:CreateTexture(nil, "OVERLAY")
+    row.barFill:SetTexture("Interface\\Buttons\\WHITE8X8")
+    row.barFill:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 0.9)
+    row.barFill:SetHeight(4)
+    row.barFill:SetPoint("TOPLEFT", row.barBg, "TOPLEFT")
+    row.barFill:SetPoint("BOTTOMLEFT", row.barBg, "BOTTOMLEFT")
+    row.barFill:Hide()
+
     row.meta = row:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
     row.meta:SetPoint("BOTTOMLEFT", 12, 8)
     row.meta:SetTextColor(MUTED[1], MUTED[2], MUTED[3])
@@ -163,6 +178,28 @@ local function getRow(i)
     row.btn2:SetSize(72, 20)
     row.btn2:SetPoint("RIGHT", row.btn, "LEFT", -5, 0)
     row.btn2:Hide()
+    row.btn3 = makeBtn(row)
+    row.btn3:SetSize(72, 20)
+    row.btn3:SetPoint("RIGHT", row.btn2, "LEFT", -5, 0)
+    row.btn3:Hide()
+
+    row:EnableMouse(true)
+    row:SetScript("OnEnter", function(self)
+      if self.tipTitle then
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(self.tipTitle, GOLD[1], GOLD[2], GOLD[3])
+        if self.tipBody then
+          GameTooltip:AddLine(self.tipBody, CREAM[1], CREAM[2], CREAM[3], true)
+        end
+        GameTooltip:Show()
+      end
+      self:SetBackdropBorderColor(GOLD[1], GOLD[2], GOLD[3], 0.85)
+    end)
+    row:SetScript("OnLeave", function(self)
+      GameTooltip:Hide()
+      self:SetBackdropBorderColor(GOLD[1], GOLD[2], GOLD[3], 0.25)
+    end)
+
     rowPool[i] = row
   end
   return rowPool[i]
@@ -456,6 +493,8 @@ local function addCard(opts)
   row.title:SetText(opts.title or "")
   row.body:SetText(opts.body or "")
   row.meta:SetText(opts.meta or "")
+  row.tipTitle = opts.tipTitle
+  row.tipBody = opts.tipBody
   if opts.badge and opts.badge ~= "" then
     row.badge:SetText(" " .. opts.badge .. " ")
     local bc = opts.badgeColor or GOOD
@@ -465,8 +504,40 @@ local function addCard(opts)
   else
     row.badgeBg:Hide()
   end
-  local h = 16 + row.title:GetStringHeight() + 5 + math.max(row.body:GetStringHeight(), 8) + 24
+
+  local barH = 0
+  if opts.pct ~= nil then
+    local pct = math.max(0, math.min(1, tonumber(opts.pct) or 0))
+    row.barBg:Show()
+    row.barFill:Show()
+    row.barBg:ClearAllPoints()
+    row.barBg:SetPoint("TOPLEFT", row.body, "BOTTOMLEFT", 0, -6)
+    row.barBg:SetPoint("RIGHT", row, "RIGHT", -12, 0)
+    -- width set after layout
+    row.barFill:ClearAllPoints()
+    row.barFill:SetPoint("TOPLEFT", row.barBg, "TOPLEFT")
+    row.barFill:SetPoint("BOTTOMLEFT", row.barBg, "BOTTOMLEFT")
+    row._pct = pct
+    barH = 10
+  else
+    row.barBg:Hide()
+    row.barFill:Hide()
+    row._pct = nil
+  end
+
+  local h = 16 + row.title:GetStringHeight() + 5 + math.max(row.body:GetStringHeight(), 8) + barH + 24
   row:SetHeight(h)
+  if opts.pct ~= nil then
+    row:SetScript("OnSizeChanged", function(self)
+      if self._pct and self.barBg:IsShown() then
+        local w = self.barBg:GetWidth()
+        if w and w > 0 then
+          self.barFill:SetWidth(math.max(1, w * self._pct))
+        end
+      end
+    end)
+  end
+
   if opts.btn and opts.onClick then
     row.btn:Show()
     row.btn:SetText(opts.btn)
@@ -480,6 +551,13 @@ local function addCard(opts)
     row.btn2:SetScript("OnClick", opts.onClick2)
   else
     row.btn2:Hide()
+  end
+  if opts.btn3 and opts.onClick3 then
+    row.btn3:Show()
+    row.btn3:SetText(opts.btn3)
+    row.btn3:SetScript("OnClick", opts.onClick3)
+  else
+    row.btn3:Hide()
   end
   row:Show()
   bump(h + 6)
@@ -561,7 +639,14 @@ local function rosterOptions(excludeSelf)
     end
   end
   for _, m in ipairs(TP.Roster.Members({ excludeSelf = excludeSelf })) do
-    local suffix = verified[m.key] and " (linked)" or ""
+    local bits = {}
+    if m.online then
+      table.insert(bits, "online")
+    end
+    if verified[m.key] then
+      table.insert(bits, "linked")
+    end
+    local suffix = #bits > 0 and (" (" .. table.concat(bits, ", ") .. ")") or ""
     table.insert(opts, { label = m.short .. suffix, value = m.key })
   end
   if #opts == 0 then
@@ -690,6 +775,22 @@ local function renderWelcome()
     badgeColor = GOLD,
   })
 
+  local events = TP.Week.Events()
+  if #events > 0 then
+    addText("Recent", "GameFontNormal", GOLD)
+    for i, ev in ipairs(events) do
+      if i > 4 then
+        break
+      end
+      addText(
+        string.format("  ·  %+d %s — %s", ev.points or 0, TP.ShortName(ev.person), tostring(ev.reason or "")),
+        "GameFontHighlightSmall",
+        CREAM
+      )
+    end
+    bump(4)
+  end
+
   for _, page in ipairs(TP.Welcome.Pages()) do
     addCard({ title = page.title, body = page.body })
   end
@@ -703,6 +804,32 @@ local function renderWelcome()
   d:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
   d:SetScript("OnClick", TP.OpenDiscord)
   d:Show()
+  bump(30)
+
+  addText("Settings", "GameFontNormal", GOLD)
+  local ann = btn(
+    "set_announce",
+    TP.Settings.Get("announceGuild") and "Guild announce: ON" or "Guild announce: OFF",
+    180
+  )
+  ann:ClearAllPoints()
+  ann:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+  ann:SetScript("OnClick", function()
+    TP.Settings.Toggle("announceGuild")
+  end)
+  ann:Show()
+  bump(28)
+  local miniBtn = btn(
+    "set_mini",
+    TP.Settings.Get("showMinimap") and "Minimap button: ON" or "Minimap button: OFF",
+    180
+  )
+  miniBtn:ClearAllPoints()
+  miniBtn:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 12, y())
+  miniBtn:SetScript("OnClick", function()
+    TP.Settings.Toggle("showMinimap")
+  end)
+  miniBtn:Show()
   bump(28)
   addText("/pact", "GameFontDisableSmall", MUTED)
   TP.Welcome.MarkSeen()
@@ -943,16 +1070,29 @@ local function renderCraft()
           TP.Craft.Complete(c.id)
         end
       end
+      local whisperTarget = c.status == "claimed" and c.requester or (c.crafter or c.requester)
+      if whisperTarget == me then
+        whisperTarget = c.requester ~= me and c.requester or c.crafter
+      end
       addCard({
         title = c.item,
         body = TP.ShortName(c.requester) .. (c.crafter and (" > " .. TP.ShortName(c.crafter)) or ""),
         meta = c.matsReady and "Mats ready" or "Mats TBD",
         badge = string.upper(c.status),
         badgeColor = c.status == "open" and GOOD or (c.status == "claimed" and WARN or MUTED),
+        tipTitle = c.item,
+        tipBody = (c.note and c.note ~= "" and c.note .. "\n" or "")
+          .. "Requester: "
+          .. TP.ShortName(c.requester)
+          .. (c.crafter and ("\nCrafter: " .. TP.ShortName(c.crafter)) or ""),
         btn = label,
         onClick = handler,
         btn2 = label2,
         onClick2 = handler2,
+        btn3 = whisperTarget and "Whisper" or nil,
+        onClick3 = whisperTarget and function()
+          TP.Roster.Whisper(whisperTarget)
+        end or nil,
       })
     end
   end
@@ -1067,16 +1207,23 @@ local function renderTrade()
           TP.Trade.Complete(t.id)
         end
       end
+      local whisperTarget = t.seller ~= me and t.seller or t.buyer
       addCard({
         title = t.item,
         body = TP.ShortName(t.seller) .. (t.buyer and (" > " .. TP.ShortName(t.buyer)) or ""),
         meta = t.price,
         badge = string.upper(t.status),
         badgeColor = t.status == "open" and GOOD or WARN,
+        tipTitle = t.item,
+        tipBody = "Seller: " .. TP.ShortName(t.seller) .. "\nPrice: " .. tostring(t.price),
         btn = label,
         onClick = handler,
         btn2 = label2,
         onClick2 = handler2,
+        btn3 = whisperTarget and "Whisper" or nil,
+        onClick3 = whisperTarget and function()
+          TP.Roster.Whisper(whisperTarget)
+        end or nil,
       })
     end
   end
@@ -1096,18 +1243,18 @@ local function renderWeek()
   addText("Contribution climbs the ladder.", "GameFontHighlight", CREAM)
   addRule()
 
-  local filled = math.floor((selfProg.next and selfProg.pct or 1) * 16 + 0.5)
-  filled = math.max(0, math.min(16, filled))
-  local bar = string.rep("=", filled) .. string.rep("-", 16 - filled)
   local nextLine = selfProg.next
       and string.format("Next %s · %d pts", selfProg.next.name, selfProg.next.minLifetime - selfProg.score)
     or "Top rank"
 
   addCard({
     title = "You · " .. (selfProg.current and selfProg.current.name or "?"),
-    body = string.format("Week %d  ·  Life %d\n%s\n[%s]", weekPts, selfProg.score, nextLine, bar),
+    body = string.format("Week %d  ·  Life %d\n%s", weekPts, selfProg.score, nextLine),
     badge = "YOU",
     badgeColor = GOLD,
+    pct = selfProg.next and selfProg.pct or 1,
+    tipTitle = "Your progress",
+    tipBody = nextLine,
   })
 
   addText("Ladder", "GameFontNormal", GOLD)
@@ -1152,6 +1299,23 @@ local function renderWeek()
       addCard({
         title = string.format("#%d  %s · %s", rank, TP.ShortName(row.person), row.rankName),
         body = string.format("Week %d · Life %d", row.week, row.life),
+        pct = row.pct,
+      })
+    end
+  end
+
+  addText("Recent activity", "GameFontNormal", GOLD)
+  local events = TP.Week.Events()
+  if #events == 0 then
+    addCard({ title = "Quiet", body = "Activity shows here as crafts and trades complete." })
+  else
+    for i, ev in ipairs(events) do
+      if i > 8 then
+        break
+      end
+      addCard({
+        title = string.format("%+d  %s", ev.points or 0, TP.ShortName(ev.person)),
+        body = tostring(ev.reason or "activity"),
       })
     end
   end
@@ -1450,13 +1614,26 @@ function TP.UI.Toggle()
     frame:Hide()
   else
     frame:Show()
-    setTab(activeTab or "welcome")
+    local def = (TP.Settings and TP.Settings.Get("defaultTab")) or "welcome"
+    setTab(activeTab or def)
   end
 end
 
 function TP.UI.Ding()
   if PlaySound then
-    pcall(PlaySound, 5274) -- igMainMenuOptionCheckBoxOn-ish; ignore if missing
+    pcall(PlaySound, 5274)
+  end
+end
+
+function TP.UI.ApplyMinimap()
+  local mini = _G.HavenMinimapButton
+  if not mini then
+    return
+  end
+  if TP.Settings and TP.Settings.Get("showMinimap") == false then
+    mini:Hide()
+  else
+    mini:Show()
   end
 end
 
@@ -1599,6 +1776,7 @@ function TP.UI.Init()
     mini:SetScript("OnLeave", function()
       GameTooltip:Hide()
     end)
+    TP.UI.ApplyMinimap()
   end)
 
   if not ok then

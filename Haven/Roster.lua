@@ -1,4 +1,4 @@
---[[ Guild roster helpers for pickers — avoids typed-name typos. ]]
+--[[ Guild roster helpers for pickers — online status + whisper targets. ]]
 
 Haven = Haven or {}
 local TP = Haven
@@ -16,12 +16,11 @@ function TP.Roster.Members(opts)
   opts = opts or {}
   TP.Roster.Refresh()
   local me = TP.PlayerKey()
-  local meShort = me and TP.ShortName(me) or ""
   local out = {}
   local seen = {}
   local n = GetNumGuildMembers and GetNumGuildMembers() or 0
   for i = 1, n do
-    local name = GetGuildRosterInfo(i)
+    local name, _, _, level, _, _, _, _, isOnline, _, classFileName = GetGuildRosterInfo(i)
     if name and name ~= "" then
       local key = TP.NormalizeKey(name)
       local short = TP.ShortName(key)
@@ -31,19 +30,40 @@ function TP.Roster.Members(opts)
         if opts.excludeSelf and me and key == me then
           skip = true
         end
-        if opts.excludeShort and short == opts.excludeShort then
+        if opts.onlineOnly and not isOnline then
           skip = true
         end
         if not skip then
-          table.insert(out, { key = key, short = short, label = short })
+          table.insert(out, {
+            key = key,
+            short = short,
+            label = short,
+            online = isOnline and true or false,
+            level = level or 0,
+            class = classFileName,
+          })
         end
       end
     end
   end
   table.sort(out, function(a, b)
+    if a.online ~= b.online then
+      return a.online
+    end
     return a.short < b.short
   end)
   return out
+end
+
+function TP.Roster.IsOnline(playerKey)
+  playerKey = TP.NormalizeKey(playerKey) or playerKey
+  local short = TP.ShortName(playerKey)
+  for _, m in ipairs(TP.Roster.Members()) do
+    if m.key == playerKey or m.short == short then
+      return m.online
+    end
+  end
+  return false
 end
 
 function TP.Roster.FindKey(shortOrKey)
@@ -55,4 +75,31 @@ function TP.Roster.FindKey(shortOrKey)
     end
   end
   return TP.NormalizeKey(shortOrKey), TP.ShortName(shortOrKey)
+end
+
+function TP.Roster.Whisper(playerKey, message)
+  local short = TP.ShortName(playerKey)
+  if not short or short == "?" then
+    return
+  end
+  if message and message ~= "" then
+    SendChatMessage(message, "WHISPER", nil, short)
+  elseif ChatFrame_SendTell then
+    ChatFrame_SendTell(short)
+  elseif ChatFrameUtil and ChatFrameUtil.SendTell then
+    ChatFrameUtil.SendTell(short)
+  else
+    TP.Print("Whisper: /w " .. short)
+  end
+end
+
+function TP.Roster.Announce(msg)
+  if not IsInGuild() then
+    return
+  end
+  msg = tostring(msg or ""):sub(1, 240)
+  if msg == "" then
+    return
+  end
+  SendChatMessage(msg, "GUILD")
 end

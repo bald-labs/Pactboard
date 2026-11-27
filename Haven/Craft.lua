@@ -34,6 +34,9 @@ function TP.Craft.Post(item, matsReady, note)
   }
   table.insert(TP.db.crafts, 1, entry)
   TP.Print("Craft requested: " .. entry.item)
+  if TP.Settings and TP.Settings.Get("announceGuild") and TP.Roster and TP.Roster.Announce then
+    TP.Roster.Announce(string.format("[Haven] Craft needed: %s — /pact craft", entry.item))
+  end
   if TP.Comm then TP.Comm.BroadcastCraft(entry) end
   if TP.UI then TP.UI.Refresh() end
 end
@@ -45,6 +48,12 @@ function TP.Craft.Claim(id)
       c.status = "claimed"
       c.crafter = TP.PlayerKey()
       TP.Print("Claimed craft: " .. c.item)
+      if c.requester and c.requester ~= TP.PlayerKey() and TP.Roster then
+        TP.Roster.Whisper(
+          c.requester,
+          string.format("[Haven] I claimed your craft: %s", c.item)
+        )
+      end
       if TP.Comm then TP.Comm.BroadcastCraft(c) end
       if TP.UI then TP.UI.Refresh() end
       return

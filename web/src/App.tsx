@@ -131,7 +131,7 @@ export default function App() {
           : c,
       ),
     );
-    flash("Craft claimed — mark Done in-game after you finish.");
+    flash("Claimed — requester gets a whisper in-game.");
   }
 
   function completeCraft(id: string) {

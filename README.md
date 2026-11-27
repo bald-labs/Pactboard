@@ -1,8 +1,8 @@
 # Haven
 
-Guild desk for **Mercenary Pact** on **WoW Forever** (`Interface: 16001`). Version **2.1.0**.
+Guild desk for **Mercenary Pact** on **WoW Forever** (`Interface: 16001`). Version **2.2.0**.
 
-Welcome · Atlas (verified alts) · Craft · Trade · Week · **Lead** (officers)
+A focused in-game HQ: verified alts, craft queue, trade board, weekly contribution ranks, and officer tools — black and gold, built for Forever.
 
 ## Install
 
@@ -13,25 +13,52 @@ Welcome · Atlas (verified alts) · Craft · Trade · Week · **Lead** (officers
 World of Warcraft\_forever_\Interface\AddOns\Haven
 ```
 
-3. Restart → `/pact`
+3. Restart → **`/pact`**
 
 Saved data migrates from The Pact automatically.
 
-## Members
+## Features
 
-- **Atlas:** Pick an alt from the guild roster → log onto that alt → **Confirm**
-- **Craft / Trade:** Pick from dropdowns (no typed names). Cancel your own posts.
-- **Week:** Standings and rank progress
-- **Discord** button copies the guild invite
+| Tab | What it does |
+| --- | --- |
+| **Welcome** | Guild primer, live queue counts, recent activity, settings |
+| **Atlas** | Verify alts (request → confirm on alt, or officer force-verify) |
+| **Craft** | Post/claim/complete crafts from dropdowns; whisper; guild announce |
+| **Trade** | List BoEs/mats with price presets; filters; whisper |
+| **Week** | Progress bars, ladder, standings, recent contribution feed |
+| **Lead** | Officers/leader: policies, weights, ranks, bonuses, alt verify |
 
-## Officers (Lead)
+## Quality of life
 
-- Edit guild name, tagline, Discord, policies
-- Tune weights and rank thresholds
-- Force-verify / reject pending alts (roster pickers)
-- Officer notes · reset week
+- Roster / craft / trade **dropdowns** (searchable) — no typed-name typos
+- **Whisper** from craft/trade cards; claim auto-whispers the requester
+- Optional **guild chat announce** when posting (`/pact announce`)
+- Filters: Open · Active · Mine · All
+- Minimap button (toggle on Welcome)
+- Live sync over guild addon messages
 
 ## Slash
 
-`/pact` · `/pact atlas|craft|trade|week|lead|discord|help`  
+```
+/pact
+/pact welcome|atlas|craft|trade|week|lead|discord|settings
+/pact announce
+/pact bonus Name 5
+/pact promote Name
+/pact verify Main Alt
+/pact help
+```
+
 Alias: `/haven`
+
+## CurseForge / packaging
+
+- Folder name must be `Haven`
+- TOC: `Haven.toc` (+ Forever/Camelot variants)
+- SavedVariables: `HavenDB`
+- License: All Rights Reserved (see `LICENSE`)
+- Set `X-Curse-Project-ID` in the TOC when the Curse project exists
+
+## Officers
+
+Edit live settings in **Lead**, or ship defaults in `HavenProfile.lua` (common crafts, prices, ranks, Discord invite).

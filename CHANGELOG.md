@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.2.0
+- Whisper from craft/trade cards; claim auto-whispers the requester
+- Online markers in roster pickers; searchable as before
+- Real progress bars on Week; recent activity feed
+- Settings: guild announce + minimap (Welcome); /pact announce
+- CurseForge packaging polish (LICENSE, README feature table)
+
 ## 2.1.0
 - Searchable pickers (filter long guild rosters); Esc / click-outside to close
 - Craft & Trade filters: Open / Active / Mine / All

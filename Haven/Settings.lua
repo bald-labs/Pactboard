@@ -1,0 +1,42 @@
+Haven = Haven or {}
+local TP = Haven
+TP.Settings = {}
+
+local DEFAULTS = {
+  showMinimap = true,
+  announceGuild = true,
+  defaultTab = "welcome",
+  compactCards = false,
+}
+
+function TP.Settings.All()
+  TP.EnsureDB()
+  local s = TP.db.settings
+  for k, v in pairs(DEFAULTS) do
+    if s[k] == nil then
+      s[k] = v
+    end
+  end
+  return s
+end
+
+function TP.Settings.Get(key)
+  return TP.Settings.All()[key]
+end
+
+function TP.Settings.Set(key, value)
+  TP.EnsureDB()
+  TP.db.settings[key] = value
+  if key == "showMinimap" and TP.UI and TP.UI.ApplyMinimap then
+    TP.UI.ApplyMinimap()
+  end
+  if TP.UI then
+    TP.UI.Refresh()
+  end
+  return true
+end
+
+function TP.Settings.Toggle(key)
+  local cur = TP.Settings.Get(key)
+  return TP.Settings.Set(key, not cur)
+end

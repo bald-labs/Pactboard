@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: |cffffd100Haven|r
-## Notes: Mercenary Pact guild desk for WoW Forever — alts, crafts, trades, ranks, officer tools. /pact
+## Notes: Guild desk for Mercenary Pact — verified alts, crafts, trades, ranks, officer Lead tools. Type /pact
 ## Author: Mercenary Pact
-## Version: 2.1.0
+## Version: 2.2.0
 ## SavedVariables: HavenDB
 ## DefaultState: enabled
 ## Category: Guild
@@ -15,6 +15,7 @@
 HavenProfile.lua
 Core.lua
 DB.lua
+Settings.lua
 Profile.lua
 Officers.lua
 Roster.lua

@@ -35,6 +35,9 @@ function TP.Trade.Post(item, price, note)
   }
   table.insert(TP.db.trades, 1, entry)
   TP.Print("Listed: " .. entry.item .. " (" .. entry.price .. ")")
+  if TP.Settings and TP.Settings.Get("announceGuild") and TP.Roster and TP.Roster.Announce then
+    TP.Roster.Announce(string.format("[Haven] Trade: %s (%s) — /pact trade", entry.item, entry.price))
+  end
   if TP.Comm then TP.Comm.BroadcastTrade(entry) end
   if TP.UI then TP.UI.Refresh() end
 end
