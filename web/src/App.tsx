@@ -220,7 +220,7 @@ export default function App() {
             </h1>
             <p className="mt-1 max-w-xl text-ink-dim">{PROFILE.tagline}</p>
             <p className="mt-2 text-xs text-ink-mute">
-              Web preview · Haven 2.7 · Discord bridge + sample data
+              Web preview · Haven 2.8 · rank editor + Discord bridge
             </p>
           </div>
         </div>
@@ -747,6 +747,56 @@ export default function App() {
                   />
                 </label>
               ))}
+            </div>
+            <div>
+              <h3 className="mb-2 font-semibold text-gold">Ranks (Haven ↔ guild)</h3>
+              <p className="mb-2 text-xs text-ink-mute">
+                Officers add, rename, delete, and map each threshold to a guild roster rank.
+                Import guild ranks rebuilds the ladder from the roster.
+              </p>
+              <ul className="space-y-2">
+                {RANKS.map((r) => (
+                  <li
+                    key={r.id}
+                    className="flex flex-col gap-2 rounded-lg border border-line bg-panel-2 px-3 py-2 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <p className="text-sm text-ink">
+                      {r.name}{" "}
+                      <span className="text-ink-mute">· {r.minLifetime} life</span>
+                    </p>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => flash(`Saved ${r.name} (sample).`)}
+                        className="rounded-md border border-gold/40 px-2 py-1 text-xs text-gold-soft"
+                      >
+                        Save
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => flash(`Mapped ${r.name} to guild rank (sample).`)}
+                        className="rounded-md border border-line px-2 py-1 text-xs text-ink-dim"
+                      >
+                        Guild…
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => flash(`Deleted ${r.name} (sample).`)}
+                        className="rounded-md border border-line px-2 py-1 text-xs text-ink-dim"
+                      >
+                        Del
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <button
+                type="button"
+                onClick={() => flash("Imported guild ranks into Haven (sample).")}
+                className="mt-2 rounded-md border border-gold/40 px-3 py-1.5 text-sm text-gold-soft hover:bg-gold/10"
+              >
+                Import guild ranks
+              </button>
             </div>
             <div>
               <h3 className="mb-2 font-semibold text-gold">Pending alt verifications</h3>
