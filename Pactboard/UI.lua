@@ -2574,12 +2574,17 @@ end
 local function renderGroups()
   reset()
   addText("Groups", "GameFontNormalLarge", GOLD)
-  addText("Dungeons · quests · open world — LFM / LFG for the guild", "GameFontHighlight", CREAM)
+  addText("Dungeons · quests · open world · LFM / LFG for the guild", "GameFontHighlight", CREAM)
   addRule()
 
-  -- Post form picks
-  local kindPick = getPick("grpKind", 100, "Dungeon")
+  addSection("Post")
   local curKind = picks.grpKind and picks.grpKind.value or "dungeon"
+  local curMode = picks.grpMode and picks.grpMode.value or "lfm"
+  local curRole = picks.grpRole and picks.grpRole.value or "Any"
+
+  -- Row: Kind + Mode
+  addText("Kind / mode", "GameFontDisableSmall", MUTED)
+  local kindPick = getPick("grpKind", 110, "Dungeon")
   setPick(
     "grpKind",
     curKind,
@@ -2600,11 +2605,10 @@ local function renderGroups()
   end)
   kindPick:Show()
 
-  local modePick = getPick("grpMode", 80, "LFM")
-  local curMode = picks.grpMode and picks.grpMode.value or "lfm"
+  local modePick = getPick("grpMode", 90, "LFM")
   setPick("grpMode", curMode, curMode == "lfg" and "LFG" or "LFM")
   modePick:ClearAllPoints()
-  modePick:SetPoint("LEFT", kindPick, "RIGHT", 8, 0)
+  modePick:SetPoint("LEFT", kindPick, "RIGHT", 10, 0)
   modePick:SetScript("OnClick", function(self)
     openPicker(self, "Mode", {
       { label = "LFM - looking for more", value = "lfm" },
@@ -2615,10 +2619,11 @@ local function renderGroups()
     end)
   end)
   modePick:Show()
-  bump(30)
+  bump(32)
 
+  -- Row: Activity
   addText("Activity", "GameFontDisableSmall", MUTED)
-  local actPick = getPick("grpActivity", 220, "Pick activity...")
+  local actPick = getPick("grpActivity", 260, "Pick activity...")
   if not actPick.value then
     setPick("grpActivity", nil, "Pick activity...")
   end
@@ -2633,12 +2638,6 @@ local function renderGroups()
     openPicker(self, "Activity", opts, function(value, label)
       if value == "__other__" then
         setPick("grpActivity", "__other__", "Other...")
-        local other = getEdit("grpOther", 220)
-        other:ClearAllPoints()
-        other:SetPoint("TOPLEFT", actPick, "BOTTOMLEFT", 0, -6)
-        other:Show()
-        other.edit:SetText("")
-        other.edit:SetFocus()
       else
         setPick("grpActivity", value, label)
         if editBoxes.grpOther then
@@ -2649,17 +2648,21 @@ local function renderGroups()
     end)
   end)
   actPick:Show()
-  if picks.grpActivity and picks.grpActivity.value == "__other__" then
-    local other = getEdit("grpOther", 220)
-    other:ClearAllPoints()
-    other:SetPoint("TOPLEFT", actPick, "BOTTOMLEFT", 0, -6)
-    other:Show()
-    bump(34)
-  end
   bump(30)
+  if picks.grpActivity and picks.grpActivity.value == "__other__" then
+    addText("Custom activity", "GameFontDisableSmall", MUTED)
+    local other = getEdit("grpOther", 260)
+    other:ClearAllPoints()
+    other:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
+    other:Show()
+    bump(32)
+  elseif editBoxes.grpOther then
+    editBoxes.grpOther:Hide()
+  end
 
-  local rolePick = getPick("grpRole", 90, "Any")
-  local curRole = picks.grpRole and picks.grpRole.value or "Any"
+  -- Row: Role (own line)
+  addText(curMode == "lfg" and "Your role" or "Role focus", "GameFontDisableSmall", MUTED)
+  local rolePick = getPick("grpRole", 100, "Any")
   setPick("grpRole", curRole, curRole)
   rolePick:ClearAllPoints()
   rolePick:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
@@ -2671,25 +2674,42 @@ local function renderGroups()
       { label = "Any", value = "Any" },
     }, function(value, label)
       setPick("grpRole", value, label)
+      if curMode == "lfm" and editBoxes.grpNeed then
+        local cur = editBoxes.grpNeed.edit:GetText() or ""
+        if cur == "" or cur == "Tank/Heal" or cur == "Tank" or cur == "Heal" or cur == "DPS" or cur == "Any" then
+          editBoxes.grpNeed.edit:SetText(value ~= "Any" and value or "Tank/Heal")
+        end
+      end
     end)
   end)
   rolePick:Show()
+  bump(32)
 
-  local needEdit = getEdit("grpNeed", 160)
-  needEdit:ClearAllPoints()
-  needEdit:SetPoint("LEFT", rolePick, "RIGHT", 8, 0)
-  needEdit:Show()
-  if needEdit.edit:GetText() == "" and curMode == "lfm" then
-    needEdit.edit:SetText(curRole ~= "Any" and curRole or "Tank/Heal")
+  -- Row: Need roles (LFM only) - separate so it never sits on the role button
+  local needEdit = getEdit("grpNeed", 220)
+  if curMode == "lfm" then
+    addText("Need (e.g. Tank/Heal)", "GameFontDisableSmall", MUTED)
+    needEdit:ClearAllPoints()
+    needEdit:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
+    needEdit:Show()
+    if needEdit.edit:GetText() == "" then
+      needEdit.edit:SetText(curRole ~= "Any" and curRole or "Tank/Heal")
+    end
+    bump(32)
+  else
+    needEdit:Hide()
   end
-  addText(
-    curMode == "lfg" and "Your role" or "Need (e.g. Tank/Heal) — role picker is a quick fill",
-    "GameFontDisableSmall",
-    MUTED
-  )
-  bump(4)
 
-  local post = btn("grpPost", "Post listing", 120)
+  -- Row: Note
+  addText("Note (optional)", "GameFontDisableSmall", MUTED)
+  local grpNote = getEdit("grpNote", 360)
+  grpNote:ClearAllPoints()
+  grpNote:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
+  grpNote:Show()
+  bump(32)
+
+  -- Row: Post
+  local post = btn("grpPost", "Post listing", 130)
   post:ClearAllPoints()
   post:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
   post:SetScript("OnClick", function()
@@ -2699,7 +2719,7 @@ local function renderGroups()
     end
     local need = ""
     if curMode == "lfm" then
-      need = needEdit.edit:GetText() or ""
+      need = (editBoxes.grpNeed and editBoxes.grpNeed.edit:GetText()) or ""
       if need == "" then
         need = curRole ~= "Any" and curRole or ""
       end
@@ -2723,17 +2743,10 @@ local function renderGroups()
   end)
   post:Show()
   bump(30)
-
-  addText("Note (optional)", "GameFontDisableSmall", MUTED)
-  local grpNote = getEdit("grpNote", 360)
-  grpNote:ClearAllPoints()
-  grpNote:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
-  grpNote:Show()
-  bump(30)
-  addText("Listings auto-close after 2 hours. One open post per character.", "GameFontDisableSmall", MUTED)
+  addText("Auto-closes after 2 hours · one open post per character", "GameFontDisableSmall", MUTED)
 
   addSection("Board")
-  -- Kind / mode filters
+  -- Kind filters
   local kx = CONTENT_X
   local ky = y()
   for _, item in ipairs({
@@ -2744,7 +2757,7 @@ local function renderGroups()
   }) do
     local id, label = item[1], item[2]
     local active = (filters.groupsKind or "all") == id
-    local b = btn("gfilt_k_" .. id, active and ("> " .. label) or label, 72)
+    local b = btn("gfilt_k_" .. id, active and ("> " .. label) or label, 78)
     b:ClearAllPoints()
     b:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", kx, ky)
     b:SetScript("OnClick", function()
@@ -2752,9 +2765,9 @@ local function renderGroups()
       TP.UI.Refresh()
     end)
     b:Show()
-    kx = kx + 76
+    kx = kx + 84
   end
-  bump(28)
+  bump(30)
   kx = CONTENT_X
   ky = y()
   for _, item in ipairs({
@@ -2764,7 +2777,7 @@ local function renderGroups()
   }) do
     local id, label = item[1], item[2]
     local active = (filters.groupsMode or "all") == id
-    local b = btn("gfilt_m_" .. id, active and ("> " .. label) or label, 80)
+    local b = btn("gfilt_m_" .. id, active and ("> " .. label) or label, 90)
     b:ClearAllPoints()
     b:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", kx, ky)
     b:SetScript("OnClick", function()
@@ -2772,9 +2785,9 @@ local function renderGroups()
       TP.UI.Refresh()
     end)
     b:Show()
-    kx = kx + 84
+    kx = kx + 96
   end
-  bump(30)
+  bump(32)
 
   local me = TP.PlayerKey()
   local list = TP.Groups.List({

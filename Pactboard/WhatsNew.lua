@@ -6,6 +6,9 @@ TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
+  ["3.9.1"] = {
+    "Groups form layout fixed - no more overlapping role/need/post controls",
+  },
   ["3.9.0"] = {
     "Groups tab: LFM/LFG for dungeons, quests, and open world (/pact groups)",
     "Fix: online status no longer treats last zone as proof everyone is online",

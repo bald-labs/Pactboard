@@ -1,5 +1,8 @@
 # Changelog
 
+## 3.9.1
+- Fix Groups tab layout: stacked rows so role / need / post no longer overlap
+
 ## 3.9.0
 - Fix: everyone showing online — last zone is not proof of presence (Classic/Forever)
 - **Groups** tab: LFM/LFG for dungeons, quests, and open-world content
