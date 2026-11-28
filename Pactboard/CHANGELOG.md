@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.10.1
+- Lead Needs attention no longer lists the whole guild: newcomers only after real joins; promotes only when in-game rank is still behind
+- Dismiss / Clear new on Lead cards; cap how many cards show (rest via `/pact ready`)
+
 ## 3.10.0
 - Groups: Tank/Heal/DPS role caps, Join/Leave, Invite + for joiners; auto-close ~10m after poster goes offline
 - Lead: Needs attention inbox (newcomers, Discord→Sworn, promote-ready)
