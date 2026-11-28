@@ -694,12 +694,31 @@ function TP.Comm.OnAddonMessage(prefix, message, channel, sender)
     TP.db.discordLinked = TP.db.discordLinked or {}
     local personKey = TP.PersonKeyForPlayer(a) or a
     local row = TP.db.discordLinked[personKey] or {}
+    local wasLinked = row.at ~= nil
     row.at = tonumber(b) or row.at or TP.Now()
-    row.swornPromoted = (tonumber(c) or 0) == 1 or row.swornPromoted
+    local nowSworn = (tonumber(c) or 0) == 1
+    local becameSworn = nowSworn and not row.swornPromoted
+    row.swornPromoted = nowSworn or row.swornPromoted
     if d and d ~= "" then
       row.discord = d
     end
     TP.db.discordLinked[personKey] = row
+    if TP.IsOfficer and TP.IsOfficer() then
+      if not wasLinked and not row.swornPromoted then
+        TP.Print(
+          string.format(
+            "%s linked Discord — promote to Sworn Blade: |cffffff00/pact sworn %s|r",
+            TP.ShortName(personKey),
+            TP.ShortName(personKey)
+          )
+        )
+        if TP.UI and TP.UI.Toast then
+          TP.UI.Toast(TP.ShortName(personKey) .. " Discord linked", 4)
+        end
+      elseif becameSworn then
+        TP.Print(string.format("%s marked Sworn Blade (Discord).", TP.ShortName(personKey)))
+      end
+    end
     if TP.UI then
       TP.UI.Refresh()
     end

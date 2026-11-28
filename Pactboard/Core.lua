@@ -2,7 +2,7 @@ Pactboard = Pactboard or {}
 local TP = Pactboard
 
 TP.ADDON_NAME = "Pactboard"
-TP.VERSION = "3.7.3"
+TP.VERSION = "3.8.0"
 
 BINDING_HEADER_PACTBOARD = "Pactboard"
 BINDING_NAME_PACTBOARD_TOGGLE = "Toggle Pactboard"
@@ -440,6 +440,41 @@ local function handleSlash(msg)
     TP.Ranks.PromoteToEarned(rest)
     return
   end
+  if cmd == "ready" then
+    if not TP.IsOfficer() and not (TP.CanManagePact and TP.CanManagePact()) then
+      TP.Print("Officers only.")
+      return
+    end
+    local n = 0
+    local sworn = (TP.Ranks and TP.Ranks.DiscordSwornCandidates and TP.Ranks.DiscordSwornCandidates()) or {}
+    if #sworn > 0 then
+      TP.Print("|cffffd100Discord → Sworn Blade|r")
+      for _, c in ipairs(sworn) do
+        n = n + 1
+        TP.Print(string.format("  · %s  →  /pact sworn %s", TP.ShortName(c.personKey), TP.ShortName(c.personKey)))
+      end
+    end
+    local cands = (TP.Ranks and TP.Ranks.PromotionCandidates and TP.Ranks.PromotionCandidates()) or {}
+    if #cands > 0 then
+      TP.Print("|cffffd100Contribution promotions|r")
+      for _, c in ipairs(cands) do
+        n = n + 1
+        TP.Print(
+          string.format(
+            "  · %s → %s (%d life)  /pact promote %s",
+            TP.ShortName(c.personKey),
+            c.current and c.current.name or "?",
+            c.score or 0,
+            TP.ShortName(c.personKey)
+          )
+        )
+      end
+    end
+    if n == 0 then
+      TP.Print("Nobody waiting on Discord→Sworn Blade or contribution promotes.")
+    end
+    return
+  end
   if cmd == "ranks" then
     if rest == "import" then
       TP.Ranks.ImportFromGuild()
@@ -449,19 +484,34 @@ local function handleSlash(msg)
       TP.Ranks.ApplyDefaultNames()
       return
     end
+    if rest == "ladder" then
+      TP.Ranks.ApplyLeadershipLadder()
+      return
+    end
     TP.Print("Pactboard ranks:")
     for _, r in ipairs(TP.Ranks.List()) do
       local g = TP.Ranks.GuildRankName(r.blizzardIndex)
+      local flags = ""
+      if (r.minDays or 0) > 0 then
+        flags = flags .. string.format(" · %dd", r.minDays)
+      end
+      if r.requireDiscord then
+        flags = flags .. " · Discord"
+      end
+      if r.officerOnly then
+        flags = flags .. " · officer"
+      end
       TP.Print(
         string.format(
-          "  %s — %d life%s",
+          "  %s — %d life%s%s",
           r.name,
           r.minLifetime or 0,
+          flags,
           g and (" → " .. g) or ""
         )
       )
     end
-    TP.Print("/pact ranks import — guild ranks · /pact ranks names — Hireling→Pactsworn")
+    TP.Print("/pact ranks import · /pact ranks ladder · /pact ready")
     return
   end
   if cmd == "resetweek" then
@@ -638,7 +688,7 @@ local function handleSlash(msg)
     TP.Print("/pact unlink Main Alt · /pact tenure Name [daysAgo]")
     TP.Print("/pact export [n|copy] · /pact copy · /pact digest · /pact bump · /pact sync · /pact purge")
     TP.Print("/pact bridge [test|webhook-url] · /pact flush — Discord companion")
-    TP.Print("/pact manual · /pact version · keys 1–7 switch tabs")
+    TP.Print("/pact ready · /pact manual · /pact version · keys 1–7 switch tabs")
     return
   end
   TP.Print("Unknown. Try /pact help")

@@ -579,7 +579,18 @@ function TP.Atlas.List()
     addMain(data.main or key)
   end
 
+  local me = TP.PlayerKey and TP.PlayerKey()
+  local mePerson = me and TP.PersonKeyForPlayer and TP.PersonKeyForPlayer(me) or me
+  local meShort = me and (TP.ShortName(me) or ""):lower() or ""
   table.sort(list, function(a, b)
+    -- You first, then online, then name
+    local aMe = meShort ~= "" and (TP.ShortName(a.main) or ""):lower() == meShort
+      or (mePerson and a.main == mePerson)
+    local bMe = meShort ~= "" and (TP.ShortName(b.main) or ""):lower() == meShort
+      or (mePerson and b.main == mePerson)
+    if aMe ~= bMe then
+      return aMe and true or false
+    end
     local aOn = TP.Roster and TP.Roster.IsOnline and TP.Roster.IsOnline(a.main)
     local bOn = TP.Roster and TP.Roster.IsOnline and TP.Roster.IsOnline(b.main)
     if aOn ~= bOn then

@@ -1875,23 +1875,46 @@ local function renderAtlas()
             local mainDot = (TP.Roster and TP.Roster.OnlineDot and TP.Roster.OnlineDot(row.main, onlineMap)) or ""
             local mainName = (TP.Roster and TP.Roster.Colored and TP.Roster.Colored(row.main))
               or TP.ShortName(row.main)
+            local guildRank = TP.Roster and TP.Roster.GuildRank and select(1, TP.Roster.GuildRank(row.main))
+            local pactRank = prog.current and prog.current.name or nil
+            local titleRank = guildRank or pactRank or "?"
             local myKey = TP.PlayerKey()
             local myPerson = TP.PersonKeyForPlayer(myKey)
             local canManageCard = (TP.CanManagePact and TP.CanManagePact())
               or (myPerson and myPerson == row.main)
               or (myKey and myKey == row.main)
+            local nextHint = ""
+            if prog.next then
+              nextHint = string.format(
+                "\nNext: %s — %d life%s%s",
+                prog.next.name,
+                prog.next.minLifetime or 0,
+                ((prog.next.minDays or 0) > 0) and (" · " .. prog.next.minDays .. "d") or "",
+                prog.next.requireDiscord and " · Discord" or ""
+              )
+              if prog.blockReason then
+                nextHint = nextHint .. "\nBlocked: " .. tostring(prog.blockReason)
+              end
+            end
+            local discLinked = TP.Discord and TP.Discord.IsLinked and TP.Discord.IsLinked(row.main)
             local cardOpts = {
-              title = mainDot .. mainName .. " · " .. (prog.current and prog.current.name or "?"),
+              title = mainDot .. mainName .. " · " .. titleRank,
               body = body,
-              meta = prog.score
+              meta = (pactRank and ("Pact " .. pactRank .. " · ") or "")
+                .. (prog.score or 0)
                 .. " life · "
                 .. ((TP.Members and TP.Members.FormatTenure and TP.Members.FormatTenure(row.main)) or "?")
                 .. " · "
+                .. (discLinked and "Discord ✓ · " or "")
                 .. (isOnline and "online" or ((TP.Members and TP.Members.FormatOffline and TP.Members.FormatOffline(row.main)) or "offline")),
               badge = badge,
               badgeColor = badgeColor,
               tipTitle = TP.ShortName(row.main),
-              tipBody = body .. (isOnline and "\nOnline now" or "\nOffline"),
+              tipBody = body
+                .. (guildRank and ("\nGuild: " .. guildRank) or "")
+                .. (pactRank and ("\nPactboard: " .. pactRank) or "")
+                .. nextHint
+                .. (isOnline and "\nOnline now" or "\nOffline"),
               btn = "Whisper",
               onClick = function()
                 TP.Roster.Whisper(row.main)

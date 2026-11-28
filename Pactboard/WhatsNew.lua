@@ -6,6 +6,11 @@ TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
+  ["3.8.0"] = {
+    "Atlas: guild rank in title · Pact rank / Discord / next-rank tip on hover",
+    "You pin to top of Atlas · officers get new-roster + Discord-linked alerts",
+    "/pact ready — Discord→Sworn Blade and contribution promotes in one list",
+  },
   ["3.7.3"] = {
     "Fix: Welcome only opens when *you* join the guild — not when anyone else joins",
   },

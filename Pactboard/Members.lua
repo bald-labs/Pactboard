@@ -247,6 +247,26 @@ function TP.Members.IngestRosterRow(info)
   if isNew and TP.Comm and TP.Comm.BroadcastMemberMeta then
     TP.Comm.BroadcastMemberMeta(key, row)
   end
+  -- Officers: one-shot notice when a brand-new character appears on the roster
+  if isNew and TP.IsOfficer and TP.IsOfficer() then
+    local short = TP.ShortName(key)
+    local me = TP.PlayerKey and TP.PlayerKey()
+    if me and TP.ShortName(me) ~= short then
+      TP._newMemberNotices = TP._newMemberNotices or {}
+      if not TP._newMemberNotices[short] then
+        TP._newMemberNotices[short] = now
+        TP.Print(
+          string.format(
+            "New on roster: |cffffd100%s|r — tenure tracking started. Discord: /pact verify",
+            short
+          )
+        )
+        if TP.UI and TP.UI.Toast then
+          TP.UI.Toast("New: " .. short, 3.5)
+        end
+      end
+    end
+  end
 end
 
 --- Officers: toast when someone becomes eligible for the next rank (tenure / life / Discord).
