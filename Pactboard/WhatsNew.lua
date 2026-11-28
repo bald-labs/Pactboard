@@ -6,6 +6,9 @@ TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
+  ["3.20.1"] = {
+    "Visibility polish - clearer filters, status badges, empties, and page headers",
+  },
   ["3.20.0"] = {
     "New Layer tab - ask, host Invite, auto-leave after swap (key 6 / /pact layer)",
   },

@@ -36,10 +36,11 @@ local TAB_HINTS = {
 local CONTENT_X = 20
 
 local GOLD = { 0.95, 0.78, 0.20 }
-local CREAM = { 0.93, 0.90, 0.84 }
-local MUTED = { 0.55, 0.52, 0.45 }
-local GOOD = { 0.45, 0.82, 0.55 }
-local WARN = { 0.95, 0.70, 0.25 }
+local CREAM = { 0.94, 0.91, 0.86 }
+local MUTED = { 0.70, 0.66, 0.58 } -- brighter for Forever readability
+local GOOD = { 0.50, 0.86, 0.58 }
+local WARN = { 0.98, 0.74, 0.28 }
+local BAD = { 0.92, 0.42, 0.38 }
 local INK = { 0.03, 0.03, 0.03 }
 
 local frame, scroll, scrollChild, tabButtons, activeTab, picker, pickerCatcher
@@ -120,9 +121,9 @@ local function paint(f, a, ba, edge)
 end
 
 local function paintSoft(f, a)
-  paint(f, a or 0.95, 0.28, 1)
-  -- Slightly lifted charcoal so cards read as panels, not holes
-  f:SetBackdropColor(0.075, 0.07, 0.055, a or 0.95)
+  paint(f, a or 0.95, 0.38, 1)
+  -- Lifted charcoal so cards read as panels against the desk
+  f:SetBackdropColor(0.09, 0.085, 0.07, a or 0.95)
 end
 
 local function hideWidget(w)
@@ -202,7 +203,8 @@ local function fitTabWidth(label)
     :gsub("|c%x%x%x%x%x%x%x%x", "")
     :gsub("|r", "")
   local n = #plain
-  return math.max(48, math.min(86, 16 + n * 7))
+  -- Slightly tighter so Home..Prefs fit beside Discord without clipping
+  return math.max(46, math.min(90, 14 + n * 6.5))
 end
 
 local function armBtn(btn, label, handler)
@@ -235,32 +237,32 @@ local function getRow(i)
     paintSoft(row, 0.96)
     row.accent = row:CreateTexture(nil, "ARTWORK")
     row.accent:SetTexture("Interface\\Buttons\\WHITE8X8")
-    row.accent:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 0.9)
-    row.accent:SetWidth(3)
+    row.accent:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 0.95)
+    row.accent:SetWidth(4)
     row.accent:SetPoint("TOPLEFT", 1, -1)
     row.accent:SetPoint("BOTTOMLEFT", 1, 1)
 
     row.icon = row:CreateTexture(nil, "ARTWORK")
     row.icon:SetSize(28, 28)
-    row.icon:SetPoint("TOPLEFT", 10, -10)
+    row.icon:SetPoint("TOPLEFT", 12, -10)
     row.icon:Hide()
 
     row.badgeBg = CreateFrame("Frame", nil, row, "BackdropTemplate")
-    paint(row.badgeBg, 1, 0.45, 1)
-    row.badgeBg:SetBackdropColor(0.11, 0.11, 0.09, 1)
-    row.badgeBg:SetHeight(16)
+    paint(row.badgeBg, 1, 0.55, 1)
+    row.badgeBg:SetBackdropColor(0.14, 0.13, 0.10, 1)
+    row.badgeBg:SetHeight(18)
     row.badgeBg:SetPoint("TOPRIGHT", -8, -8)
     row.badge = row.badgeBg:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     row.badge:SetPoint("CENTER")
 
     row.title = row:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-    row.title:SetPoint("TOPLEFT", 12, -8)
+    row.title:SetPoint("TOPLEFT", 14, -8)
     row.title:SetPoint("RIGHT", row.badgeBg, "LEFT", -8, 0)
     row.title:SetJustifyH("LEFT")
     row.title:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
 
     row.body = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-    row.body:SetPoint("TOPLEFT", row.title, "BOTTOMLEFT", 0, -4)
+    row.body:SetPoint("TOPLEFT", row.title, "BOTTOMLEFT", 0, -5)
     row.body:SetPoint("RIGHT", row, "RIGHT", -12, 0)
     row.body:SetJustifyH("LEFT")
     row.body:SetWordWrap(true)
@@ -321,11 +323,18 @@ local function getRow(i)
         end
       end
       GameTooltip:Show()
-      self:SetBackdropBorderColor(GOLD[1], GOLD[2], GOLD[3], 0.85)
+      self:SetBackdropBorderColor(GOLD[1], GOLD[2], GOLD[3], 0.95)
+      if self.accent then
+        self.accent:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 1)
+      end
     end)
     row:SetScript("OnLeave", function(self)
       GameTooltip:Hide()
-      self:SetBackdropBorderColor(GOLD[1], GOLD[2], GOLD[3], 0.25)
+      self:SetBackdropBorderColor(GOLD[1], GOLD[2], GOLD[3], 0.38)
+      local ac = self._accentColor or GOLD
+      if self.accent then
+        self.accent:SetVertexColor(ac[1], ac[2], ac[3], 0.95)
+      end
     end)
 
     rowPool[i] = row
@@ -804,9 +813,18 @@ local function addRule()
   bump(10)
 end
 
+--- Page title + one-line purpose + rule (shared tab intro).
+local function addPageHeader(title, subtitle)
+  addText(title, "GameFontNormalLarge", GOLD)
+  if subtitle and subtitle ~= "" then
+    addText(subtitle, "GameFontHighlight", CREAM)
+  end
+  addRule()
+end
+
 --- Section title with consistent top spacing (cleaner hierarchy than bare addText).
 local function addSection(title)
-  bump(10)
+  bump(14)
   addText(title, "GameFontNormal", GOLD)
   chrome._secRules = chrome._secRules or {}
   local idx = (chrome._secRuleI or 0) + 1
@@ -821,9 +839,24 @@ local function addSection(title)
   tex:SetHeight(1)
   tex:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y() + 2)
   tex:SetPoint("TOPRIGHT", scrollChild, "TOPRIGHT", -16, y() + 2)
-  tex:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 0.28)
+  tex:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 0.42)
   tex:Show()
-  bump(8)
+  bump(10)
+end
+
+--- Consistent empty / quiet board card.
+local function addEmpty(title, body, opts)
+  opts = opts or {}
+  addCard({
+    title = title,
+    body = body,
+    badge = opts.badge or "EMPTY",
+    badgeColor = opts.badgeColor or MUTED,
+    btn = opts.btn,
+    onClick = opts.onClick,
+    btn2 = opts.btn2,
+    onClick2 = opts.onClick2,
+  })
 end
 
 --- Place a horizontal row of chrome buttons; returns the last button.
@@ -922,11 +955,19 @@ local function addCard(opts)
     row.badge:SetText(" " .. opts.badge .. " ")
     local bc = opts.badgeColor or GOOD
     row.badge:SetTextColor(bc[1], bc[2], bc[3])
-    row.badgeBg:SetWidth(math.max(48, row.badge:GetStringWidth() + 10))
+    row.badgeBg:SetBackdropColor(bc[1] * 0.22, bc[2] * 0.22, bc[3] * 0.18, 1)
+    row.badgeBg:SetBackdropBorderColor(bc[1], bc[2], bc[3], 0.55)
+    row.badgeBg:SetWidth(math.max(52, row.badge:GetStringWidth() + 14))
     row.badgeBg:Show()
+    -- Accent follows status so urgency reads at a glance
+    row.accent:SetVertexColor(bc[1], bc[2], bc[3], 0.95)
+    row._accentColor = bc
   else
     row.badgeBg:Hide()
+    row.accent:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 0.95)
+    row._accentColor = GOLD
   end
+  row:SetBackdropBorderColor(GOLD[1], GOLD[2], GOLD[3], 0.38)
 
   local barH = 0
   if opts.pct ~= nil then
@@ -949,12 +990,12 @@ local function addCard(opts)
   end
 
   local compact = TP.Settings and TP.Settings.Get("compactCards")
-  local pad = compact and 14 or 20
+  local pad = compact and 16 or 22
   local hasBtn = (opts.btn and opts.onClick) and true or false
-  local btnPad = hasBtn and 26 or 0
-  local h = 16 + row.title:GetStringHeight() + 5 + math.max(row.body:GetStringHeight(), 6) + barH + pad + btnPad
+  local btnPad = hasBtn and 28 or 0
+  local h = 18 + row.title:GetStringHeight() + 6 + math.max(row.body:GetStringHeight(), 8) + barH + pad + btnPad
   if opts.meta and opts.meta ~= "" then
-    h = h + 12
+    h = h + 14
   end
   row:SetHeight(h)
   if opts.pct ~= nil then
@@ -972,7 +1013,7 @@ local function addCard(opts)
   armBtn(row.btn2, opts.btn2, opts.onClick2)
   armBtn(row.btn3, opts.btn3, opts.onClick3)
   row:Show()
-  bump(h + 5)
+  bump(h + 7)
 end
 
 -- Preserve scroll across roster/comm refreshes; only reset on tab change.
@@ -980,7 +1021,7 @@ local savedScroll = 0
 local pendingScrollReset = false
 
 local function finish()
-  scrollChild:SetHeight(math.max(480, -y() + 20))
+  scrollChild:SetHeight(math.max(500, -y() + 28))
   if not scroll then
     return
   end
@@ -1200,11 +1241,12 @@ local function refreshTabs()
         fs:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
       end
       if b.underline then
+        b.underline:SetHeight(3)
         b.underline:Show()
       end
     else
       if fs then
-        fs:SetTextColor(0.85, 0.82, 0.75)
+        fs:SetTextColor(0.62, 0.58, 0.50)
       end
       if b.underline then
         b.underline:Hide()
@@ -1236,29 +1278,38 @@ end
 
 
 local function addFilterRow(key, labels)
-  -- Filter chips on one row
+  -- Filter chips on one row - active = [Label] so it pops on Forever buttons
   local x = CONTENT_X
   local rowY = y()
-  local bw = (#labels > 4) and 64 or 74
-  local step = bw + 4
   for _, item in ipairs(labels) do
     local id, label = item[1], item[2]
     local active = filters[key] == id
-    local b = btn("filt_" .. key .. "_" .. id, active and ("> " .. label) or label, bw)
+    local shown = active and ("[" .. label .. "]") or label
+    local bw = math.max((#labels > 4) and 64 or 74, fitBtnWidth(shown))
+    local b = btn("filt_" .. key .. "_" .. id, shown, bw)
     b:ClearAllPoints()
     b:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", x, rowY)
     b:SetScript("OnClick", function()
       filters[key] = id
       TP.UI.Refresh()
     end)
+    local fs = b.GetFontString and b:GetFontString()
+    if fs then
+      if active then
+        fs:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+      else
+        fs:SetTextColor(CREAM[1], CREAM[2], CREAM[3])
+      end
+    end
     b:Show()
-    x = x + step
+    x = x + bw + 5
   end
-  bump(28)
+  bump(30)
 
   -- Search + sort on one row
+  addText("Search board", "GameFontDisableSmall", MUTED)
   local qKey = key .. "Query"
-  local search = getEdit("search_" .. key, 200)
+  local search = getEdit("search_" .. key, 220)
   search:ClearAllPoints()
   search:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
   search:Show()
@@ -1445,9 +1496,7 @@ local function renderWelcome()
   reset()
   local p = profile()
   local guild = p.guildName or "Mercenary Pact"
-  addText(guild, "GameFontNormalLarge", GOLD)
-  addText("Guild desk - boards, alts, ranks, and Discord in one place.", "GameFontHighlight", CREAM)
-  addRule()
+  addPageHeader(guild, "Guild desk - boards, alts, ranks, and Discord in one place.")
 
   if not IsInGuild or not IsInGuild() then
     addCard({
@@ -1777,9 +1826,7 @@ end
 
 local function renderSettings()
   reset()
-  addText("Prefs", "GameFontNormalLarge", GOLD)
-  addText("Options first - Discord verify below - companion sync for officers.", "GameFontHighlight", CREAM)
-  addRule()
+  addPageHeader("Prefs", "Options first - Discord verify below - companion sync for officers.")
 
   local function toggleSetting(key, chromeKey, onLabel, offLabel, width)
     local on = TP.Settings.Get(key)
@@ -2037,13 +2084,10 @@ local function renderAtlas()
   if TP.Roster and TP.Roster.OnlineCount then
     onlineN, totalN = TP.Roster.OnlineCount()
   end
-  addText("Atlas", "GameFontNormalLarge", GOLD)
-  addText(
-    string.format("Guild roster - %d/%d online - link alts and set specialty", onlineN, totalN),
-    "GameFontHighlight",
-    CREAM
+  addPageHeader(
+    "Atlas",
+    string.format("Guild roster - %d/%d online - link alts and set specialty", onlineN, totalN)
   )
-  addRule()
 
   local mine = TP.Atlas.PendingForMe()
   if #mine > 0 then
@@ -2118,7 +2162,11 @@ local function renderAtlas()
 
   local openInvites = (TP.AltInvite and TP.AltInvite.List and TP.AltInvite.List({ openOnly = true })) or {}
   if #openInvites == 0 then
-    addText("No open invite requests.", "GameFontDisableSmall", MUTED)
+    addEmpty(
+      "No alt invite requests",
+      "Anyone can ask from Discord: !pact invite AltName - then Invite here.",
+      { badge = "QUIET" }
+    )
   else
     local meKey = TP.PlayerKey()
     for _, inv in ipairs(openInvites) do
@@ -2625,12 +2673,10 @@ end
 local function renderCraft()
   reset()
   local p = profile()
-  addText("Craft", "GameFontNormalLarge", GOLD)
-  addText("Request enchants and crafts - claim to take a job.", "GameFontHighlight", CREAM)
+  addPageHeader("Craft", "Request enchants and crafts - claim to take a job.")
   if p.craftPolicy and p.craftPolicy ~= "" then
     addText(p.craftPolicy, "GameFontDisableSmall", MUTED)
   end
-  addRule()
 
   addSection("Request")
   local craftPick = getPick("craftItem", 220, "Pick craft...")
@@ -2898,12 +2944,10 @@ end
 local function renderTrade()
   reset()
   local p = profile()
-  addText("Trade", "GameFontNormalLarge", GOLD)
-  addText("List BoEs and mats - claim when you want to buy.", "GameFontHighlight", CREAM)
+  addPageHeader("Trade", "List BoEs and mats - claim when you want to buy.")
   if p.tradePolicy and p.tradePolicy ~= "" then
     addText(p.tradePolicy, "GameFontDisableSmall", MUTED)
   end
-  addRule()
 
   addSection("List")
   local itemPick = getPick("tradeItem", 180, "Pick item...")
@@ -3195,13 +3239,7 @@ end
 
 local function renderLayer()
   reset()
-  addText("Layer", "GameFontNormalLarge", GOLD)
-  addText(
-    "Forever hides layer IDs. Swap by party invite from a guildmate on another layer.",
-    "GameFontHighlight",
-    CREAM
-  )
-  addRule()
+  addPageHeader("Layer", "Forever hides layer IDs. Swap by party invite from a guildmate on another layer.")
 
   local hostOn = not TP.Layer or not TP.Layer.IsHost or TP.Layer.IsHost()
   local autoLeave = not TP.Layer or not TP.Layer.AutoLeaveOn or TP.Layer.AutoLeaveOn()
@@ -3302,7 +3340,11 @@ local function renderLayer()
     end
   end
   if shownHost == 0 then
-    addText("No open layer asks from the guild right now.", "GameFontDisableSmall", MUTED)
+    addEmpty(
+      "No open asks",
+      "When a guildmate needs a layer, their request shows here with Invite.",
+      { badge = "QUIET" }
+    )
   end
 
   addSection("Quick prefs")
@@ -3358,9 +3400,7 @@ end
 
 local function renderGroups()
   reset()
-  addText("Group", "GameFontNormalLarge", GOLD)
-  addText("LFM need players - LFG need a group. Dungeons, quests, open world.", "GameFontHighlight", CREAM)
-  addRule()
+  addPageHeader("Group", "LFM need players - LFG need a group. Dungeons, quests, open world.")
 
   addSection("Post")
   local curKind = picks.grpKind and picks.grpKind.value or "dungeon"
@@ -3575,15 +3615,21 @@ local function renderGroups()
   }) do
     local id, label = item[1], item[2]
     local active = (filters.groupsKind or "all") == id
-    local b = btn("gfilt_k_" .. id, active and ("> " .. label) or label, 78)
+    local shown = active and ("[" .. label .. "]") or label
+    local bw = math.max(78, fitBtnWidth(shown))
+    local b = btn("gfilt_k_" .. id, shown, bw)
     b:ClearAllPoints()
     b:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", kx, ky)
     b:SetScript("OnClick", function()
       filters.groupsKind = id
       TP.UI.Refresh()
     end)
+    local fs = b.GetFontString and b:GetFontString()
+    if fs then
+      fs:SetTextColor(active and GOLD[1] or CREAM[1], active and GOLD[2] or CREAM[2], active and GOLD[3] or CREAM[3])
+    end
     b:Show()
-    kx = kx + 84
+    kx = kx + bw + 6
   end
   bump(30)
   kx = CONTENT_X
@@ -3595,15 +3641,21 @@ local function renderGroups()
   }) do
     local id, label = item[1], item[2]
     local active = (filters.groupsMode or "all") == id
-    local b = btn("gfilt_m_" .. id, active and ("> " .. label) or label, 90)
+    local shown = active and ("[" .. label .. "]") or label
+    local bw = math.max(90, fitBtnWidth(shown))
+    local b = btn("gfilt_m_" .. id, shown, bw)
     b:ClearAllPoints()
     b:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", kx, ky)
     b:SetScript("OnClick", function()
       filters.groupsMode = id
       TP.UI.Refresh()
     end)
+    local fs = b.GetFontString and b:GetFontString()
+    if fs then
+      fs:SetTextColor(active and GOLD[1] or CREAM[1], active and GOLD[2] or CREAM[2], active and GOLD[3] or CREAM[3])
+    end
     b:Show()
-    kx = kx + 96
+    kx = kx + bw + 6
   end
   bump(32)
 
@@ -3718,9 +3770,7 @@ end
 
 local function renderRecruit()
   reset()
-  addText("Recruit", "GameFontNormalLarge", GOLD)
-  addText("Paste a zone-themed guild invite into chat, then press Enter.", "GameFontHighlight", CREAM)
-  addRule()
+  addPageHeader("Recruit", "Paste a zone-themed guild invite into chat, then press Enter.")
 
   local cur = TP.Recruit and TP.Recruit.CurrentZoneName and TP.Recruit.CurrentZoneName()
   addCard({
@@ -3824,9 +3874,7 @@ local function renderWeek()
   local selfProg = TP.Ranks.Progress(TP.PlayerKey())
   local selfKey = TP.PersonKeyForPlayer(TP.PlayerKey())
   local weekPts = TP.db.week.scores[selfKey] or 0
-  addText("Ranks - week " .. TP.Week.Id(), "GameFontNormalLarge", GOLD)
-  addText("Help guildmates -> earn life points -> climb the ladder.", "GameFontHighlight", CREAM)
-  addRule()
+  addPageHeader("Ranks - week " .. TP.Week.Id(), "Help guildmates -> earn life points -> climb the ladder.")
 
   local explain = (TP.Ranks.ExplainNext and TP.Ranks.ExplainNext(selfProg))
     or (selfProg.next and ("Next: " .. selfProg.next.name) or "Top of the ladder")
@@ -4023,16 +4071,16 @@ end
 local function renderLead()
   reset()
   if not (TP.CanManagePact and TP.CanManagePact()) then
-    addText("Lead", "GameFontNormalLarge", GOLD)
-    addText("Officers and guild leader only.", "GameFontHighlight", CREAM)
+    addPageHeader("Lead", "Officers and guild leader only.")
     finish()
     return
   end
 
   local p = profile()
-  addText("Lead - " .. TP.Officers.RoleLabel(), "GameFontNormalLarge", GOLD)
-  addText("Officer HQ: newcomers, ranks, tenure, purge. Changes sync live.", "GameFontHighlight", CREAM)
-  addRule()
+  addPageHeader(
+    "Lead - " .. TP.Officers.RoleLabel(),
+    "Officer HQ: newcomers, ranks, tenure, purge. Changes sync live."
+  )
 
   -- Needs attention: only real joins + people still behind in-game rank
   local attn = (TP.Officers and TP.Officers.NeedsAttention and TP.Officers.NeedsAttention())
@@ -4854,9 +4902,7 @@ end
 
 local function renderManual()
   reset()
-  addText("Manual", "GameFontNormalLarge", GOLD)
-  addText("How to use Pactboard - also /pact help for the command list.", "GameFontHighlight", CREAM)
-  addRule()
+  addPageHeader("Manual", "How to use Pactboard - also /pact help for the command list.")
   local pages = (TP.Manual and TP.Manual.Pages and TP.Manual.Pages()) or {}
   if #pages == 0 then
     addCard({
@@ -5020,21 +5066,27 @@ function TP.UI.Toast(msg, hold)
     toastFrame = CreateFrame("Frame", "PactboardToast", UIParent, "BackdropTemplate")
     paint(toastFrame, 0.96, 0.9, 1)
     toastFrame:SetBackdropColor(0.05, 0.04, 0.02, 0.96)
-    toastFrame:SetSize(360, 48)
-    toastFrame:SetPoint("TOP", UIParent, "TOP", 0, -80)
+    toastFrame:SetSize(420, 52)
+    toastFrame:SetPoint("TOP", UIParent, "TOP", 0, -72)
     toastFrame:SetFrameStrata("TOOLTIP")
     toastFrame:Hide()
-    toastFrame.text = toastFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    toastFrame.text:SetPoint("LEFT", 14, 0)
-    toastFrame.text:SetPoint("RIGHT", -14, 0)
+    toastFrame.text = toastFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    toastFrame.text:SetPoint("LEFT", 16, 0)
+    toastFrame.text:SetPoint("RIGHT", -16, 0)
     toastFrame.text:SetJustifyH("CENTER")
     toastFrame.text:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
     toastFrame.accent = toastFrame:CreateTexture(nil, "ARTWORK")
     toastFrame.accent:SetTexture("Interface\\Buttons\\WHITE8X8")
     toastFrame.accent:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 0.95)
-    toastFrame.accent:SetHeight(2)
+    toastFrame.accent:SetHeight(3)
     toastFrame.accent:SetPoint("BOTTOMLEFT", 1, 1)
     toastFrame.accent:SetPoint("BOTTOMRIGHT", -1, 1)
+    toastFrame.rail = toastFrame:CreateTexture(nil, "ARTWORK")
+    toastFrame.rail:SetTexture("Interface\\Buttons\\WHITE8X8")
+    toastFrame.rail:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 0.9)
+    toastFrame.rail:SetWidth(3)
+    toastFrame.rail:SetPoint("TOPLEFT", 1, -1)
+    toastFrame.rail:SetPoint("BOTTOMLEFT", 1, 1)
   end
   toastFrame.text:SetText(msg or "")
   toastFrame:Show()
@@ -5103,7 +5155,7 @@ function TP.UI.Init()
   end
   local ok, err = pcall(function()
     frame = CreateFrame("Frame", "PactboardFrame", UIParent, "BackdropTemplate")
-    frame:SetSize(820, 640)
+    frame:SetSize(860, 660)
     frame:SetPoint("CENTER")
     frame:SetMovable(true)
     frame:EnableMouse(true)
@@ -5203,7 +5255,7 @@ function TP.UI.Init()
     frame.guild:SetPoint("LEFT", frame.brand, "RIGHT", 10, 0)
     frame.guild:SetTextColor(CREAM[1], CREAM[2], CREAM[3])
 
-    frame.tagline = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    frame.tagline = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     frame.tagline:SetPoint("TOPLEFT", frame.brand, "BOTTOMLEFT", 0, -1)
     frame.tagline:SetTextColor(MUTED[1], MUTED[2], MUTED[3])
 

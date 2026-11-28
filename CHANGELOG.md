@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.20.1
+- Visibility polish: brighter muted text, status-colored card accents/badges, clearer active filters `[Open]`
+- Shared page headers, empty states, wider desk, stronger active tab underline + toasts
+
 ## 3.20.0
 - Dedicated **Layer** tab (Ask / Host Invite / quick prefs) - removed from Group
 - Auto-leave party ~8s after accepting a layer invite (Prefs: Layer leave)
