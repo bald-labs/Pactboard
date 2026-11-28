@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.16.2
+- Companion: auto-find `#mercenary-pactboard` (and `#get-verified`) by name for `!pact invite` — no need to hardcode `inviteChannelId`
+- Fix UI crash: `attempt to index local 'w' (a number value)` when switching tabs (chrome `_secRuleI` counter)
+
 ## 3.16.1
 - Companion: more reliable `!pact invite` / `!invite` handling, clearer logs, reply fallback
 
