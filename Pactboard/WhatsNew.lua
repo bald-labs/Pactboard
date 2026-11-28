@@ -6,6 +6,12 @@ TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
+  ["3.7.1"] = {
+    "Fix: First Steps uses [x]/ ] so Forever doesn't show empty boxes",
+    "Fix: scrolling no longer jumps to the top when the guild roster refreshes",
+    "Lead access allowlist (Lead → Lead access names) — lock the Lead tab to people you choose",
+    "/pact manual + MANUAL.md for members and officers",
+  },
   ["3.7.0"] = {
     "Leadership ladder: Sworn Blade (Discord) → Sellsword ~30d → Mercenary ~60d; higher ranks officer-only",
     "/pact verified after Discord role · Lead: Discord → Sworn Blade promote queue",

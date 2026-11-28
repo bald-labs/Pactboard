@@ -5,6 +5,10 @@
 
 PactboardProfile = {
   guildName = "Mercenary Pact",
+
+  -- Comma-separated short names allowed on the Lead tab (plus Guild Leader always).
+  -- Empty = every game officer (CanEditOfficerNote). Set this to lock Lead down, e.g. "Bald,Nist".
+  leadAccess = "",
   tagline = "Earn your keep.",
 
   slashAliases = { "haven" }, -- legacy; /pact and /pactboard always work

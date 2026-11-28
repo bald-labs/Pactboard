@@ -34,6 +34,7 @@ function TP.Welcome.StatusItems()
   local life = TP.DB and TP.DB.GetContribution and TP.DB.GetContribution(person) or 0
   local discord = (TP.Profile and TP.Profile.Get and TP.Profile.Get() or {}).discordInvite
   local discordDone = (TP.db.settings and TP.db.settings.discordJoined) and true or false
+  local discordLinked = TP.Discord and TP.Discord.IsLinked and TP.Discord.IsLinked(me)
   local specialtyDone = card and card.tags and card.tags ~= ""
   return {
     { id = "open", label = "Open Pactboard (/pact)", done = opened and true or false },
@@ -55,9 +56,14 @@ function TP.Welcome.StatusItems()
     },
     {
       id = "discord",
-      label = discordDone and "Guild Discord marked joined" or "Join guild Discord",
-      done = discordDone,
+      label = discordLinked and "Discord verified" or (discordDone and "Joined Discord (verify next)" or "Join guild Discord"),
+      done = discordLinked or discordDone,
       action = discord and "discord" or nil,
+    },
+    {
+      id = "verify",
+      label = discordLinked and "Character linked (/pact verified)" or "Verify character (/pact verify)",
+      done = discordLinked and true or false,
     },
   }
 end

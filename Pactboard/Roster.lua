@@ -174,8 +174,14 @@ function TP.Roster.Init()
   f:SetScript("OnEvent", function(_, event)
     if event == "GUILD_ROSTER_UPDATE" then
       rebuildCache()
-      if TP.UI and TP.UI.Refresh then
-        TP.UI.Refresh()
+      -- Soft UI refresh — scroll position is preserved in TP.UI.Refresh.
+      -- Throttle so Forever roster spam doesn't thrash the panel mid-scroll.
+      local now = (TP.Now and TP.Now()) or time()
+      if not cache._uiAt or (now - cache._uiAt) >= 2 then
+        cache._uiAt = now
+        if TP.UI and TP.UI.Refresh then
+          TP.UI.Refresh()
+        end
       end
     elseif event == "PLAYER_GUILD_UPDATE" or event == "PLAYER_ENTERING_WORLD" then
       TP.Roster.Request(true)

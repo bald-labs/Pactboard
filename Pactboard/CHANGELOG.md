@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.7.1
+- First Steps checklist uses ASCII `[x]` / `[ ]` (Forever was blanking Unicode into boxes)
+- UI keeps scroll position when roster/comm refreshes (no more jump-to-top while reading)
+- Lead access allowlist on Lead (`Bald,Nist`) — Guild Leader always; empty = all game officers
+- `/pact manual` + `MANUAL.md` member/officer guide
+
 ## 3.7.0
 - Rank ladder defaults: Hireling → **Sworn Blade** (Discord) → **Sellsword** (~30 days) → **Mercenary** (~60 days); higher ranks are officer-appointed
 - `/pact verified` (or Settings → Got role) marks Discord link in-game so officers can promote

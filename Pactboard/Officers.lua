@@ -15,18 +15,60 @@ function TP.IsLeader()
   return false
 end
 
+--- Lead-tab / pact settings access.
+--- Guild Leader always. Officers only when leadAccess is empty OR their short name is listed.
+--- leadAccess = "Bald,Nist" (comma-separated). Set on Lead so random note-editors don't get Lead.
 function TP.CanManagePact()
-  return TP.IsOfficer() or TP.IsLeader()
+  if TP.IsLeader() then
+    return true
+  end
+  if not TP.IsOfficer() then
+    return false
+  end
+  local profile = (TP.Profile and TP.Profile.Get and TP.Profile.Get()) or PactboardProfile or {}
+  local raw = tostring(profile.leadAccess or "")
+  raw = raw:gsub("^%s+", ""):gsub("%s+$", "")
+  if raw == "" then
+    return true
+  end
+  local me = (TP.ShortName and TP.ShortName(TP.PlayerKey()) or ""):lower()
+  if me == "" then
+    return false
+  end
+  for name in string.gmatch(raw, "[^,]+") do
+    name = name:gsub("^%s+", ""):gsub("%s+$", ""):lower()
+    if name ~= "" and name == me then
+      return true
+    end
+  end
+  return false
 end
 
 function TP.Officers.RoleLabel()
   if TP.IsLeader() then
     return "Guild Leader"
   end
-  if TP.IsOfficer() then
+  -- Badge matches Lead access (not merely CanEditOfficerNote)
+  if TP.CanManagePact and TP.CanManagePact() then
     return "Officer"
   end
   return "Member"
+end
+
+function TP.Officers.LeadAccessList()
+  local profile = (TP.Profile and TP.Profile.Get and TP.Profile.Get()) or PactboardProfile or {}
+  local raw = tostring(profile.leadAccess or "")
+  if raw:gsub("%s+", "") == "" then
+    return {}
+  end
+  local out = {}
+  for name in string.gmatch(raw, "[^,]+") do
+    name = name:gsub("^%s+", ""):gsub("%s+$", "")
+    if name ~= "" then
+      table.insert(out, name)
+    end
+  end
+  return out
 end
 
 function TP.Officers.SetDiscord(url)

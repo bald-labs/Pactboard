@@ -2,7 +2,7 @@ Pactboard = Pactboard or {}
 local TP = Pactboard
 
 TP.ADDON_NAME = "Pactboard"
-TP.VERSION = "3.7.0"
+TP.VERSION = "3.7.1"
 
 BINDING_HEADER_PACTBOARD = "Pactboard"
 BINDING_NAME_PACTBOARD_TOGGLE = "Toggle Pactboard"
@@ -614,6 +614,14 @@ local function handleSlash(msg)
     )
     return
   end
+  if cmd == "manual" or cmd == "guide" then
+    TP.Print("|cffffd100Pactboard manual|r (also Pactboard/MANUAL.md)")
+    TP.Print("Members: /pact → Atlas (alts + specialty) → Craft/Trade → Discord → /pact verify → /pact verified")
+    TP.Print("Ranks: Hireling → Sworn Blade (Discord) → Sellsword ~30d → Mercenary ~60d → higher = officers")
+    TP.Print("Officers: Lead → set Lead access names · Import guild ranks · Discord→Sworn Blade promote")
+    TP.Print("More: /pact help · Settings · Lead")
+    return
+  end
   if cmd == "help" then
     TP.Print("/pact · /pact welcome|atlas|craft|trade|week|settings|lead|discord")
     TP.Print("/pact who Name · /pact find Specialty · /pact bonus Name 5 · /pact promote Name")
@@ -621,7 +629,7 @@ local function handleSlash(msg)
     TP.Print("/pact unlink Main Alt · /pact tenure Name [daysAgo]")
     TP.Print("/pact export [n|copy] · /pact copy · /pact digest · /pact bump · /pact sync · /pact purge")
     TP.Print("/pact bridge [test|webhook-url] · /pact flush — Discord companion")
-    TP.Print("/pact version · With Pactboard open: keys 1–7 switch tabs")
+    TP.Print("/pact manual · /pact version · keys 1–7 switch tabs")
     return
   end
   TP.Print("Unknown. Try /pact help")

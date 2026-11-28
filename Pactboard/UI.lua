@@ -780,11 +780,26 @@ local function addCard(opts)
   bump(h + 6)
 end
 
+-- Preserve scroll across roster/comm refreshes; only reset on tab change.
+local savedScroll = 0
+local pendingScrollReset = false
+
 local function finish()
   scrollChild:SetHeight(math.max(480, -y() + 20))
-  if scroll then
-    scroll:SetVerticalScroll(0)
+  if not scroll then
+    return
   end
+  if pendingScrollReset then
+    scroll:SetVerticalScroll(0)
+    savedScroll = 0
+    pendingScrollReset = false
+    return
+  end
+  local viewH = scroll:GetHeight() or 0
+  local contentH = scrollChild:GetHeight() or 0
+  local maxScroll = math.max(0, contentH - viewH)
+  local want = math.max(0, math.min(savedScroll or 0, maxScroll))
+  scroll:SetVerticalScroll(want)
 end
 
 local function profile()
@@ -1287,7 +1302,8 @@ local function renderWelcome()
       if item.done then
         doneN = doneN + 1
       end
-      local mark = item.done and "|cff55d46a✓|r" or "|cff888888○|r"
+      -- ASCII only — Forever often blanks Unicode glyphs into [] boxes
+      local mark = item.done and "|cff55d46a[x]|r" or "|cff888888[ ]|r"
       addText("  " .. mark .. "  " .. item.label, "GameFontHighlightSmall", item.done and GOOD or CREAM)
     end
     bump(2)
@@ -1546,11 +1562,17 @@ local function renderSettings()
   addText("About", "GameFontNormal", GOLD)
   addCard({
     title = "Pactboard v" .. tostring(TP.VERSION or "?"),
-    body = "WoW Forever · Interface 16001\n/pact version · /pact help · keys 1–7 · Key Bindings menu",
+    body = "WoW Forever · Interface 16001\n/pact manual · /pact help · keys 1–7\nFull write-up: Pactboard/MANUAL.md in the zip",
     badge = "LIVE",
     badgeColor = GOOD,
+    btn = "Manual",
+    onClick = function()
+      if SlashCmdList and SlashCmdList.PACTBOARD then
+        SlashCmdList.PACTBOARD("manual")
+      end
+    end,
   })
-  addText("/pact settings  ·  keys 1–7 switch tabs  ·  Key Bindings menu", "GameFontDisableSmall", MUTED)
+  addText("/pact manual  ·  /pact settings  ·  keys 1–7", "GameFontDisableSmall", MUTED)
   finish()
 end
 
@@ -2656,6 +2678,13 @@ local function renderLead()
     "GameFontDisableSmall",
     MUTED
   )
+  field("Lead access (names)", "leadAccess", 380)
+  addText(
+    "Comma-separated short names for the Lead tab (Guild Leader always). Empty = all game officers.",
+    "GameFontDisableSmall",
+    MUTED
+  )
+  addText("Example: Bald,Nist", "GameFontDisableSmall", MUTED)
   field("Craft policy", "craftPolicy", 380)
   field("Trade policy", "tradePolicy", 380)
 
@@ -3194,6 +3223,8 @@ local function setTab(tab)
     tab = "welcome"
   end
   activeTab = tab
+  pendingScrollReset = true
+  savedScroll = 0
   if TP.EnsureDB then
     TP.EnsureDB()
     if TP.db and TP.db.settings then
@@ -3209,6 +3240,9 @@ end
 function TP.UI.Refresh()
   if not frame or not frame:IsShown() then
     return
+  end
+  if scroll and scroll.GetVerticalScroll then
+    savedScroll = scroll:GetVerticalScroll() or 0
   end
   paintHeader()
   if activeTab and renderers[activeTab] then
@@ -3485,6 +3519,11 @@ function TP.UI.Init()
     scroll = CreateFrame("ScrollFrame", "PactboardScroll", panel, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 4, -4)
     scroll:SetPoint("BOTTOMRIGHT", -26, 4)
+    if scroll.HookScript then
+      scroll:HookScript("OnVerticalScroll", function(_, offset)
+        savedScroll = offset or 0
+      end)
+    end
 
     scrollChild = CreateFrame("Frame", nil, scroll)
     scrollChild:SetSize(600, 1400)
