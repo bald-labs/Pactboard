@@ -2,7 +2,7 @@ Pactboard = Pactboard or {}
 local TP = Pactboard
 
 TP.ADDON_NAME = "Pactboard"
-TP.VERSION = "3.16.1"
+TP.VERSION = "3.17.0"
 
 BINDING_HEADER_PACTBOARD = "Pactboard"
 BINDING_NAME_PACTBOARD_TOGGLE = "Toggle Pactboard"
@@ -128,10 +128,21 @@ function TP.ShortName(playerKey)
   if s ~= "" and not s:find(" ", 1, true) and s:find("-", 1, true) then
     s = s:gsub("%-", " ")
   end
+  -- Trailing hyphens are never part of a character name ("Bald Templar-").
+  s = s:gsub("%-+$", ""):gsub("%s+$", "")
   if s == "" then
     return "?"
   end
   return s
+end
+
+--- Folded compare key: lower, collapse spaces/hyphens. Merges "Bald Templar" / "Bald-Templar" / "Bald Templar-".
+function TP.FoldName(playerKey)
+  local short = TP.ShortName(playerKey)
+  if not short or short == "?" then
+    return ""
+  end
+  return short:lower():gsub("[%s%-_]+", " "):gsub("^%s+", ""):gsub("%s+$", "")
 end
 
 --- Single-token form for Discord !pact lines (spaces -> hyphens).
@@ -177,6 +188,11 @@ function TP.NormalizeKey(input)
     return nil
   end
   input = trim(input)
+  -- Drop trailing hyphens so "Bald Templar-" is not treated as Name-Realm.
+  input = input:gsub("%-+$", ""):gsub("%s+$", "")
+  if input == "" then
+    return nil
+  end
   if not input:find("-") then
     local realm = realmName()
     if realm and realm ~= "" then

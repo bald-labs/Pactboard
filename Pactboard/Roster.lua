@@ -44,7 +44,7 @@ local function normalizeName(name)
 end
 
 local function fullKey(name)
-  name = tostring(name or "")
+  name = tostring(name or ""):gsub("%-+$", ""):gsub("%s+$", "")
   if name == "" then
     return nil
   end
@@ -180,6 +180,12 @@ local function rebuildCache()
     if row and row.key and not byKey[row.key] then
       byKey[row.key] = row
       byShort[row.short:lower()] = row
+      if TP.FoldName then
+        local fold = TP.FoldName(row.key)
+        if fold ~= "" then
+          byShort[fold] = row
+        end
+      end
       table.insert(out, row)
       if TP.Members and TP.Members.IngestRosterRow then
         TP.Members.IngestRosterRow(row)
@@ -192,25 +198,16 @@ local function rebuildCache()
       TP.db.membersBootstrapped = true
     end
   end
-  -- Player is always online to themselves even if roster lag says otherwise
+  -- Player is always online to themselves even if roster lag says otherwise.
+  -- Only inject when already on the guild roster - never invent unguilded alts
+  -- (that made "Bald Magus" look tracked/online before /ginvite).
   local me = TP.PlayerKey and TP.PlayerKey()
   if me then
     local short = normalizeName(me)
-    local row = byKey[me] or byShort[short:lower()]
+    local fold = (TP.FoldName and TP.FoldName(me) or short:lower())
+    local row = byKey[me] or byShort[short:lower()] or byShort[fold]
     if row then
       row.online = true
-    else
-      row = {
-        key = me,
-        short = short,
-        label = short,
-        online = true,
-        level = UnitLevel and UnitLevel("player") or 0,
-        class = select(2, UnitClass("player")),
-      }
-      byKey[me] = row
-      byShort[short:lower()] = row
-      table.insert(out, row)
     end
   end
   table.sort(out, function(a, b)
@@ -356,6 +353,11 @@ function TP.Roster.Members(opts)
     end
   end
   return out
+end
+
+--- Alias used by Lead tenure UI and older call sites.
+function TP.Roster.List(opts)
+  return TP.Roster.Members(opts)
 end
 
 function TP.Roster.Lookup(playerKey)

@@ -44,6 +44,8 @@ local filters = {
   groupsMode = "all",
   recruitQuery = "",
   tenureQuery = "",
+  tenurePage = 1,
+  weekPage = 1,
 }
 local itemLinkTarget -- edit box waiting for shift-click item
 local toastFrame
@@ -445,6 +447,7 @@ local function ensurePicker()
   end)
   picker.search:SetScript("OnTextChanged", function(self, user)
     if user and picker.rebuild then
+      picker.page = 1
       picker.rebuild()
     end
   end)
@@ -485,6 +488,7 @@ local function openPicker(anchor, title, options, onSelect)
   p.options = options or {}
   p.search:SetText("")
   p.search:ClearFocus()
+  p.page = 1
 
   function p.rebuild()
     local q = (p.search:GetText() or ""):lower()
@@ -493,44 +497,25 @@ local function openPicker(anchor, title, options, onSelect)
     end
     local yOff = -2
     local shown = 0
-    local maxShow = 12
-    local matched = 0
+    local maxShow = 10
+    local matched = {}
     for _, opt in ipairs(p.options) do
       local label = tostring(opt.label or "")
       -- strip color codes for search / button text stability
       local plain = label:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
       if q == "" or plain:lower():find(q, 1, true) then
-        matched = matched + 1
-        if shown < maxShow then
-          shown = shown + 1
-          local b = p.buttons[shown]
-          if not b then
-            b = makeBtn(p.child)
-            b:SetSize(220, 22)
-            p.buttons[shown] = b
-          end
-          b:ClearAllPoints()
-          b:SetPoint("TOPLEFT", p.child, "TOPLEFT", 2, yOff)
-          b:SetText(plain:sub(1, 40))
-          b:EnableMouse(true)
-          if b.RegisterForClicks then
-            b:RegisterForClicks("AnyUp")
-          end
-          local value = opt.value
-          local lab = label
-          b:SetScript("OnClick", function()
-            local cb = p.onSelect
-            closePicker()
-            if cb then
-              cb(value, lab)
-            end
-          end)
-          b:Show()
-          yOff = yOff - 24
-        end
+        table.insert(matched, { value = opt.value, label = label, plain = plain })
       end
     end
-    if matched > maxShow then
+    p.page = math.max(1, tonumber(p.page) or 1)
+    local pageCount = math.max(1, math.ceil(#matched / maxShow))
+    if p.page > pageCount then
+      p.page = pageCount
+    end
+    local startIdx = (p.page - 1) * maxShow + 1
+    local endIdx = math.min(#matched, p.page * maxShow)
+    for i = startIdx, endIdx do
+      local opt = matched[i]
       shown = shown + 1
       local b = p.buttons[shown]
       if not b then
@@ -540,11 +525,65 @@ local function openPicker(anchor, title, options, onSelect)
       end
       b:ClearAllPoints()
       b:SetPoint("TOPLEFT", p.child, "TOPLEFT", 2, yOff)
-      b:SetText(string.format("... +%d more - type to search", matched - maxShow))
+      b:SetText(opt.plain:sub(1, 40))
+      b:EnableMouse(true)
+      if b.RegisterForClicks then
+        b:RegisterForClicks("AnyUp")
+      end
+      local value = opt.value
+      local lab = opt.label
       b:SetScript("OnClick", function()
-        p.search:SetFocus()
+        local cb = p.onSelect
+        closePicker()
+        if cb then
+          cb(value, lab)
+        end
       end)
       b:Show()
+      yOff = yOff - 24
+    end
+    if pageCount > 1 then
+      shown = shown + 1
+      local prevB = p.buttons[shown]
+      if not prevB then
+        prevB = makeBtn(p.child)
+        prevB:SetSize(100, 22)
+        p.buttons[shown] = prevB
+      end
+      prevB:ClearAllPoints()
+      prevB:SetPoint("TOPLEFT", p.child, "TOPLEFT", 2, yOff)
+      prevB:SetWidth(100)
+      prevB:SetText(p.page > 1 and "Prev page" or ("Pg " .. p.page))
+      prevB:EnableMouse(true)
+      prevB:SetScript("OnClick", function()
+        if p.page > 1 then
+          p.page = p.page - 1
+          p.rebuild()
+        end
+      end)
+      prevB:Show()
+
+      shown = shown + 1
+      local nextB = p.buttons[shown]
+      if not nextB then
+        nextB = makeBtn(p.child)
+        nextB:SetSize(110, 22)
+        p.buttons[shown] = nextB
+      end
+      nextB:ClearAllPoints()
+      nextB:SetPoint("LEFT", prevB, "RIGHT", 6, 0)
+      nextB:SetWidth(110)
+      nextB:SetText(
+        p.page < pageCount and ("Next " .. p.page .. "/" .. pageCount) or (p.page .. "/" .. pageCount)
+      )
+      nextB:EnableMouse(true)
+      nextB:SetScript("OnClick", function()
+        if p.page < pageCount then
+          p.page = p.page + 1
+          p.rebuild()
+        end
+      end)
+      nextB:Show()
       yOff = yOff - 24
     end
     if shown == 0 then
@@ -562,7 +601,7 @@ local function openPicker(anchor, title, options, onSelect)
       yOff = -26
       shown = 1
     end
-    p:SetHeight(math.min(360, 70 + shown * 24))
+    p:SetHeight(math.min(380, 70 + shown * 24))
     p:SetWidth(240)
   end
 
@@ -785,6 +824,42 @@ local function addButtonRow(specs)
   end
   bump(30)
   return first, prev
+end
+
+--- Prev / page label / Next for long member lists.
+local function addPager(keyPrefix, page, pageCount, onPage)
+  if pageCount <= 1 then
+    return
+  end
+  page = math.max(1, math.min(pageCount, tonumber(page) or 1))
+  addButtonRow({
+    {
+      key = keyPrefix .. "Prev",
+      label = "Prev",
+      w = 64,
+      onClick = function()
+        if page > 1 and onPage then
+          onPage(page - 1)
+        end
+      end,
+    },
+    {
+      key = keyPrefix .. "Label",
+      label = string.format("Page %d/%d", page, pageCount),
+      w = 110,
+      onClick = function() end,
+    },
+    {
+      key = keyPrefix .. "Next",
+      label = "Next",
+      w = 64,
+      onClick = function()
+        if page < pageCount and onPage then
+          onPage(page + 1)
+        end
+      end,
+    },
+  })
 end
 
 local function addCard(opts)
@@ -1319,14 +1394,17 @@ end
 local function renderWelcome()
   reset()
   local p = profile()
-  addText("Welcome", "GameFontNormalLarge", GOLD)
-  addText((p.guildName or "Mercenary Pact") .. " desk - crafts, trades, alts, ranks", "GameFontHighlight", CREAM)
+  local guild = p.guildName or "Mercenary Pact"
+  addText(guild, "GameFontNormalLarge", GOLD)
+  addText("Guild desk - boards, alts, ranks, and Discord in one place.", "GameFontHighlight", CREAM)
   addRule()
 
   if not IsInGuild or not IsInGuild() then
     addCard({
       title = "Not in a guild",
-      body = "Join Mercenary Pact to sync Atlas, crafts, and trades with other Pactboard users.",
+      body = "Join "
+        .. guild
+        .. " to sync Atlas, crafts, and trades with other Pactboard users.\nAsk in Discord: !pact invite YourName",
       badge = "!",
       badgeColor = WARN,
     })
@@ -1336,10 +1414,31 @@ local function renderWelcome()
   local pendingAlts = #(TP.Atlas.PendingForMe() or {})
   local openAltInv = TP.AltInvite and TP.AltInvite.OpenCount and TP.AltInvite.OpenCount() or 0
   local onlineLine = ""
+  local on, total = 0, 0
   if TP.Roster and TP.Roster.OnlineCount then
-    local on, total = TP.Roster.OnlineCount()
+    on, total = TP.Roster.OnlineCount()
     if total > 0 then
       onlineLine = string.format(" - %d/%d online", on, total)
+    end
+  end
+  local me = TP.PlayerKey and TP.PlayerKey()
+  local person = me and TP.PersonKeyForPlayer and TP.PersonKeyForPlayer(me) or me
+  local weekPts = (TP.db and TP.db.week and TP.db.week.scores and person and TP.db.week.scores[person]) or 0
+  local life = (TP.DB and TP.DB.GetContribution and person and TP.DB.GetContribution(person)) or 0
+  local rankLine = ""
+  if TP.Ranks and TP.Ranks.Progress and person then
+    local prog = TP.Ranks.Progress(person)
+    if prog and prog.current then
+      rankLine = "Rank: " .. (prog.current.name or "?")
+      if prog.next then
+        rankLine = rankLine
+          .. string.format(
+            " -> %s (%dd / %d life)",
+            prog.next.name or "?",
+            prog.next.minDays or 0,
+            prog.next.minLifetime or 0
+          )
+      end
     end
   end
   local deskBadge = (g.myClaimed > 0 and "ACTION")
@@ -1363,15 +1462,18 @@ local function renderWelcome()
     table.insert(extraBits, g.staleN .. " stale")
   end
   addCard({
-    title = "Board",
+    title = "Board right now",
     body = string.format(
-      "%d crafts - %d trades open%s\nYours: %d crafts - %d trades - %d claims%s",
+      "%d crafts - %d trades open%s\nYours: %d crafts - %d trades - %d claims\nWeek %d pts - lifetime %d%s%s",
       g.openC,
       g.openT,
       onlineLine,
       g.myOpen,
       g.myTrades,
       g.myClaimed,
+      weekPts,
+      life,
+      rankLine ~= "" and ("\n" .. rankLine) or "",
       #extraBits > 0 and ("\n" .. table.concat(extraBits, " - ")) or ""
     ),
     badge = deskBadge,
@@ -1386,28 +1488,81 @@ local function renderWelcome()
         TP.UI.ShowTab("craft")
       end
     end,
-    btn2 = (pendingAlts > 0 or openAltInv > 0) and "Atlas" or (g.staleN > 0 and "Stale" or nil),
+    btn2 = (pendingAlts > 0 or openAltInv > 0) and "Atlas" or (g.staleN > 0 and "Stale" or "Week"),
     onClick2 = (pendingAlts > 0 or openAltInv > 0) and function()
       TP.UI.ShowTab("atlas")
     end or (g.staleN > 0 and function()
       filters.craft = "stale"
       TP.UI.ShowTab("craft")
-    end or nil),
+    end or function()
+      TP.UI.ShowTab("week")
+    end),
   })
 
+  addSection("Getting started")
+  local status = (TP.Welcome and TP.Welcome.StatusItems and TP.Welcome.StatusItems()) or {}
+  local doneN, totalN = 0, #status
+  local statusLines = {}
+  local nextAction = nil
+  for _, item in ipairs(status) do
+    if item.done then
+      doneN = doneN + 1
+    elseif not nextAction then
+      nextAction = item
+    end
+    table.insert(statusLines, (item.done and "OK - " or "- ") .. (item.label or "?"))
+  end
+  if #statusLines > 0 then
+    addCard({
+      title = string.format("Your checklist - %d/%d", doneN, totalN),
+      body = table.concat(statusLines, "\n"),
+      badge = doneN >= totalN and "DONE" or "GO",
+      badgeColor = doneN >= totalN and GOOD or WARN,
+      btn = nextAction and (nextAction.action == "discord" and "Discord" or (nextAction.action == "atlas" and "Atlas" or "Next"))
+        or "Atlas",
+      onClick = function()
+        if nextAction and nextAction.action == "discord" and TP.OpenDiscord then
+          TP.OpenDiscord()
+        elseif nextAction and nextAction.id == "verify" and TP.Discord and TP.Discord.StartVerify then
+          TP.Discord.StartVerify()
+        elseif nextAction and nextAction.action == "atlas" then
+          TP.UI.ShowTab("atlas")
+        elseif nextAction and nextAction.id == "week" then
+          TP.UI.ShowTab("week")
+        else
+          TP.UI.ShowTab("atlas")
+        end
+      end,
+      btn2 = "Manual",
+      onClick2 = function()
+        TP.UI.ShowTab("manual")
+      end,
+    })
+  end
+
+  local pages = (TP.Welcome and TP.Welcome.Pages and TP.Welcome.Pages()) or {}
+  for _, page in ipairs(pages) do
+    addCard({
+      title = page.title or "Tip",
+      body = page.body or "",
+      badge = "TIP",
+      badgeColor = MUTED,
+    })
+  end
+
   if TP.Doctor and TP.Doctor.LiveSteps then
-    local steps, complete, total = TP.Doctor.LiveSteps()
-    if complete < total then
+    local steps, complete, totalSteps = TP.Doctor.LiveSteps()
+    if complete < totalSteps then
       local lines = {}
       local nextTab = nil
       for _, s in ipairs(steps) do
-        table.insert(lines, (s.done and "OK - " or " - -  ") .. s.label)
+        table.insert(lines, (s.done and "OK - " or "- ") .. s.label)
         if not s.done and not nextTab then
           nextTab = s.tab
         end
       end
       addCard({
-        title = string.format("Live guild pass - %d/%d", complete, total),
+        title = string.format("Live guild pass - %d/%d", complete, totalSteps),
         body = table.concat(lines, "\n"),
         badge = "TRY",
         badgeColor = WARN,
@@ -1429,6 +1584,50 @@ local function renderWelcome()
       })
     end
   end
+
+  addSection("Jump to")
+  addButtonRow({
+    {
+      key = "welcomeJumpCraft",
+      label = "Craft",
+      w = 72,
+      onClick = function()
+        TP.UI.ShowTab("craft")
+      end,
+    },
+    {
+      key = "welcomeJumpTrade",
+      label = "Trade",
+      w = 72,
+      onClick = function()
+        TP.UI.ShowTab("trade")
+      end,
+    },
+    {
+      key = "welcomeJumpAtlas",
+      label = "Atlas",
+      w = 72,
+      onClick = function()
+        TP.UI.ShowTab("atlas")
+      end,
+    },
+    {
+      key = "welcomeJumpGroups",
+      label = "Groups",
+      w = 80,
+      onClick = function()
+        TP.UI.ShowTab("groups")
+      end,
+    },
+    {
+      key = "welcomeJumpWeek",
+      label = "Week",
+      w = 72,
+      onClick = function()
+        TP.UI.ShowTab("week")
+      end,
+    },
+  })
 
   local vStatus = TP.Discord and TP.Discord.VerifyStatus and select(1, TP.Discord.VerifyStatus()) or "none"
   local welcomeBtns = {
@@ -1504,7 +1703,7 @@ local function renderWelcome()
     addButtonRow(officerBtns)
   end
 
-  addText("Full checklist and guides live in Manual (/pact manual).", "GameFontDisableSmall", MUTED)
+  addText("Deeper guides live in Manual (/pact manual).", "GameFontDisableSmall", MUTED)
 
   TP.Welcome.MarkSeen()
   finish()
@@ -3445,12 +3644,19 @@ local function renderWeek()
   if #scores == 0 then
     addText("Finish a craft or trade to appear here.", "GameFontDisableSmall", MUTED)
   else
-    local rank = 0
-    for _, row in ipairs(scores) do
-      rank = rank + 1
-      if rank > 10 then
-        break
-      end
+    local pageSize = 8
+    local pageCount = math.max(1, math.ceil(#scores / pageSize))
+    local page = math.max(1, math.min(pageCount, tonumber(filters.weekPage) or 1))
+    filters.weekPage = page
+    addPager("weekStand", page, pageCount, function(newPage)
+      filters.weekPage = newPage
+      TP.UI.Refresh()
+    end)
+    local startIdx = (page - 1) * pageSize + 1
+    local endIdx = math.min(#scores, page * pageSize)
+    for i = startIdx, endIdx do
+      local row = scores[i]
+      local rank = i
       local isOn = false
       if TP.Roster and TP.Roster.MapOnline then
         isOn = TP.Roster.MapOnline(onlineMap, row.person)
@@ -4063,7 +4269,7 @@ local function renderLead()
 
   addSection("Tenure (days in guild)")
   addText(
-    "Auto-tracks from first roster sighting. Tap Set on a member to fix days (7 / 30 / 60 / custom).",
+    "Current guild roster only. Auto-tracks from first sighting - Set / 30d / 60d to fix days.",
     "GameFontDisableSmall",
     MUTED
   )
@@ -4077,6 +4283,7 @@ local function renderLead()
     tenSearch.edit:SetScript("OnTextChanged", function(self, user)
       if user then
         filters.tenureQuery = self:GetText() or ""
+        filters.tenurePage = 1
         scheduleSearchRefresh()
       end
     end)
@@ -4091,43 +4298,63 @@ local function renderLead()
       if not key then
         return
       end
-      local short = (TP.ShortName(key) or ""):lower()
-      if short == "" or short == "?" or seen[short] then
+      local fold = (TP.FoldName and TP.FoldName(key)) or ((TP.ShortName(key) or ""):lower())
+      if fold == "" or fold == "?" or seen[fold] then
         return
       end
-      seen[short] = true
-      if q ~= "" and not short:find(q, 1, true) then
+      seen[fold] = true
+      local short = (TP.ShortName(key) or ""):lower()
+      if q ~= "" and not short:find(q, 1, true) and not fold:find(q, 1, true) then
         return
       end
       table.insert(people, key)
     end
-    if TP.Roster and TP.Roster.List then
-      for _, row in ipairs(TP.Roster.List() or {}) do
+    -- Roster only - never list unguilded alts / Discord invite names / ghost keys
+    if TP.Roster and TP.Roster.Members then
+      for _, row in ipairs(TP.Roster.Members() or {}) do
         consider(row.key or row.name)
       end
-    end
-    if TP.db and TP.db.members then
-      for key in pairs(TP.db.members) do
-        consider(key)
+    elseif TP.Roster and TP.Roster.List then
+      for _, row in ipairs(TP.Roster.List() or {}) do
+        consider(row.key or row.name)
       end
     end
     table.sort(people, function(a, b)
       return (TP.Members.TenureDays(a) or 0) > (TP.Members.TenureDays(b) or 0)
     end)
+    local pageSize = 8
+    local pageCount = math.max(1, math.ceil(#people / pageSize))
+    local page = math.max(1, math.min(pageCount, tonumber(filters.tenurePage) or 1))
+    filters.tenurePage = page
+    local startIdx = (page - 1) * pageSize + 1
+    local endIdx = math.min(#people, page * pageSize)
+    addText(
+      string.format("%d members%s", #people, q ~= "" and (" matching \"" .. q .. "\"") or ""),
+      "GameFontDisableSmall",
+      MUTED
+    )
+    addPager("tenure", page, pageCount, function(newPage)
+      filters.tenurePage = newPage
+      TP.UI.Refresh()
+    end)
     local shown = 0
-    for _, key in ipairs(people) do
-      if shown >= 40 then
-        addText("... type to search for more members", "GameFontDisableSmall", MUTED)
-        break
-      end
+    for i = startIdx, endIdx do
+      local key = people[i]
       shown = shown + 1
       local days = TP.Members.TenureDays(key) or 0
-      local offline = TP.Members.FormatOffline and TP.Members.FormatOffline(key) or ""
+      local rosterOn = TP.Roster and TP.Roster.IsOnline and TP.Roster.IsOnline(key)
+      local offline = rosterOn and "online"
+        or (TP.Members.FormatOffline and TP.Members.FormatOffline(key) or "offline")
       local who = key
+      local rankName = ""
+      if TP.Roster and TP.Roster.GuildRank then
+        rankName = TP.Roster.GuildRank(key) or ""
+      end
       addCard({
         title = TP.ShortName(key),
         body = (TP.Members.FormatTenure(key) or (days .. "d"))
-          .. (offline ~= "" and (" - " .. offline) or ""),
+          .. (offline ~= "" and (" - " .. offline) or "")
+          .. (rankName ~= "" and (" - " .. rankName) or ""),
         badge = days .. "d",
         badgeColor = days >= 60 and GOOD or (days >= 30 and GOLD or MUTED),
         btn = "Set",
@@ -4147,7 +4374,12 @@ local function renderLead()
       })
     end
     if shown == 0 then
-      addText("No members match.", "GameFontDisableSmall", MUTED)
+      addText("No guild members match. Try clearing search.", "GameFontDisableSmall", MUTED)
+    elseif pageCount > 1 then
+      addPager("tenureBot", page, pageCount, function(newPage)
+        filters.tenurePage = newPage
+        TP.UI.Refresh()
+      end)
     end
   end
   bump(8)

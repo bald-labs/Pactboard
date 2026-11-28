@@ -463,7 +463,7 @@ function TP.Atlas.DedupePersons()
   local remove = {}
   for key, data in pairs(persons) do
     local main = data.main or key
-    local short = (TP.ShortName(main) or ""):lower()
+    local short = (TP.FoldName and TP.FoldName(main)) or ((TP.ShortName(main) or ""):lower())
     if short == "" or short == "?" then
       -- skip
     elseif not byShort[short] then

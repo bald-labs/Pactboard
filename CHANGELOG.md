@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.17.0
+- Fix duplicate roster names (`Bald Templar-` vs `Bald Templar`) via FoldName + member key merge
+- Tenure list is current guild roster only (no unguilded / invite ghosts like Magus)
+- Member lists paginate: Lead tenure, Week standings, roster pickers (Prev / Next)
+- Welcome: checklist, rank path tips, jump buttons, week/life on the desk card
+
 ## 3.16.2
 - Companion: auto-find `#mercenary-pactboard` (and `#get-verified`) by name for `!pact invite` — no need to hardcode `inviteChannelId`
 - Fix UI crash: `attempt to index local 'w' (a number value)` when switching tabs (chrome `_secRuleI` counter)

@@ -15,23 +15,84 @@ local function ensure()
   return TP.db.members
 end
 
+local function foldOf(playerKey)
+  if TP.FoldName then
+    return TP.FoldName(playerKey)
+  end
+  return ((TP.ShortName(playerKey) or ""):lower():gsub("[%s%-_]+", " "))
+end
+
 local function rowFor(playerKey)
   playerKey = TP.NormalizeKey(playerKey) or playerKey
   if not playerKey then
     return nil, nil
   end
   local members = ensure()
-  -- Reuse existing row with the same short name (avoids Bald + Bald-Realm duplicates)
-  local short = (TP.ShortName(playerKey) or ""):lower()
-  if short ~= "" and short ~= "?" then
+  -- Reuse existing row with the same folded name (Bald Templar / Bald Templar- / Bald-Templar)
+  local fold = foldOf(playerKey)
+  if fold ~= "" and fold ~= "?" then
     for k, r in pairs(members) do
-      if (TP.ShortName(k) or ""):lower() == short then
+      if foldOf(k) == fold then
         return r, k
       end
     end
   end
   members[playerKey] = members[playerKey] or {}
   return members[playerKey], playerKey
+end
+
+local function mergeMemberRows(keep, drop)
+  if not keep or not drop or keep == drop then
+    return
+  end
+  for field, val in pairs(drop) do
+    if keep[field] == nil then
+      keep[field] = val
+    elseif field == "firstSeen" or field == "joinedAt" then
+      local a, b = tonumber(keep[field]), tonumber(val)
+      if b and (not a or b < a) then
+        keep[field] = b
+      end
+    elseif field == "lastOnlineAt" then
+      local a, b = tonumber(keep[field]), tonumber(val)
+      if b and (not a or b > a) then
+        keep[field] = b
+      end
+    end
+  end
+end
+
+--- One-shot: merge "Bald Templar-" into "Bald Templar-Realm" style keys.
+function TP.Members.DedupeKeys()
+  local members = ensure()
+  local byFold = {}
+  local remove = {}
+  for key, row in pairs(members) do
+    local fold = foldOf(key)
+    if fold == "" or fold == "?" then
+      -- skip
+    elseif not byFold[fold] then
+      byFold[fold] = key
+    else
+      local keepKey = byFold[fold]
+      local keep = members[keepKey]
+      mergeMemberRows(keep, row)
+      -- Prefer the key without a trailing hyphen / with a real realm suffix
+      local preferNew = key:find("-", 1, true) and not key:match("%-$")
+        and (not keepKey:find("-", 1, true) or keepKey:match("%-$"))
+      if preferNew then
+        mergeMemberRows(row, keep)
+        members[key] = row
+        remove[keepKey] = true
+        byFold[fold] = key
+      else
+        remove[key] = true
+      end
+    end
+  end
+  for key in pairs(remove) do
+    members[key] = nil
+  end
 end
 
 local function secondsFromYMDH(y, m, d, h)
@@ -640,6 +701,7 @@ function TP.Members.Init()
     return
   end
   TP._membersHooked = true
+  TP.Members.DedupeKeys()
   local f = CreateFrame("Frame")
   f:RegisterEvent("GUILD_ROSTER_UPDATE")
   f:RegisterEvent("PLAYER_ENTERING_WORLD")
@@ -651,6 +713,7 @@ function TP.Members.Init()
         if TP.Roster and TP.Roster.Request then
           TP.Roster.Request(true)
         end
+        TP.Members.DedupeKeys()
         TP.Members.RefreshFromRoster()
       end)
     end
