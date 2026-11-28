@@ -1008,8 +1008,10 @@ local function refreshTabs()
       end
     elseif id == "atlas" then
       local pending = #(TP.Atlas and TP.Atlas.PendingForMe and TP.Atlas.PendingForMe() or {})
-      if pending > 0 then
-        label = string.format("Atlas (%d)", pending)
+      local invN = TP.AltInvite and TP.AltInvite.OpenCount and TP.AltInvite.OpenCount() or 0
+      local n = pending + invN
+      if n > 0 then
+        label = string.format("Atlas (%d)", n)
       end
     end
     b:SetText(label)
@@ -1277,6 +1279,7 @@ local function renderWelcome()
 
   local g = boardGlance()
   local pendingAlts = #(TP.Atlas.PendingForMe() or {})
+  local openAltInv = TP.AltInvite and TP.AltInvite.OpenCount and TP.AltInvite.OpenCount() or 0
   local onlineLine = ""
   if TP.Roster and TP.Roster.OnlineCount then
     local on, total = TP.Roster.OnlineCount()
@@ -1286,24 +1289,35 @@ local function renderWelcome()
   end
   local deskBadge = (g.myClaimed > 0 and "ACTION")
     or (pendingAlts > 0 and "ALT")
+    or (openAltInv > 0 and "INVITE")
     or (g.myOpen + g.myTrades > 0 and "YOURS")
     or "OK"
   local deskColor = g.myClaimed > 0 and WARN
     or (pendingAlts > 0 and WARN)
+    or (openAltInv > 0 and WARN)
     or (g.myOpen + g.myTrades > 0 and GOLD)
     or GOOD
+  local extraBits = {}
+  if pendingAlts > 0 then
+    table.insert(extraBits, pendingAlts .. " alt confirm(s) waiting")
+  end
+  if openAltInv > 0 then
+    table.insert(extraBits, openAltInv .. " alt guild invite(s) needed")
+  end
+  if g.staleN > 0 then
+    table.insert(extraBits, g.staleN .. " stale")
+  end
   addCard({
     title = "Board",
     body = string.format(
-      "%d crafts · %d trades open%s\nYours: %d crafts · %d trades · %d claims%s%s",
+      "%d crafts · %d trades open%s\nYours: %d crafts · %d trades · %d claims%s",
       g.openC,
       g.openT,
       onlineLine,
       g.myOpen,
       g.myTrades,
       g.myClaimed,
-      pendingAlts > 0 and ("\n" .. pendingAlts .. " alt confirm(s) waiting") or "",
-      g.staleN > 0 and (" · " .. g.staleN .. " stale") or ""
+      #extraBits > 0 and ("\n" .. table.concat(extraBits, " · ")) or ""
     ),
     badge = deskBadge,
     badgeColor = deskColor,
@@ -1317,8 +1331,8 @@ local function renderWelcome()
         TP.UI.ShowTab("craft")
       end
     end,
-    btn2 = pendingAlts > 0 and "Atlas" or (g.staleN > 0 and "Stale" or nil),
-    onClick2 = pendingAlts > 0 and function()
+    btn2 = (pendingAlts > 0 or openAltInv > 0) and "Atlas" or (g.staleN > 0 and "Stale" or nil),
+    onClick2 = (pendingAlts > 0 or openAltInv > 0) and function()
       TP.UI.ShowTab("atlas")
     end or (g.staleN > 0 and function()
       filters.craft = "stale"
@@ -1723,6 +1737,74 @@ local function renderAtlas()
       })
     end
   end
+
+  addSection("Guild invite for alts")
+  addText(
+    "Alt not in guild yet? Request an invite — any member can click Invite (needs in-game invite rights).",
+    "GameFontDisableSmall",
+    MUTED
+  )
+  addText("Alt name · optional note", "GameFontDisableSmall", MUTED)
+  local ginvName = getEdit("ginv_name", 160)
+  ginvName:ClearAllPoints()
+  ginvName:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
+  ginvName:Show()
+  local ginvNote = getEdit("ginv_note", 160)
+  ginvNote:ClearAllPoints()
+  ginvNote:SetPoint("LEFT", ginvName, "RIGHT", 8, 0)
+  ginvNote:Show()
+  local ginvGo = btn("ginv_go", "Request", 90)
+  ginvGo:ClearAllPoints()
+  ginvGo:SetPoint("LEFT", ginvNote, "RIGHT", 8, 0)
+  ginvGo:SetScript("OnClick", function()
+    local name = ginvName.edit:GetText() or ""
+    local note = ginvNote.edit:GetText() or ""
+    if TP.AltInvite and TP.AltInvite.Request then
+      if TP.AltInvite.Request(name, note) then
+        ginvName.edit:SetText("")
+        ginvNote.edit:SetText("")
+      end
+    end
+  end)
+  ginvGo:Show()
+  bump(30)
+
+  local openInvites = (TP.AltInvite and TP.AltInvite.List and TP.AltInvite.List({ openOnly = true })) or {}
+  if #openInvites == 0 then
+    addText("No open invite requests.", "GameFontDisableSmall", MUTED)
+  else
+    local meKey = TP.PlayerKey()
+    for _, inv in ipairs(openInvites) do
+      local row = inv
+      local ago = TP.Util and TP.Util.RelativeTime(row.created) or ""
+      local body = "Requested by "
+        .. TP.ShortName(row.requester)
+        .. (ago ~= "" and (" · " .. ago) or "")
+      if row.note and row.note ~= "" then
+        body = body .. "\n" .. row.note
+      end
+      local isMine = meKey and (row.requester == meKey or (TP.ShortName(row.requester) or ""):lower() == (TP.ShortName(meKey) or ""):lower())
+      addCard({
+        title = tostring(row.altName),
+        body = body,
+        badge = "INVITE",
+        badgeColor = WARN,
+        tipTitle = row.altName,
+        tipBody = "Anyone with guild invite rights can Invite.\nAlt should be online to accept.",
+        btn = "Invite",
+        onClick = function()
+          if TP.AltInvite and TP.AltInvite.Fulfill then
+            TP.AltInvite.Fulfill(row.id)
+          end
+        end,
+        btn2 = (isMine or TP.IsOfficer()) and "Cancel" or nil,
+        onClick2 = (isMine or TP.IsOfficer()) and function()
+          TP.AltInvite.Cancel(row.id)
+        end or nil,
+      })
+    end
+  end
+  bump(4)
 
   addSection("Your card")
   local altPick = getPick("atlasAlt", 200, "Pick alt...")

@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.14.0
+- Atlas: **Guild invite for alts** — request an invite for an alt not yet in guild; any member can Invite (`/pact invite AltName`)
+- Open invite requests sync across the guild; Welcome/Atlas badges show the count
+
 ## 3.13.0
 - Craft/Trade: Release returns a claim to Open; Done confirms and toasts Week life points
 - Welcome: Got role finishes Discord verify without leaving the desk

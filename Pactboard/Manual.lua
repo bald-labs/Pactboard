@@ -15,7 +15,7 @@ function TP.Manual.Pages()
     },
     {
       title = "First steps",
-      body = "1) Atlas - link alts and set your craft specialty.\n2) Craft / Trade - post or claim jobs.\n3) Groups - LFM/LFG for dungeons, quests, open world.\n4) Join Discord from Welcome.\n5) /pact verify -> paste !pact Name CODE in #get-verified.\n6) Got role (or /pact verified) when Discord grants Mercenary Pact.",
+      body = "1) Atlas - link alts and set your craft specialty.\n2) Need an alt invited to the guild? Atlas → Guild invite for alts (or /pact invite AltName) — anyone can Invite.\n3) Craft / Trade - post or claim jobs.\n4) Groups - LFM/LFG.\n5) Join Discord from Welcome.\n6) /pact verify → paste in #get-verified → Got role.",
     },
     {
       title = "Groups",

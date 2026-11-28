@@ -2,7 +2,7 @@ Pactboard = Pactboard or {}
 local TP = Pactboard
 
 TP.ADDON_NAME = "Pactboard"
-TP.VERSION = "3.13.0"
+TP.VERSION = "3.14.0"
 
 BINDING_HEADER_PACTBOARD = "Pactboard"
 BINDING_NAME_PACTBOARD_TOGGLE = "Toggle Pactboard"
@@ -302,6 +302,7 @@ function TP.EnsureDB()
   db.rankMeta = db.rankMeta or {}
   db.discordLinked = db.discordLinked or {}
   db.pendingAlts = db.pendingAlts or {}
+  db.altInvites = db.altInvites or {}
   db.liveProfile = db.liveProfile or {}
   db.attentionDismissed = db.attentionDismissed or {}
   db.attentionDismissStack = db.attentionDismissStack or {}
@@ -467,6 +468,20 @@ local function handleSlash(msg)
   if cmd == "lfgmsg" or cmd == "recruitmsg" then
     if TP.Recruit and TP.Recruit.PasteCurrent then
       TP.Recruit.PasteCurrent()
+    end
+    return
+  end
+  if cmd == "invite" or cmd == "ginvite" or cmd == "altinvite" then
+    -- /pact invite Alt Name  — request a guild invite for an alt (anyone can fulfill on Atlas)
+    if rest == "" then
+      if TP.UI and TP.UI.ShowTab then
+        TP.UI.ShowTab("atlas")
+      end
+      TP.Print("Usage: /pact invite AltName  — or open Atlas → Guild invite for alts")
+      return
+    end
+    if TP.AltInvite and TP.AltInvite.Request then
+      TP.AltInvite.Request(rest)
     end
     return
   end
@@ -829,7 +844,7 @@ local function handleSlash(msg)
   end
   if cmd == "help" then
     TP.Print("/pact · /pact welcome|atlas|craft|trade|groups|recruit|week|settings|lead|discord")
-    TP.Print("/pact groups · /pact lfg · /pact recruit · /pact doctor · /pact live · /pact undo · /pact ready")
+    TP.Print("/pact invite AltName · /pact groups · /pact recruit · /pact doctor · /pact live · /pact undo")
     TP.Print("/pact verify · /pact verified · /pact sworn Name · /pact verify Main Alt")
     TP.Print("/pact unlink Main Alt · /pact tenure Name [daysAgo] · /pact bonus Name 5")
     TP.Print("/pact export [n|copy] · /pact copy · /pact digest · /pact bump · /pact sync · /pact purge")

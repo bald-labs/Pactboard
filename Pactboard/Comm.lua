@@ -443,6 +443,28 @@ function TP.Comm.BroadcastAlert(kind, targetKey, item, actorKey)
   send(string.format("ALERT;%s;%s;%s;%s", kind or "craft", targetKey or "", enc(item), actorKey or ""))
 end
 
+function TP.Comm.BroadcastAltInvite(entry)
+  if not entry or not entry.id then
+    return
+  end
+  send(
+    string.format(
+      "ALTINV;%s;%s;%s;%s;%s;%d;%s",
+      entry.id,
+      entry.status or "open",
+      entry.requester or "",
+      enc(entry.altName),
+      enc(entry.note),
+      tonumber(entry.created) or TP.Now(),
+      entry.invitedBy or "-"
+    )
+  )
+end
+
+function TP.Comm.BroadcastAltInviteDel(id)
+  send("ALTINVDEL;" .. tostring(id))
+end
+
 function TP.Comm.BroadcastWeekReset(weekId)
   send(string.format("WEEKRESET;%s", weekId or TP.WeekId()))
 end
@@ -566,6 +588,11 @@ local function replyToSyncReq()
       table.insert(pushList, { kind = "group", row = g })
     end
   end
+  for _, inv in ipairs(TP.db.altInvites or {}) do
+    if inv.status == "open" then
+      table.insert(pushList, { kind = "altinv", row = inv })
+    end
+  end
   local maxPush = 16
   for idx, item in ipairs(pushList) do
     if idx > maxPush then
@@ -578,6 +605,8 @@ local function replyToSyncReq()
         TP.Comm.BroadcastCraft(row)
       elseif kind == "trade" then
         TP.Comm.BroadcastTrade(row)
+      elseif kind == "altinv" then
+        TP.Comm.BroadcastAltInvite(row)
       else
         TP.Comm.BroadcastGroup(row)
       end
@@ -846,6 +875,60 @@ function TP.Comm.OnAddonMessage(prefix, message, channel, sender)
   elseif kind == "PENDCLR" and a then
     if TP.db.pendingAlts then
       TP.db.pendingAlts[a] = nil
+    end
+    if TP.UI then
+      TP.UI.Refresh()
+    end
+  elseif kind == "ALTINV" and a and b then
+    local prev = TP.AltInvite and TP.AltInvite.Find and TP.AltInvite.Find(a)
+    local wasOpen = prev and prev.status == "open"
+    local entry = {
+      id = a,
+      status = b,
+      requester = c or "",
+      altName = d or "?",
+      note = e or "",
+      created = tonumber(f) or TP.Now(),
+      invitedBy = (g and g ~= "-") and g or nil,
+    }
+    if TP.AltInvite and TP.AltInvite.Upsert then
+      TP.AltInvite.Upsert(entry)
+    else
+      TP.db.altInvites = TP.db.altInvites or {}
+      local found = false
+      for i, row in ipairs(TP.db.altInvites) do
+        if row.id == a then
+          TP.db.altInvites[i] = entry
+          found = true
+          break
+        end
+      end
+      if not found then
+        table.insert(TP.db.altInvites, 1, entry)
+      end
+    end
+    if entry.status == "open" and not wasOpen then
+      TP.Print(
+        string.format(
+          "|cffffd100Alt invite:|r %s needs |cffffd100%s|r in the guild — Atlas → Invite",
+          TP.ShortName(entry.requester),
+          tostring(entry.altName)
+        )
+      )
+      if TP.UI and TP.UI.Toast then
+        TP.UI.Toast("Invite needed · " .. tostring(entry.altName), 4)
+      end
+    end
+    if TP.UI then
+      TP.UI.Refresh()
+    end
+  elseif kind == "ALTINVDEL" and a then
+    TP.db.altInvites = TP.db.altInvites or {}
+    for idx, row in ipairs(TP.db.altInvites) do
+      if row.id == a then
+        table.remove(TP.db.altInvites, idx)
+        break
+      end
     end
     if TP.UI then
       TP.UI.Refresh()
