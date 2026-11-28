@@ -1,6 +1,6 @@
 # Pactboard
 
-Guild desk for **Mercenary Pact** on **WoW Forever** (`Interface: 16001`). Version **3.7.2**.
+Guild desk for **Mercenary Pact** on **WoW Forever** (`Interface: 16001`). Version **3.7.3**.
 
 A focused in-game HQ: verified alts, craft queue, trade board, weekly contribution ranks, and officer tools — black and gold, built for Forever.
 
@@ -28,7 +28,7 @@ Build a release zip:
 
 ```bash
 ./scripts/package-pactboard.sh
-# → dist/Pactboard-3.7.2.zip
+# → dist/Pactboard-3.7.3.zip
 ```
 
 ## Features
@@ -72,7 +72,7 @@ Primary: `/pact`
 /pact who [online|Name] · /pact find Specialty
 /pact bonus Name 5 · /pact promote Name · /pact verify Main Alt
 /pact announce · /pact export [n|copy] · /pact copy · /pact digest · /pact bump
-/pact sync · /pact purge · /pact version · /pact verify · /pact verified · /pact sworn Name · /pact tenure Name [days]
+/pact sync · /pact purge · /pact version · /pact verify · /pact tenure Name [days]
 /pact bridge [test|webhook-url] · /pact flush
 /pact ranks · /pact ranks import · /pact ranks names
 ```

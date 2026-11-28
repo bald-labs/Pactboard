@@ -6,6 +6,9 @@ TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
+  ["3.7.3"] = {
+    "Fix: Welcome only opens when *you* join the guild — not when anyone else joins",
+  },
   ["3.7.2"] = {
     "Atlas shows the full guild roster (not just addon cards) · duplicate names merged",
     "Tenure auto-tracks from first roster sighting — officers get alerts at rank thresholds",

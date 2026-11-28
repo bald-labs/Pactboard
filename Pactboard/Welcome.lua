@@ -100,17 +100,29 @@ function TP.Welcome.OnSystemMessage(msg)
   if not msg then
     return
   end
-  -- Best-effort: first guild join style system messages vary by client
+  -- Only when *you* join — "X has joined the guild" must not open Welcome for everyone.
   local lower = msg:lower()
-  if lower:find("you have joined", 1, true) or lower:find("joined the guild", 1, true) then
-    TP.EnsureDB()
-    local key = TP.PlayerKey()
-    if key then
-      TP.db.settings.welcomeSeen[key] = nil
-      TP.After(3, function()
-        TP.Print("Welcome — start with |cffffff00/pact welcome|r.")
-        if TP.UI then TP.UI.ShowTab("welcome") end
-      end)
-    end
+  local selfJoin = lower:find("you have joined", 1, true)
+    or lower:find("you joined the guild", 1, true)
+    or lower:find("you are now a member", 1, true)
+  if not selfJoin then
+    return
   end
+  -- Extra guard: messages about other players usually start with a name, not "you"
+  if lower:find(" has joined", 1, true) and not lower:find("you ", 1, true) then
+    return
+  end
+  TP.EnsureDB()
+  local key = TP.PlayerKey()
+  if not key then
+    return
+  end
+  TP.db.settings.welcomeSeen = TP.db.settings.welcomeSeen or {}
+  TP.db.settings.welcomeSeen[key] = nil
+  TP.After(3, function()
+    TP.Print("Welcome — start with |cffffff00/pact welcome|r.")
+    if TP.UI then
+      TP.UI.ShowTab("welcome")
+    end
+  end)
 end
