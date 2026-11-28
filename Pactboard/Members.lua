@@ -598,7 +598,7 @@ function TP.Members.ScanThresholdAlerts()
   TP.EnsureDB()
   TP.db.rankMeta = TP.db.rankMeta or {}
   local now = TP.Now()
-  if TP._thresholdScanAt and (now - TP._thresholdScanAt) < 20 then
+  if TP._thresholdScanAt and (now - TP._thresholdScanAt) < 90 then
     return
   end
   TP._thresholdScanAt = now

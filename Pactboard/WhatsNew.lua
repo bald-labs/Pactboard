@@ -6,6 +6,9 @@ TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
+  ["3.18.2"] = {
+    "More login/logout lag fixes - presence updates stay light",
+  },
   ["3.18.1"] = {
     "Fix: much less lag when people log in or out of the guild",
   },

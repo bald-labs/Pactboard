@@ -1,5 +1,8 @@
 # Changelog
 
+## 3.18.2
+- Further cut login/logout lag: online-only roster diffs (no LastOnline scan), skip UI redraw on presence flips
+
 ## 3.18.1
 - Fix hitching when guildmates log in/out: coalesce roster rebuilds, stop GuildRoster request loops, skip duplicate member ingest, light UI updates
 

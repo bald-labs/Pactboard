@@ -4740,20 +4740,27 @@ function TP.UI.Refresh()
   end
 end
 
---- Called after coalesced roster rebuilds (login/logout). Prefer light updates
---- so the whole board is not torn down on every online flip.
-function TP.UI.OnRosterUpdated(now)
-  if not frame then
+--- Called after coalesced roster rebuilds (login/logout).
+--- presenceOnly=true means only online flags flipped - do almost nothing.
+function TP.UI.OnRosterUpdated(now, presenceOnly)
+  if not frame or not frame:IsShown() then
     return
   end
   now = now or (TP.Now and TP.Now()) or time()
-  if not frame:IsShown() then
+  if presenceOnly then
+    -- Login/logout storms: never run boardGlance / full tab redraw.
+    -- Atlas / Lead can refresh occasionally so online dots catch up.
+    if activeTab == "atlas" or activeTab == "lead" then
+      if not TP._rosterUiFullAt or (now - TP._rosterUiFullAt) >= 12 then
+        TP._rosterUiFullAt = now
+        TP.UI.Refresh()
+      end
+    end
     return
   end
-  -- Always cheap: header + tab badges
+  -- Membership changed (join/leave): light header + tab counts only
   paintHeader()
   refreshTabs()
-  -- Full tab re-render only for online-sensitive tabs, and rarely
   local needsOnline = activeTab == "atlas"
     or activeTab == "week"
     or activeTab == "lead"
@@ -4762,7 +4769,7 @@ function TP.UI.OnRosterUpdated(now)
   if not needsOnline then
     return
   end
-  if TP._rosterUiFullAt and (now - TP._rosterUiFullAt) < 8 then
+  if TP._rosterUiFullAt and (now - TP._rosterUiFullAt) < 12 then
     return
   end
   TP._rosterUiFullAt = now

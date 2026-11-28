@@ -19,11 +19,11 @@ local cache = {
   hooked = false,
 }
 
-local REQUEST_GAP = 12 -- seconds between GuildRoster() calls
-local REBUILD_COALESCE = 0.35 -- merge bursty GUILD_ROSTER_UPDATE into one rebuild
-local UI_LIGHT_GAP = 1.5 -- tab count / header only
-local UI_FULL_GAP = 8 -- full tab re-render while board is open
-local SWEEP_GAP = 30 -- Groups.Sweep during rebuilds
+local REQUEST_GAP = 15 -- seconds between GuildRoster() calls
+local REBUILD_COALESCE = 0.5 -- merge bursty GUILD_ROSTER_UPDATE into one pass
+local UI_FULL_GAP = 12 -- full tab re-render while board is open
+local SWEEP_GAP = 60 -- Groups.Sweep during rebuilds
+local FULL_REBUILD_GAP = 180 -- force a deep rebuild at most this often
 
 local function realmSuffix()
   if GetNormalizedRealmName then
@@ -145,8 +145,9 @@ local function parseRosterRow(i)
     online = true
   end
 
+  -- GetGuildRosterLastOnline is expensive - only on full rebuilds (wantOfflineSec).
   local offlineSec = nil
-  if not online and GetGuildRosterLastOnline then
+  if cache._wantOfflineSec and not online and GetGuildRosterLastOnline then
     local y, m, d, h = GetGuildRosterLastOnline(i)
     if y ~= nil then
       y, m, d, h = tonumber(y) or 0, tonumber(m) or 0, tonumber(d) or 0, tonumber(h) or 0
@@ -167,7 +168,105 @@ local function parseRosterRow(i)
   }
 end
 
-local function rebuildCache()
+--- Cheap login/logout path: flip online flags in place when the roster set is unchanged.
+--- Returns "diff" | "full" | "busy"
+local function applyPresenceDiff()
+  local n = GetNumGuildMembers and GetNumGuildMembers() or 0
+  local cached = cache.members
+  if not cached or #cached == 0 or n == 0 then
+    return "full"
+  end
+  -- Do not require n == #cached: duplicate/empty slots make those counts diverge.
+
+  local now = (TP.Now and TP.Now()) or time()
+  local changed = 0
+  local seen = {}
+  for i = 1, n do
+    local name, _, _, _, _, zone, _, _, a9, a10 = GetGuildRosterInfo(i)
+    if name and name ~= "" then
+      local key = fullKey(name)
+      local row = cache.byKey and cache.byKey[key]
+      if not row then
+        -- New/renamed key we don't have - need a full rebuild
+        return "full"
+      end
+      if seen[key] then
+        -- duplicate slot; ignore
+      else
+        seen[key] = true
+        local online = nil
+        if type(a9) == "boolean" then
+          online = a9
+        elseif type(a10) == "boolean" then
+          online = a10
+        else
+          online = coerceOnlineFlag(a9)
+          if online == nil then
+            online = coerceOnlineFlag(a10)
+          end
+        end
+        if online == nil and zoneSaysOffline(zone) then
+          online = false
+        end
+        if online == nil then
+          online = false
+        end
+        if online == true and zoneSaysOffline(zone) then
+          online = false
+        end
+        local presence = cache.presence and cache.presence[row.short:lower()]
+        if (not online) and presence and (now - presence) < 120 then
+          online = true
+        end
+        if row.online ~= online then
+          row.online = online
+          changed = changed + 1
+          if TP.Members and TP.Members.IngestRosterRow then
+            TP.Members.IngestRosterRow({
+              key = row.key,
+              short = row.short,
+              online = online,
+              level = row.level,
+              class = row.class,
+              rankName = row.rankName,
+              rankIndex = row.rankIndex,
+            })
+          end
+        end
+      end
+    end
+  end
+
+  -- Must have matched every cached member by key
+  local matched = 0
+  for _ in pairs(seen) do
+    matched = matched + 1
+  end
+  if matched ~= #cached then
+    return "full"
+  end
+
+  local me = TP.PlayerKey and TP.PlayerKey()
+  if me and cache.byKey and cache.byKey[me] then
+    cache.byKey[me].online = true
+  end
+
+  if changed > 0 then
+    table.sort(cached, function(a, b)
+      if a.online ~= b.online then
+        return a.online
+      end
+      return a.short < b.short
+    end)
+  end
+  cache.at = now
+  cache.pending = false
+  cache._lastDiffAt = now
+  cache._presenceOnly = true
+  return "diff"
+end
+
+local function rebuildCache(forceFull)
   if cache._rebuilding then
     cache._rebuildAgain = true
     return
@@ -175,6 +274,30 @@ local function rebuildCache()
   cache._rebuilding = true
   cache._rebuildAgain = false
 
+  local now = (TP.Now and TP.Now()) or time()
+  local canDiff = not forceFull
+    and cache.members
+    and #cache.members > 0
+    and cache._fullAt
+    and (now - cache._fullAt) < FULL_REBUILD_GAP
+
+  if canDiff then
+    local mode = applyPresenceDiff()
+    if mode == "diff" then
+      cache._rebuilding = false
+      if cache._rebuildAgain then
+        cache._rebuildAgain = false
+        if TP.After then
+          TP.After(REBUILD_COALESCE, function()
+            rebuildCache(false)
+          end)
+        end
+      end
+      return
+    end
+  end
+
+  cache._wantOfflineSec = true
   local out = {}
   local byKey, byShort = {}, {}
   local n = GetNumGuildMembers and GetNumGuildMembers() or 0
@@ -203,6 +326,7 @@ local function rebuildCache()
       end
     end
   end
+  cache._wantOfflineSec = false
   if TP.db then
     TP.db._rosterSeeding = nil
     if seeding or not TP.db.membersBootstrapped then
@@ -230,12 +354,13 @@ local function rebuildCache()
   cache.members = out
   cache.byKey = byKey
   cache.byShort = byShort
-  cache.at = (TP.Now and TP.Now()) or time()
+  cache.at = now
+  cache._fullAt = now
+  cache._presenceOnly = false
   cache.pending = false
   cache._rebuilding = false
 
   -- Throttle Groups.Sweep - OnlineMap must not Request GuildRoster during rebuild
-  local now = cache.at
   if TP.Groups and TP.Groups.Sweep and (not cache._sweepAt or (now - cache._sweepAt) >= SWEEP_GAP) then
     cache._sweepAt = now
     TP.Groups.Sweep()
@@ -244,9 +369,11 @@ local function rebuildCache()
   if cache._rebuildAgain then
     cache._rebuildAgain = false
     if TP.After then
-      TP.After(REBUILD_COALESCE, rebuildCache)
+      TP.After(REBUILD_COALESCE, function()
+        rebuildCache(false)
+      end)
     else
-      rebuildCache()
+      rebuildCache(false)
     end
   end
 end
@@ -254,7 +381,7 @@ end
 --- Read cache only. Never calls GuildRoster() - safe during paint / rebuild / scans.
 local function ensureCache()
   if #cache.members == 0 and not cache._rebuilding then
-    rebuildCache()
+    rebuildCache(true)
   end
 end
 
@@ -267,25 +394,19 @@ local function scheduleRebuild()
   if TP.After then
     TP.After(delay, function()
       cache._rebuildQueued = false
-      rebuildCache()
-      -- Light UI: tab badges / header. Full re-render is rare and throttled.
+      rebuildCache(false)
       local now = (TP.Now and TP.Now()) or time()
-      if TP.UI and TP.UI.OnRosterUpdated then
-        TP.UI.OnRosterUpdated(now)
-      elseif TP.UI and TP.UI.Refresh then
-        if not cache._uiAt or (now - cache._uiAt) >= UI_FULL_GAP then
-          cache._uiAt = now
-          TP.UI.Refresh()
-        end
-      end
-      if TP.Members and TP.Members.ScanThresholdAlerts then
-        -- Already self-throttled to 20s; uses cache-only Members now
+      -- Presence-only diffs: skip officer threshold scans entirely
+      if not cache._presenceOnly and TP.Members and TP.Members.ScanThresholdAlerts then
         TP.Members.ScanThresholdAlerts()
+      end
+      if TP.UI and TP.UI.OnRosterUpdated then
+        TP.UI.OnRosterUpdated(now, cache._presenceOnly and true or false)
       end
     end)
   else
     cache._rebuildQueued = false
-    rebuildCache()
+    rebuildCache(false)
   end
 end
 
