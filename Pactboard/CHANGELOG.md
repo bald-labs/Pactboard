@@ -1,5 +1,29 @@
 # Changelog
 
+## 3.8.1
+- `/pact manual` opens an in-game Manual panel (Welcome + Settings buttons too)
+- Officers get a soft `/pact ready` reminder on login when people are waiting
+
+## 3.8.0
+- Atlas: guild rank in title; Pact rank / Discord / next-rank tip on hover; you pin to top
+- Officers: alerts for new roster members and Discord links
+- `/pact ready` — Discord→Sworn Blade and contribution promote queue
+
+## 3.7.3
+- Fix: Welcome only opens when **you** join the guild
+
+## 3.7.2
+- Atlas full guild roster · auto tenure tracking · officer threshold alerts
+
+## 3.7.1
+- ASCII First Steps checklist · scroll position preserved · Lead access allowlist
+
+## 3.7.0
+- Leadership ladder (Sworn Blade / Sellsword / Mercenary) · `/pact verified` · Discord→Sworn Blade promote
+
+## 3.6.2
+- `/pact verify` is Discord character verify
+
 ## 3.6.1
 - Discord verify is guild-wide: shared secret codes (`!pact Name CODE`); one always-on companion bot; no per-player wowDir
 - Lead: Discord verify secret field (must match companion config)
