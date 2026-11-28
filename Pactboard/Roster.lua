@@ -78,7 +78,7 @@ local function coerceOnlineFlag(v)
 end
 
 --- Classic/Forever keep last zone even when offline. Never treat a real zone
---- name as proof of being online — only an explicit Offline string is useful.
+--- name as proof of being online - only an explicit Offline string is useful.
 local function zoneSaysOffline(zone)
   local z = tostring(zone or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
   return z == "offline" or z == "<offline>"
@@ -105,7 +105,7 @@ local function parseRosterRow(i)
 
   local online = nil
   -- Prefer an explicit boolean in the isOnline slot (9). Do not scan a14
-  -- (isMobile) first — a false there is not the same as roster offline.
+  -- (isMobile) first - a false there is not the same as roster offline.
   if type(a9) == "boolean" then
     online = a9
   elseif type(a10) == "boolean" and type(a9) == "number" and a9 >= 0 and a9 <= 3 then
@@ -167,7 +167,7 @@ local function rebuildCache()
   local out = {}
   local byKey, byShort = {}, {}
   local n = GetNumGuildMembers and GetNumGuildMembers() or 0
-  -- First full roster pass seeds tenure for everyone — not "newcomers".
+  -- First full roster pass seeds tenure for everyone - not "newcomers".
   if TP.EnsureDB then
     TP.EnsureDB()
   end

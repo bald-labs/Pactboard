@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.16.0
+- Strip Forever-unfriendly Unicode (arrows, em dashes, middle dots) that showed as empty squares
+- Card/chrome buttons auto-size to fit labels; roomier cards and frame
+- Lead: "Add a ladder step" renamed to **Add a new rank** with plain-English help
+- Section headers get a light gold rule; Discord-to-Sworn wording clarified
+
 ## 3.15.0
 - Alt guild invites are **Discord-first**: `!pact invite AltName` in Discord (works while on the alt)
 - Companion bot pings the guild; optional `inviteChannelId` / `invitePingRoleId`; writes Atlas board when `wowDir` is set

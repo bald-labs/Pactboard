@@ -2,7 +2,7 @@ Pactboard = Pactboard or {}
 local TP = Pactboard
 
 TP.ADDON_NAME = "Pactboard"
-TP.VERSION = "3.15.0"
+TP.VERSION = "3.16.0"
 
 BINDING_HEADER_PACTBOARD = "Pactboard"
 BINDING_NAME_PACTBOARD_TOGGLE = "Toggle Pactboard"
@@ -82,7 +82,7 @@ end
 
 --- Character name without realm. Forever allows spaces; those often appear as
 --- hyphens inside Name-Realm keys ("Bald-Templar-Realm"). Never take only the
---- first hyphen segment — that turned "Bald Templar" into "Bald" and broke invites.
+--- first hyphen segment - that turned "Bald Templar" into "Bald" and broke invites.
 function TP.ShortName(playerKey)
   if not playerKey or playerKey == "" then
     return "?"
@@ -109,7 +109,7 @@ function TP.ShortName(playerKey)
   if not stripped then
     -- Fallback only when the key clearly includes a realm:
     --   "Bald Templar-Realm" (space name + realm) or "Bald-Templar-Realm" (2+ hyphens).
-    -- Do NOT strip a single "Bald-Templar" — that is the character name on Forever.
+    -- Do NOT strip a single "Bald-Templar" - that is the character name on Forever.
     local hyphenCount = 0
     for _ in s:gmatch("-") do
       hyphenCount = hyphenCount + 1
@@ -124,7 +124,7 @@ function TP.ShortName(playerKey)
   end
   s = s:gsub("[^%w%s%-_']", "")
   s = s:gsub("^%s+", ""):gsub("%s+$", "")
-  -- Forever encodes spaces as hyphens in many Name-Realm keys — show the toon name.
+  -- Forever encodes spaces as hyphens in many Name-Realm keys - show the toon name.
   if s ~= "" and not s:find(" ", 1, true) and s:find("-", 1, true) then
     s = s:gsub("%-", " ")
   end
@@ -134,7 +134,7 @@ function TP.ShortName(playerKey)
   return s
 end
 
---- Single-token form for Discord !pact lines (spaces → hyphens).
+--- Single-token form for Discord !pact lines (spaces -> hyphens).
 function TP.DiscordName(playerKey)
   local short = TP.ShortName(playerKey)
   if not short or short == "?" then
@@ -407,7 +407,7 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     if TP.AltInvite and TP.AltInvite.IngestDiscord then
       local n = TP.AltInvite.IngestDiscord()
       if n and n > 0 then
-        TP.Print(string.format("%d Discord alt invite(s) — |cffffff00/pact atlas|r to Invite", n))
+        TP.Print(string.format("%d Discord alt invite(s) - |cffffff00/pact atlas|r to Invite", n))
       end
     end
     if TP.Welcome then
@@ -424,7 +424,7 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
         local attn = TP.Officers and TP.Officers.NeedsAttention and TP.Officers.NeedsAttention()
         local n = attn and attn.total or 0
         if n > 0 then
-          TP.Print(string.format("%d member(s) waiting - |cffffff00/pact ready|r or Lead → Needs attention", n))
+          TP.Print(string.format("%d member(s) waiting - |cffffff00/pact ready|r or Lead -> Needs attention", n))
         end
       end)
     end
@@ -479,12 +479,12 @@ local function handleSlash(msg)
     return
   end
   if cmd == "invite" or cmd == "ginvite" or cmd == "altinvite" then
-    -- /pact invite Alt Name  — request a guild invite for an alt (anyone can fulfill on Atlas)
+    -- /pact invite Alt Name  - request a guild invite for an alt (anyone can fulfill on Atlas)
     if rest == "" then
       if TP.UI and TP.UI.ShowTab then
         TP.UI.ShowTab("atlas")
       end
-      TP.Print("Usage: /pact invite AltName  — or open Atlas → Guild invite for alts")
+      TP.Print("Usage: /pact invite AltName  - or open Atlas -> Guild invite for alts")
       return
     end
     if TP.AltInvite and TP.AltInvite.Request then
@@ -529,9 +529,9 @@ local function handleSlash(msg)
       TP.Members.SetJoinedDaysAgo(trim(who), tonumber(days))
     elseif rest ~= "" then
       local key = TP.NormalizeKey(rest) or rest
-      TP.Print(string.format("%s · %s · %s", TP.ShortName(key), TP.Members.FormatTenure(key), TP.Members.FormatOffline(key)))
+      TP.Print(string.format("%s - %s - %s", TP.ShortName(key), TP.Members.FormatTenure(key), TP.Members.FormatOffline(key)))
     else
-      TP.Print("Usage: /pact tenure Name [daysAgo] · or /pact tenure Name")
+      TP.Print("Usage: /pact tenure Name [daysAgo] - or /pact tenure Name")
     end
     return
   end
@@ -603,7 +603,7 @@ local function handleSlash(msg)
       TP.Print("|cffffd100New on roster (7d, not Discord-linked)|r")
       for _, c in ipairs(newcomers) do
         n = n + 1
-        TP.Print(string.format("  · %s  ->  /pact who %s", TP.ShortName(c.personKey), TP.ShortName(c.personKey)))
+        TP.Print(string.format("  - %s  ->  /pact who %s", TP.ShortName(c.personKey), TP.ShortName(c.personKey)))
       end
     end
     local sworn = (TP.Ranks and TP.Ranks.DiscordSwornCandidates and TP.Ranks.DiscordSwornCandidates()) or {}
@@ -611,7 +611,7 @@ local function handleSlash(msg)
       TP.Print("|cffffd100Discord -> Sworn Blade|r")
       for _, c in ipairs(sworn) do
         n = n + 1
-        TP.Print(string.format("  · %s  ->  /pact sworn %s", TP.ShortName(c.personKey), TP.ShortName(c.personKey)))
+        TP.Print(string.format("  - %s  ->  /pact sworn %s", TP.ShortName(c.personKey), TP.ShortName(c.personKey)))
       end
     end
     local cands = (TP.Ranks and TP.Ranks.PromotionCandidates and TP.Ranks.PromotionCandidates()) or {}
@@ -621,7 +621,7 @@ local function handleSlash(msg)
         n = n + 1
         TP.Print(
           string.format(
-            "  · %s -> %s (%d life)  /pact promote %s",
+            "  - %s -> %s (%d life)  /pact promote %s",
             TP.ShortName(c.personKey),
             c.current and c.current.name or "?",
             c.score or 0,
@@ -631,9 +631,9 @@ local function handleSlash(msg)
       end
     end
     if n == 0 then
-      TP.Print("Nobody waiting (newcomers / Discord->Sworn / contribution promotes).")
+      TP.Print("Nobody waiting (newcomers / Discord-to-Sworn / contribution promotes).")
     else
-      TP.Print("Lead tab → Needs attention has the same list with buttons.")
+      TP.Print("Lead tab -> Needs attention has the same list with buttons.")
     end
     return
   end
@@ -655,13 +655,13 @@ local function handleSlash(msg)
       local g = TP.Ranks.GuildRankName(r.blizzardIndex)
       local flags = ""
       if (r.minDays or 0) > 0 then
-        flags = flags .. string.format(" · %dd", r.minDays)
+        flags = flags .. string.format(" - %dd", r.minDays)
       end
       if r.requireDiscord then
-        flags = flags .. " · Discord"
+        flags = flags .. " - Discord"
       end
       if r.officerOnly then
-        flags = flags .. " · officer"
+        flags = flags .. " - officer"
       end
       TP.Print(
         string.format(
@@ -673,7 +673,7 @@ local function handleSlash(msg)
         )
       )
     end
-    TP.Print("/pact ranks import · /pact ranks ladder · /pact ready")
+    TP.Print("/pact ranks import - /pact ranks ladder - /pact ready")
     return
   end
   if cmd == "resetweek" then
@@ -726,7 +726,7 @@ local function handleSlash(msg)
         for _, m in ipairs(TP.Roster.Members({ onlineOnly = true }) or {}) do
           n = n + 1
           if n <= 15 then
-            TP.Print("  · " .. m.short)
+            TP.Print("  - " .. m.short)
           end
         end
         if on > 15 then
@@ -786,14 +786,14 @@ local function handleSlash(msg)
         local d = TP.Discord.Config()
         TP.Print(
           string.format(
-            "Toggles guild=%s craft=%s trade=%s · queue %d",
+            "Toggles guild=%s craft=%s trade=%s - queue %d",
             d.mirrorGuild and "on" or "off",
             d.mirrorCraft and "on" or "off",
             d.mirrorTrade and "on" or "off",
             #(d.queue or {})
           )
         )
-        TP.Print("Companion: companion/pactboard-bridge.mjs · flush with /reload")
+        TP.Print("Companion: companion/pactboard-bridge.mjs - flush with /reload")
       end
       return
     end
@@ -824,7 +824,7 @@ local function handleSlash(msg)
     return
   end
   if cmd == "version" or cmd == "ver" then
-    TP.Print(string.format("Pactboard |cffffd100v%s|r · Interface 16001 · Forever", TP.VERSION))
+    TP.Print(string.format("Pactboard |cffffd100v%s|r - Interface 16001 - Forever", TP.VERSION))
     local on, total = 0, 0
     if TP.Roster and TP.Roster.OnlineCount then
       on, total = TP.Roster.OnlineCount()
@@ -832,7 +832,7 @@ local function handleSlash(msg)
     local last = TP.Comm and TP.Comm.LastSyncAt and TP.Comm.LastSyncAt() or 0
     TP.Print(
       string.format(
-        "Guild %s · roster %d/%d · last sync %s",
+        "Guild %s - roster %d/%d - last sync %s",
         IsInGuild() and (GetGuildInfo("player") or "yes") or "no",
         on,
         total,
@@ -850,13 +850,13 @@ local function handleSlash(msg)
     return
   end
   if cmd == "help" then
-    TP.Print("/pact · /pact welcome|atlas|craft|trade|groups|recruit|week|settings|lead|discord")
-    TP.Print("/pact invite AltName · /pact groups · /pact recruit · /pact doctor · /pact live · /pact undo")
-    TP.Print("/pact verify · /pact verified · /pact sworn Name · /pact verify Main Alt")
-    TP.Print("/pact unlink Main Alt · /pact tenure Name [daysAgo] · /pact bonus Name 5")
-    TP.Print("/pact export [n|copy] · /pact copy · /pact digest · /pact bump · /pact sync · /pact purge")
-    TP.Print("/pact bridge [test|webhook-url] · /pact flush - Discord companion")
-    TP.Print("/pact ready · /pact manual · /pact version · keys 1-9 switch tabs")
+    TP.Print("/pact - /pact welcome|atlas|craft|trade|groups|recruit|week|settings|lead|discord")
+    TP.Print("/pact invite AltName - /pact groups - /pact recruit - /pact doctor - /pact live - /pact undo")
+    TP.Print("/pact verify - /pact verified - /pact sworn Name - /pact verify Main Alt")
+    TP.Print("/pact unlink Main Alt - /pact tenure Name [daysAgo] - /pact bonus Name 5")
+    TP.Print("/pact export [n|copy] - /pact copy - /pact digest - /pact bump - /pact sync - /pact purge")
+    TP.Print("/pact bridge [test|webhook-url] - /pact flush - Discord companion")
+    TP.Print("/pact ready - /pact manual - /pact version - keys 1-9 switch tabs")
     return
   end
   TP.Print("Unknown. Try /pact help")

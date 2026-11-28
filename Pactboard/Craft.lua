@@ -74,7 +74,7 @@ function TP.Craft.Post(item, matsReady, note)
   TP.Print("Craft requested: " .. shown)
   if TP.Settings and TP.Settings.Get("announceGuild") and TP.Roster and TP.Roster.Announce then
     local mats = entry.matsReady and "mats ready" or "mats TBD"
-    local noteBit = entry.note ~= "" and (" · " .. entry.note) or ""
+    local noteBit = entry.note ~= "" and (" - " .. entry.note) or ""
     TP.Roster.Announce(
       string.format("[Pactboard] Craft needed: %s (%s)%s - /pact craft", shown, mats, noteBit)
     )
@@ -182,7 +182,7 @@ function TP.Craft.Complete(id)
       local shown = (TP.Util and TP.Util.PlainItemName(c.item)) or c.item
       TP.Print(string.format("Craft done: %s (+%d contribution to %s)", shown, pts, who))
       if TP.UI and TP.UI.Toast then
-        TP.UI.Toast(string.format("Craft done · +%d life to %s", pts, who), 4)
+        TP.UI.Toast(string.format("Craft done - +%d life to %s", pts, who), 4)
       end
       if TP.Comm then TP.Comm.BroadcastCraft(c) end
       if TP.UI then TP.UI.Refresh() end

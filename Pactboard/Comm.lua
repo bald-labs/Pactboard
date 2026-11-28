@@ -1,6 +1,6 @@
 --[[ Guild addon-channel sync (prefix Pact1).
 
-  Classic/Forever limit ~255 bytes. We keep payloads ≤240 and strip item links
+  Classic/Forever limit ~255 bytes. We keep payloads <=240 and strip item links
   to plain names when a CRAFT/TRADE line would overflow.
 
   SYNCREQ replies are staggered + rate-limited so a full guild doesn't stampede.
@@ -910,13 +910,13 @@ function TP.Comm.OnAddonMessage(prefix, message, channel, sender)
     if entry.status == "open" and not wasOpen then
       TP.Print(
         string.format(
-          "|cffffd100Alt invite:|r %s needs |cffffd100%s|r in the guild — Atlas → Invite",
+          "|cffffd100Alt invite:|r %s needs |cffffd100%s|r in the guild - Atlas -> Invite",
           TP.ShortName(entry.requester),
           tostring(entry.altName)
         )
       )
       if TP.UI and TP.UI.Toast then
-        TP.UI.Toast("Invite needed · " .. tostring(entry.altName), 4)
+        TP.UI.Toast("Invite needed - " .. tostring(entry.altName), 4)
       end
     end
     if TP.UI then

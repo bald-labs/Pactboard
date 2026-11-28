@@ -113,7 +113,7 @@ function TP.Doctor.Run()
       checks,
       ok(
         string.format(
-          "Officer desk: %d new · %d Discord→Sworn · %d promote-ready  (/pact ready)",
+          "Officer desk: %d new - %d Discord-to-Sworn - %d promote-ready  (/pact ready)",
           #newcomers,
           #sworn,
           #promo
@@ -136,11 +136,11 @@ function TP.Doctor.Run()
       checks,
       ok(
         string.format(
-          "Companion heartbeat %s · %s · queue %d%s",
+          "Companion heartbeat %s - %s - queue %d%s",
           ageTxt,
           bot,
           q,
-          hb.ok == false and (" · " .. tostring(hb.detail or "issue")) or ""
+          hb.ok == false and (" - " .. tostring(hb.detail or "issue")) or ""
         )
       )
     )
@@ -186,8 +186,8 @@ end
 
 local LIVE_STEPS = {
   { id = "groups", label = "Groups: Join a listing or Invite + joiners", tab = "groups" },
-  { id = "verify", label = "Discord: /pact verify → paste !pact Name CODE → /pact verified", tab = "settings" },
-  { id = "promote", label = "Lead: Promote someone (Discord→Sworn or contribution)", tab = "lead" },
+  { id = "verify", label = "Discord: /pact verify -> paste !pact Name CODE -> /pact verified", tab = "settings" },
+  { id = "promote", label = "Lead: Promote someone (Discord-to-Sworn or contribution)", tab = "lead" },
 }
 
 function TP.Doctor.MarkLive(stepId)
@@ -229,18 +229,18 @@ end
 
 function TP.Doctor.LivePrint()
   local steps, complete, total = TP.Doctor.LiveSteps()
-  TP.Print(string.format("|cffffd100Live guild pass|r · %d/%d", complete, total))
+  TP.Print(string.format("|cffffd100Live guild pass|r - %d/%d", complete, total))
   for _, s in ipairs(steps) do
     if s.done then
       TP.Print("|cff88ff88OK|r  " .. s.label)
     else
-      TP.Print("|cffffaa00··|r  " .. s.label)
+      TP.Print("|cffffaa00 - |r  " .. s.label)
     end
   end
   if complete >= total then
     TP.Print("All live checks done for this character.")
   else
-    TP.Print("Do the open steps in-game — Pactboard marks them when you use Join/Invite+, verify, or Promote.")
+    TP.Print("Do the open steps in-game - Pactboard marks them when you use Join/Invite+, verify, or Promote.")
   end
   return steps, complete, total
 end

@@ -104,8 +104,9 @@ local function paint(f, a, ba, edge)
 end
 
 local function paintSoft(f, a)
-  paint(f, a or 0.94, 0.18, 1)
-  f:SetBackdropColor(0.06, 0.06, 0.055, a or 0.94)
+  paint(f, a or 0.95, 0.28, 1)
+  -- Slightly lifted charcoal so cards read as panels, not holes
+  f:SetBackdropColor(0.075, 0.07, 0.055, a or 0.95)
 end
 
 local function hideWidget(w)
@@ -165,10 +166,22 @@ local function styleBtn(b)
   end
 end
 
+local function fitBtnWidth(label)
+  local plain = tostring(label or "")
+    :gsub("|c%x%x%x%x%x%x%x%x", "")
+    :gsub("|r", "")
+    :gsub("|T.-|t", "")
+  local n = #plain
+  -- Forever UIPanel buttons need generous padding or labels clip / show boxes
+  return math.max(58, math.min(130, 18 + n * 7))
+end
+
 local function armBtn(btn, label, handler)
   if label and handler then
     styleBtn(btn)
     btn:SetText(label)
+    btn:SetWidth(fitBtnWidth(label))
+    btn:SetHeight(22)
     btn:SetScript("OnClick", handler)
     btn:EnableMouse(true)
     btn:Show()
@@ -244,15 +257,15 @@ local function getRow(i)
     row.meta:SetTextColor(MUTED[1], MUTED[2], MUTED[3])
 
     row.btn = makeBtn(row)
-    row.btn:SetSize(72, 20)
-    row.btn:SetPoint("BOTTOMRIGHT", -8, 6)
+    row.btn:SetSize(78, 22)
+    row.btn:SetPoint("BOTTOMRIGHT", -10, 7)
     row.btn2 = makeBtn(row)
-    row.btn2:SetSize(72, 20)
-    row.btn2:SetPoint("RIGHT", row.btn, "LEFT", -5, 0)
+    row.btn2:SetSize(78, 22)
+    row.btn2:SetPoint("RIGHT", row.btn, "LEFT", -6, 0)
     row.btn2:Hide()
     row.btn3 = makeBtn(row)
-    row.btn3:SetSize(72, 20)
-    row.btn3:SetPoint("RIGHT", row.btn2, "LEFT", -5, 0)
+    row.btn3:SetSize(78, 22)
+    row.btn3:SetPoint("RIGHT", row.btn2, "LEFT", -6, 0)
     row.btn3:Hide()
 
     -- Hover tooltips only - do not steal clicks from child buttons (Forever)
@@ -647,7 +660,11 @@ local function btn(key, label, w)
   end
   styleBtn(chrome[key])
   chrome[key]:EnableMouse(true)
-  chrome[key]:SetSize(w or 100, 24)
+  local width = w or fitBtnWidth(label)
+  if w and label and w < fitBtnWidth(label) then
+    width = fitBtnWidth(label)
+  end
+  chrome[key]:SetSize(width, 24)
   chrome[key]:SetText(label)
   if scrollChild and scrollChild.GetFrameLevel then
     chrome[key]:SetFrameLevel(scrollChild:GetFrameLevel() + 25)
@@ -660,9 +677,17 @@ local function reset()
   hideAll(rowPool)
   hideEdits()
   hideChrome()
+  if chrome._secRules then
+    for _, tex in pairs(chrome._secRules) do
+      if tex and tex.Hide then
+        tex:Hide()
+      end
+    end
+  end
   chrome._y = -4
   chrome._ti = 0
   chrome._ri = 0
+  chrome._secRuleI = 0
 end
 
 local function y()
@@ -706,8 +731,24 @@ end
 
 --- Section title with consistent top spacing (cleaner hierarchy than bare addText).
 local function addSection(title)
-  bump(6)
+  bump(10)
   addText(title, "GameFontNormal", GOLD)
+  chrome._secRules = chrome._secRules or {}
+  local idx = (chrome._secRuleI or 0) + 1
+  chrome._secRuleI = idx
+  local tex = chrome._secRules[idx]
+  if not tex then
+    tex = scrollChild:CreateTexture(nil, "ARTWORK")
+    chrome._secRules[idx] = tex
+  end
+  tex:ClearAllPoints()
+  tex:SetTexture("Interface\\Buttons\\WHITE8X8")
+  tex:SetHeight(1)
+  tex:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y() + 2)
+  tex:SetPoint("TOPRIGHT", scrollChild, "TOPRIGHT", -16, y() + 2)
+  tex:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 0.28)
+  tex:Show()
+  bump(8)
 end
 
 --- Place a horizontal row of chrome buttons; returns the last button.
@@ -797,10 +838,10 @@ local function addCard(opts)
   end
 
   local compact = TP.Settings and TP.Settings.Get("compactCards")
-  local pad = compact and 12 or 18
+  local pad = compact and 14 or 20
   local hasBtn = (opts.btn and opts.onClick) and true or false
-  local btnPad = hasBtn and 22 or 0
-  local h = 14 + row.title:GetStringHeight() + 4 + math.max(row.body:GetStringHeight(), 6) + barH + pad + btnPad
+  local btnPad = hasBtn and 26 or 0
+  local h = 16 + row.title:GetStringHeight() + 5 + math.max(row.body:GetStringHeight(), 6) + barH + pad + btnPad
   if opts.meta and opts.meta ~= "" then
     h = h + 12
   end
@@ -1265,7 +1306,7 @@ local function renderWelcome()
   reset()
   local p = profile()
   addText("Welcome", "GameFontNormalLarge", GOLD)
-  addText((p.guildName or "Mercenary Pact") .. " desk · crafts, trades, alts, ranks", "GameFontHighlight", CREAM)
+  addText((p.guildName or "Mercenary Pact") .. " desk - crafts, trades, alts, ranks", "GameFontHighlight", CREAM)
   addRule()
 
   if not IsInGuild or not IsInGuild() then
@@ -1284,7 +1325,7 @@ local function renderWelcome()
   if TP.Roster and TP.Roster.OnlineCount then
     local on, total = TP.Roster.OnlineCount()
     if total > 0 then
-      onlineLine = string.format(" · %d/%d online", on, total)
+      onlineLine = string.format(" - %d/%d online", on, total)
     end
   end
   local deskBadge = (g.myClaimed > 0 and "ACTION")
@@ -1310,14 +1351,14 @@ local function renderWelcome()
   addCard({
     title = "Board",
     body = string.format(
-      "%d crafts · %d trades open%s\nYours: %d crafts · %d trades · %d claims%s",
+      "%d crafts - %d trades open%s\nYours: %d crafts - %d trades - %d claims%s",
       g.openC,
       g.openT,
       onlineLine,
       g.myOpen,
       g.myTrades,
       g.myClaimed,
-      #extraBits > 0 and ("\n" .. table.concat(extraBits, " · ")) or ""
+      #extraBits > 0 and ("\n" .. table.concat(extraBits, " - ")) or ""
     ),
     badge = deskBadge,
     badgeColor = deskColor,
@@ -1346,13 +1387,13 @@ local function renderWelcome()
       local lines = {}
       local nextTab = nil
       for _, s in ipairs(steps) do
-        table.insert(lines, (s.done and "OK · " or "·· · ") .. s.label)
+        table.insert(lines, (s.done and "OK - " or " - -  ") .. s.label)
         if not s.done and not nextTab then
           nextTab = s.tab
         end
       end
       addCard({
-        title = string.format("Live guild pass · %d/%d", complete, total),
+        title = string.format("Live guild pass - %d/%d", complete, total),
         body = table.concat(lines, "\n"),
         badge = "TRY",
         badgeColor = WARN,
@@ -1458,7 +1499,7 @@ end
 local function renderSettings()
   reset()
   addText("Settings", "GameFontNormalLarge", GOLD)
-  addText("Preferences · sync · Discord companion", "GameFontHighlight", CREAM)
+  addText("Preferences - sync - Discord companion", "GameFontHighlight", CREAM)
   addRule()
 
   local function toggleSetting(key, chromeKey, onLabel, offLabel, width)
@@ -1475,8 +1516,8 @@ local function renderSettings()
 
   addSection("Sync")
   local lastSync = (TP.Comm and TP.Comm.LastSyncAt and TP.Comm.LastSyncAt()) or 0
-  local syncLabel = lastSync > 0 and ("Last sync · " .. (TP.Util.RelativeTime(lastSync) or "?"))
-    or "Last sync · never"
+  local syncLabel = lastSync > 0 and ("Last sync - " .. (TP.Util.RelativeTime(lastSync) or "?"))
+    or "Last sync - never"
   addCard({
     title = "Guild sync",
     body = syncLabel .. "\nCrafts, trades, ranks, and Atlas from other Pactboard users.",
@@ -1513,7 +1554,7 @@ local function renderSettings()
         btn2 = "How to fix",
         onClick2 = function()
           if cstat.needsRestart then
-            TP.Print("|cffffd100Restart bridge:|r cd companion → node pactboard-bridge.mjs → leave running → /reload")
+            TP.Print("|cffffd100Restart bridge:|r cd companion -> node pactboard-bridge.mjs -> leave running -> /reload")
             if cstat.badge == "SECRET" then
               TP.Print(
                 "Lead verify secret must match companion/config.json verifySecret (fingerprint "
@@ -1532,7 +1573,7 @@ local function renderSettings()
     end
     addCard({
       title = TP.Discord.StatusLine(),
-      body = "Enable mirrors below. Forever guild↔Discord chat still works without the companion.",
+      body = "Enable mirrors below. Forever guild<->Discord chat still works without the companion.",
       badge = TP.Discord.Config().enabled and "ON" or "OFF",
       badgeColor = TP.Discord.Config().enabled and GOOD or MUTED,
       btn = TP.Discord.Config().enabled and "Disable" or "Enable",
@@ -1665,7 +1706,7 @@ local function renderSettings()
     body = vBody,
     badge = vStatus == "verified" and "OK" or (vStatus == "pending" and "CODE" or "NEW"),
     badgeColor = vStatus == "verified" and GOOD or WARN,
-    btn = vStatus == "verified" and "Re-verify" or "Verify Discord",
+    btn = vStatus == "verified" and "Re-verify" or "Verify",
     onClick = function()
       if TP.Discord and TP.Discord.StartVerify then
         TP.Discord.StartVerify()
@@ -1687,7 +1728,7 @@ local function renderSettings()
   addSection("About")
   addCard({
     title = "Pactboard v" .. tostring(TP.VERSION or "?"),
-    body = "WoW Forever · Interface 16001\n/pact manual · /pact help · keys 1-9",
+    body = "WoW Forever - Interface 16001\n/pact manual - /pact help - keys 1-9",
     badge = "LIVE",
     badgeColor = GOOD,
     btn = "Manual",
@@ -1710,7 +1751,7 @@ local function renderAtlas()
   end
   addText("Atlas", "GameFontNormalLarge", GOLD)
   addText(
-    string.format("%d members · %d online · alts & specialties", totalN, onlineN),
+    string.format("%d members - %d online - alts & specialties", totalN, onlineN),
     "GameFontHighlight",
     CREAM
   )
@@ -1753,7 +1794,7 @@ local function renderAtlas()
       end
       TP.Print("Paste into Discord: |cffffff00" .. sample .. "|r (replace YourAltName)")
       if TP.UI and TP.UI.Toast then
-        TP.UI.Toast("Cmd ready — paste in Discord", 3)
+        TP.UI.Toast("Cmd ready - paste in Discord", 3)
       end
     end,
   })
@@ -1762,7 +1803,7 @@ local function renderAtlas()
     "GameFontDisableSmall",
     MUTED
   )
-  addText("Alt name · optional note", "GameFontDisableSmall", MUTED)
+  addText("Alt name - optional note", "GameFontDisableSmall", MUTED)
   local ginvName = getEdit("ginv_name", 160)
   ginvName:ClearAllPoints()
   ginvName:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
@@ -1797,7 +1838,7 @@ local function renderAtlas()
       local ago = TP.Util and TP.Util.RelativeTime(row.created) or ""
       local body = "Requested by "
         .. TP.ShortName(row.requester)
-        .. (ago ~= "" and (" · " .. ago) or "")
+        .. (ago ~= "" and (" - " .. ago) or "")
       if row.note and row.note ~= "" then
         body = body .. "\n" .. row.note
       end
@@ -2140,8 +2181,8 @@ local function renderAtlas()
                 "\nNext: %s - %d life%s%s",
                 prog.next.name,
                 prog.next.minLifetime or 0,
-                ((prog.next.minDays or 0) > 0) and (" · " .. prog.next.minDays .. "d") or "",
-                prog.next.requireDiscord and " · Discord" or ""
+                ((prog.next.minDays or 0) > 0) and (" - " .. prog.next.minDays .. "d") or "",
+                prog.next.requireDiscord and " - Discord" or ""
               )
               if prog.blockReason then
                 nextHint = nextHint .. "\nBlocked: " .. tostring(prog.blockReason)
@@ -2161,9 +2202,9 @@ local function renderAtlas()
               table.insert(metaBits, "Discord")
             end
             local cardOpts = {
-              title = mainName .. " · " .. titleRank,
+              title = mainName .. " - " .. titleRank,
               body = body,
-              meta = table.concat(metaBits, " · "),
+              meta = table.concat(metaBits, " - "),
               badge = badge,
               badgeColor = badgeColor,
               tipTitle = TP.ShortName(row.main),
@@ -2279,7 +2320,7 @@ local function renderAtlas()
     else
       addText(
         string.format(
-          "Showing %d%s of %d · filter: %s",
+          "Showing %d%s of %d - filter: %s",
           shown,
           quietOffline > 0 and (" + " .. quietOffline .. " folded") or "",
           #list,
@@ -2427,7 +2468,7 @@ local function renderCraft()
   end
   if myClaimedN > 0 and (filters.craft or "open") == "open" then
     addText(
-      myClaimedN .. " claimed by you — Done when finished, Release to reopen.",
+      myClaimedN .. " claimed by you - Done when finished, Release to reopen.",
       "GameFontHighlightSmall",
       WARN
     )
@@ -2502,8 +2543,8 @@ local function renderCraft()
       local ago = TP.Util and TP.Util.RelativeTime(c.created) or ""
       local stale = TP.Util and TP.Util.IsStale(c.created, c.status)
       local meta = (c.matsReady and "Mats ready" or "Mats TBD")
-        .. (c.pinned and " · pinned" or "")
-        .. (ago ~= "" and (" · " .. ago) or "")
+        .. (c.pinned and " - pinned" or "")
+        .. (ago ~= "" and (" - " .. ago) or "")
       local badge = c.pinned and "PIN"
         or (stale and "STALE")
         or (c.status == "claimed" and mine and (samePlayer(c.crafter, me) and "YOURS" or "CLAIMED"))
@@ -2675,7 +2716,7 @@ local function renderTrade()
   tradeNote:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
   tradeNote:Show()
   bump(30)
-  addText("Delivery: Meet in world · Mail · COD", "GameFontDisableSmall", MUTED)
+  addText("Delivery: Meet in world - Mail - COD", "GameFontDisableSmall", MUTED)
 
   addSection("Board")
   addText(
@@ -2703,7 +2744,7 @@ local function renderTrade()
   end
   if myClaimedN > 0 and (filters.trade or "open") == "open" then
     addText(
-      myClaimedN .. " claimed by you — Done when finished, Release to reopen.",
+      myClaimedN .. " claimed by you - Done when finished, Release to reopen.",
       "GameFontHighlightSmall",
       WARN
     )
@@ -2734,7 +2775,7 @@ local function renderTrade()
               or "Meet"
             TP.Roster.Announce(
               string.format(
-                "[Pactboard] Trade: %s (%s · %s) - /pact trade",
+                "[Pactboard] Trade: %s (%s - %s) - /pact trade",
                 shown,
                 tostring(t.price or ""),
                 delivery
@@ -2782,7 +2823,7 @@ local function renderTrade()
       local delivery = (TP.Trade and TP.Trade.NormalizeDelivery and TP.Trade.NormalizeDelivery(t.delivery))
         or t.delivery
         or "Meet"
-      who = who .. " · " .. delivery
+      who = who .. " - " .. delivery
       if t.note and t.note ~= "" then
         who = who .. "\n" .. t.note
       end
@@ -2791,8 +2832,8 @@ local function renderTrade()
       local priceLower = tostring(t.price or ""):lower()
       local isFree = priceLower == "" or priceLower:find("free", 1, true) ~= nil
       local meta = tostring(t.price or "")
-        .. (t.pinned and " · pinned" or "")
-        .. (ago ~= "" and (" · " .. ago) or "")
+        .. (t.pinned and " - pinned" or "")
+        .. (ago ~= "" and (" - " .. ago) or "")
       local badge = t.pinned and "PIN"
         or (stale and "STALE")
         or (t.status == "claimed" and mine and (samePlayer(t.buyer, me) and "YOURS" or "CLAIMED"))
@@ -2865,7 +2906,7 @@ end
 local function renderGroups()
   reset()
   addText("Groups", "GameFontNormalLarge", GOLD)
-  addText("Dungeons · quests · open world · LFM / LFG for the guild", "GameFontHighlight", CREAM)
+  addText("Dungeons - quests - open world - LFM / LFG for the guild", "GameFontHighlight", CREAM)
   addRule()
 
   addSection("Post")
@@ -2970,7 +3011,7 @@ local function renderGroups()
   rolePick:Show()
   bump(32)
 
-  -- Row: Role caps (LFM) — Tank / Heal / DPS counts
+  -- Row: Role caps (LFM) - Tank / Heal / DPS counts
   if editBoxes.grpNeed then
     editBoxes.grpNeed:Hide()
   end
@@ -3064,7 +3105,7 @@ local function renderGroups()
   post:Show()
   bump(30)
   addText(
-    "Auto-closes after 2h, or ~10m after you go offline · Join fills Tank/Heal/DPS slots",
+    "Auto-closes after 2h, or ~10m after you go offline - Join fills Tank/Heal/DPS slots",
     "GameFontDisableSmall",
     MUTED
   )
@@ -3149,7 +3190,7 @@ local function renderGroups()
       end
       local cardOpts = {
         title = string.format(
-          "%s · %s · %s",
+          "%s - %s - %s",
           TP.Groups.ModeLabel(g.mode),
           TP.Groups.KindLabel(g.kind),
           g.activity or "?"
@@ -3221,14 +3262,14 @@ end
 local function renderRecruit()
   reset()
   addText("Recruit", "GameFontNormalLarge", GOLD)
-  addText("Zone-themed guild pitches — fills chat; you press Enter.", "GameFontHighlight", CREAM)
+  addText("Zone-themed guild pitches - fills chat; you press Enter.", "GameFontHighlight", CREAM)
   addRule()
 
   local cur = TP.Recruit and TP.Recruit.CurrentZoneName and TP.Recruit.CurrentZoneName()
   addCard({
     title = cur and ("Here: " .. cur) or "Current zone",
     body = cur and "Paste a line themed to where you're standing."
-      or "Zone unknown — pick a button below.",
+      or "Zone unknown - pick a button below.",
     badge = cur and "NOW" or "?",
     badgeColor = cur and GOOD or MUTED,
     btn = "Paste here",
@@ -3243,11 +3284,11 @@ local function renderRecruit()
       local t = (profile() and profile().tagline) or "Earn your keep."
       if TP.Util and TP.Util.PasteChat then
         TP.Util.PasteChat(
-          string.format("%s — %s Looking for solid players. Whisper me.", g, t)
+          string.format("%s - %s Looking for solid players. Whisper me.", g, t)
         )
       end
       if TP.UI and TP.UI.Toast then
-        TP.UI.Toast("Recruit line ready — pick chat & Enter", 3)
+        TP.UI.Toast("Recruit line ready - pick chat & Enter", 3)
       end
     end,
   })
@@ -3310,8 +3351,8 @@ local function renderWeek()
   local selfProg = TP.Ranks.Progress(TP.PlayerKey())
   local selfKey = TP.PersonKeyForPlayer(TP.PlayerKey())
   local weekPts = TP.db.week.scores[selfKey] or 0
-  addText("Week · " .. TP.Week.Id(), "GameFontNormalLarge", GOLD)
-  addText("How ranks work: help guildmates → earn life points → climb.", "GameFontHighlight", CREAM)
+  addText("Week - " .. TP.Week.Id(), "GameFontNormalLarge", GOLD)
+  addText("How ranks work: help guildmates -> earn life points -> climb.", "GameFontHighlight", CREAM)
   addRule()
 
   local explain = (TP.Ranks.ExplainNext and TP.Ranks.ExplainNext(selfProg))
@@ -3319,17 +3360,17 @@ local function renderWeek()
   local guildRankName = TP.Roster and TP.Roster.GuildRank and select(1, TP.Roster.GuildRank(TP.PlayerKey()))
   local tenure = (TP.Members and TP.Members.FormatTenure and TP.Members.FormatTenure(selfKey)) or nil
   local youBody = string.format(
-    "This week: %d points · Life total: %d%s\n%s",
+    "This week: %d points - Life total: %d%s\n%s",
     weekPts,
     selfProg.score or 0,
-    tenure and (" · " .. tenure) or "",
+    tenure and (" - " .. tenure) or "",
     explain
   )
   if guildRankName then
     youBody = youBody .. "\nIn-game guild rank: " .. guildRankName
   end
   addCard({
-    title = "You · " .. (selfProg.current and selfProg.current.name or "?"),
+    title = "You - " .. (selfProg.current and selfProg.current.name or "?"),
     body = youBody,
     badge = "YOU",
     badgeColor = GOLD,
@@ -3367,13 +3408,13 @@ local function renderWeek()
       for _, cand in ipairs(candidates) do
         shown = shown + 1
         if shown > 5 then
-          addText("+" .. (#candidates - 5) .. " more · Lead → Needs attention", "GameFontDisableSmall", MUTED)
+          addText("+" .. (#candidates - 5) .. " more - Lead -> Needs attention", "GameFontDisableSmall", MUTED)
           break
         end
         local person = cand.personKey
         addCard({
           title = TP.ShortName(person) .. " -> " .. cand.current.name,
-          body = (cand.score or 0) .. " life · guild rank still behind",
+          body = (cand.score or 0) .. " life - guild rank still behind",
           badge = "READY",
           btn = "Promote",
           onClick = function()
@@ -3404,9 +3445,9 @@ local function renderWeek()
       end
       local name = (TP.Roster and TP.Roster.Colored and TP.Roster.Colored(row.person)) or TP.ShortName(row.person)
       addCard({
-        title = string.format("#%d  %s · %s", rank, name, row.rankName or "?"),
+        title = string.format("#%d  %s - %s", rank, name, row.rankName or "?"),
         body = string.format(
-          "Week %d · Life %d · %s · %s",
+          "Week %d - Life %d - %s - %s",
           row.week,
           row.life,
           (TP.Members and TP.Members.FormatTenure and TP.Members.FormatTenure(row.person)) or "?",
@@ -3434,7 +3475,7 @@ local function renderWeek()
       end
       addText(
         string.format(
-          "  %+d  %s · %s",
+          "  %+d  %s - %s",
           ev.points or 0,
           TP.ShortName(ev.person),
           tostring(ev.reason or "activity")
@@ -3496,7 +3537,7 @@ local function renderLead()
   end
 
   local p = profile()
-  addText("Lead · " .. TP.Officers.RoleLabel(), "GameFontNormalLarge", GOLD)
+  addText("Lead - " .. TP.Officers.RoleLabel(), "GameFontNormalLarge", GOLD)
   addText("Live settings sync to members on Pactboard.", "GameFontHighlight", CREAM)
   addRule()
 
@@ -3515,7 +3556,7 @@ local function renderLead()
   if (attn.total or 0) == 0 then
     addCard({
       title = "All clear",
-      body = "No new joins, Discord→Sworn, or contribution promotes waiting.",
+      body = "No new joins, Discord-to-Sworn promotes, or contribution promotes waiting.",
       badge = "OK",
       badgeColor = GOOD,
       btn = "Refresh",
@@ -3529,16 +3570,16 @@ local function renderLead()
   else
     addCard({
       title = string.format(
-        "%d waiting · %d new · %d Discord→Sworn · %d promote",
+        "%d waiting - %d new - %d Discord-to-Sworn - %d promote",
         attn.total or 0,
         attn.newcomersTotal or #attn.newcomers,
         attn.swornTotal or #attn.sworn,
         attn.promoTotal or #attn.promo
       ),
-      body = "Only people who still need an in-game promote. Dismiss sticks across /reload — Undo brings the last one back.",
+      body = "Only people who still need an in-game promote. Dismiss sticks across /reload - Undo brings the last one back.",
       badge = "ACT",
       badgeColor = WARN,
-      btn = "/pact ready",
+      btn = "List ready",
       onClick = function()
         SlashCmdList.PACTBOARD("ready")
       end,
@@ -3555,9 +3596,9 @@ local function renderLead()
       local pk = row.personKey
       local ago = TP.Util and TP.Util.RelativeTime(row.firstSeen) or ""
       addCard({
-        title = "New · " .. TP.ShortName(pk),
+        title = "New - " .. TP.ShortName(pk),
         body = "Joined the tracked roster"
-          .. (ago ~= "" and (" · " .. ago) or "")
+          .. (ago ~= "" and (" - " .. ago) or "")
           .. "\nPoint them at /pact verify.",
         badge = "NEW",
         badgeColor = WARN,
@@ -3576,13 +3617,13 @@ local function renderLead()
       })
     end
     if (attn.newcomersMore or 0) > 0 then
-      addText("+" .. attn.newcomersMore .. " more new · /pact ready", "GameFontDisableSmall", MUTED)
+      addText("+" .. attn.newcomersMore .. " more new - /pact ready", "GameFontDisableSmall", MUTED)
     end
     for _, cand in ipairs(attn.sworn) do
       local pk = cand.personKey
       addCard({
         title = TP.ShortName(pk) .. " -> Sworn Blade",
-        body = "Guild now: " .. (cand.guildRank or "unknown") .. " · Discord linked",
+        body = "Guild now: " .. (cand.guildRank or "unknown") .. " - Discord linked",
         badge = "DISCORD",
         badgeColor = GOOD,
         btn = "Promote",
@@ -3598,13 +3639,13 @@ local function renderLead()
       })
     end
     if (attn.swornMore or 0) > 0 then
-      addText("+" .. attn.swornMore .. " more Discord→Sworn · /pact ready", "GameFontDisableSmall", MUTED)
+      addText("+" .. attn.swornMore .. " more Discord-to-Sworn - /pact ready", "GameFontDisableSmall", MUTED)
     end
     for _, cand in ipairs(attn.promo) do
       local pk = cand.personKey
       addCard({
         title = TP.ShortName(pk) .. " -> " .. (cand.current and cand.current.name or "?"),
-        body = string.format("%d life · in-game rank still behind", cand.score or 0),
+        body = string.format("%d life - in-game rank still behind", cand.score or 0),
         badge = "PROMOTE",
         badgeColor = GOLD,
         btn = "Promote",
@@ -3620,7 +3661,7 @@ local function renderLead()
       })
     end
     if (attn.promoMore or 0) > 0 then
-      addText("+" .. attn.promoMore .. " more promotes · /pact ready", "GameFontDisableSmall", MUTED)
+      addText("+" .. attn.promoMore .. " more promotes - /pact ready", "GameFontDisableSmall", MUTED)
     end
   end
 
@@ -3732,7 +3773,7 @@ local function renderLead()
   end
 
   addText(
-    "Discord→Sworn and promote queues live under Needs attention above.",
+    "Discord-to-Sworn and promote queues live under Needs attention above.",
     "GameFontDisableSmall",
     MUTED
   )
@@ -3802,7 +3843,7 @@ local function renderLead()
         table.insert(bits, string.format("%s [%d]", g.name, g.index))
       end
     end
-    addText("In-game guild ranks: " .. table.concat(bits, " · "), "GameFontDisableSmall", MUTED)
+    addText("In-game guild ranks: " .. table.concat(bits, " - "), "GameFontDisableSmall", MUTED)
   else
     addText("Open the guild panel (J) once so Pactboard can read guild ranks.", "GameFontDisableSmall", WARN)
   end
@@ -3827,7 +3868,7 @@ local function renderLead()
     addCard({
       title = r.name or rankId,
       body = "Needs: "
-        .. table.concat(reqBits, " · ")
+        .. table.concat(reqBits, " - ")
         .. "\nPromotes to guild rank: "
         .. (gname or "not mapped yet"),
       badge = r.officerOnly and "OFFICER" or ((r.minDays or 0) > 0 and "TENURE" or "LIFE"),
@@ -3899,20 +3940,25 @@ local function renderLead()
     })
   end
 
-  addSection("Add a ladder step")
-  addText("Name", "GameFontDisableSmall", MUTED)
+  addSection("Add a new rank")
+  addText(
+    "Adds another rung on the guild rank ladder (name + life points needed). Example: Veteran at 200 life.",
+    "GameFontDisableSmall",
+    MUTED
+  )
+  addText("Rank name", "GameFontDisableSmall", MUTED)
   local addName = getEdit("rank_add_name", 180)
   addName:ClearAllPoints()
   addName:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
   addName:Show()
   bump(30)
-  addText("Starting life points", "GameFontDisableSmall", MUTED)
+  addText("Life points required", "GameFontDisableSmall", MUTED)
   local addMin = getEdit("rank_add_min", 70)
   addMin:ClearAllPoints()
   addMin:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
   addMin:Show()
   addMin.edit:SetText("0")
-  local addBtn = btn("rank_add_go", "Add step", 90)
+  local addBtn = btn("rank_add_go", "Add rank", 90)
   addBtn:ClearAllPoints()
   addBtn:SetPoint("LEFT", addMin, "RIGHT", 10, 0)
   addBtn:SetScript("OnClick", function()
@@ -3986,7 +4032,7 @@ local function renderLead()
       local item = pend
       addCard({
         title = TP.ShortName(item.main) .. " > " .. TP.ShortName(item.alt),
-        body = "Waiting on alt confirm · code " .. tostring(item.code),
+        body = "Waiting on alt confirm - code " .. tostring(item.code),
         badge = "PENDING",
         badgeColor = WARN,
         btn = "Force OK",
@@ -4057,7 +4103,7 @@ local function renderLead()
     local shown = 0
     for _, key in ipairs(people) do
       if shown >= 40 then
-        addText("… type to search for more members", "GameFontDisableSmall", MUTED)
+        addText("... type to search for more members", "GameFontDisableSmall", MUTED)
         break
       end
       shown = shown + 1
@@ -4067,7 +4113,7 @@ local function renderLead()
       addCard({
         title = TP.ShortName(key),
         body = (TP.Members.FormatTenure(key) or (days .. "d"))
-          .. (offline ~= "" and (" · " .. offline) or ""),
+          .. (offline ~= "" and (" - " .. offline) or ""),
         badge = days .. "d",
         badgeColor = days >= 60 and GOOD or (days >= 30 and GOLD or MUTED),
         btn = "Set",
@@ -4500,7 +4546,7 @@ function TP.UI.Init()
   end
   local ok, err = pcall(function()
     frame = CreateFrame("Frame", "PactboardFrame", UIParent, "BackdropTemplate")
-    frame:SetSize(740, 620)
+    frame:SetSize(760, 640)
     frame:SetPoint("CENTER")
     frame:SetMovable(true)
     frame:EnableMouse(true)
@@ -4564,10 +4610,16 @@ function TP.UI.Init()
 
     local topBar = frame:CreateTexture(nil, "ARTWORK")
     topBar:SetTexture("Interface\\Buttons\\WHITE8X8")
-    topBar:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 0.14)
+    topBar:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 0.12)
     topBar:SetPoint("TOPLEFT", 1, -1)
     topBar:SetPoint("TOPRIGHT", -1, -1)
-    topBar:SetHeight(48)
+    topBar:SetHeight(50)
+    local topBarEdge = frame:CreateTexture(nil, "ARTWORK")
+    topBarEdge:SetTexture("Interface\\Buttons\\WHITE8X8")
+    topBarEdge:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 0.35)
+    topBarEdge:SetPoint("TOPLEFT", 1, -50)
+    topBarEdge:SetPoint("TOPRIGHT", -1, -50)
+    topBarEdge:SetHeight(1)
 
     local leftRail = frame:CreateTexture(nil, "ARTWORK")
     leftRail:SetTexture("Interface\\Buttons\\WHITE8X8")
@@ -4663,7 +4715,7 @@ function TP.UI.Init()
     end
 
     scrollChild = CreateFrame("Frame", nil, scroll)
-    scrollChild:SetSize(660, 1600)
+    scrollChild:SetSize(680, 2000)
     scroll:SetScrollChild(scrollChild)
 
     paintHeader()
@@ -4737,7 +4789,7 @@ function TP.UI.Init()
       local glance = boardGlance()
       GameTooltip:AddLine(
         string.format(
-          "%d crafts · %d trades open · %d pinned",
+          "%d crafts - %d trades open - %d pinned",
           glance.openC,
           glance.openT,
           glance.pinnedN
@@ -4749,7 +4801,7 @@ function TP.UI.Init()
       if glance.myClaimed > 0 then
         GameTooltip:AddLine(string.format("%d claims involving you", glance.myClaimed), 0.95, 0.70, 0.25)
       end
-      GameTooltip:AddLine("Drag to move · Left /pact · Right Welcome", 0.8, 0.8, 0.8)
+      GameTooltip:AddLine("Drag to move - Left /pact - Right Welcome", 0.8, 0.8, 0.8)
       GameTooltip:Show()
     end)
     mini:SetScript("OnLeave", function()

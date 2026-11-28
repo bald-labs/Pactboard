@@ -6,11 +6,14 @@ TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
+  ["3.16.0"] = {
+    "UI polish: no more empty-square glyphs; buttons size to their labels; clearer Lead rank editor",
+  },
   ["3.15.0"] = {
     "Alt invites via Discord: !pact invite AltName (works while on the alt); Atlas still one-click Invite",
   },
   ["3.14.0"] = {
-    "Atlas: request a guild invite for your alt — any member can click Invite (/pact invite Name)",
+    "Atlas: request a guild invite for your alt - any member can click Invite (/pact invite Name)",
   },
   ["3.13.0"] = {
     "Release claimed crafts/trades; Done confirms + life toast; Welcome Got role; Groups Join pings Invite+",
@@ -49,7 +52,7 @@ TP.WhatsNew.NOTES = {
   },
   ["3.8.5"] = {
     "Atlas roster cards cleaned up - YOU/ON/OFF badges, zone when online",
-    "Compact cards default on · clearer Craft/Trade empty boards · Atlas Refresh",
+    "Compact cards default on - clearer Craft/Trade empty boards - Atlas Refresh",
   },
   ["3.8.4"] = {
     "Cleaner desk: clearer sections, less clutter on Welcome",
@@ -67,15 +70,15 @@ TP.WhatsNew.NOTES = {
     "/pact manual opens the in-addon Manual panel (Welcome + Settings buttons too)",
   },
   ["3.8.0"] = {
-    "Atlas: guild rank in title · Pact rank / Discord / next-rank tip on hover",
-    "You pin to top of Atlas · officers get new-roster + Discord-linked alerts",
-    "/pact ready - Discord->Sworn Blade and contribution promotes in one list",
+    "Atlas: guild rank in title - Pact rank / Discord / next-rank tip on hover",
+    "You pin to top of Atlas - officers get new-roster + Discord-linked alerts",
+    "/pact ready - Discord-to-Sworn Blade and contribution promotes in one list",
   },
   ["3.7.3"] = {
     "Fix: Welcome only opens when *you* join the guild - not when anyone else joins",
   },
   ["3.7.2"] = {
-    "Atlas shows the full guild roster (not just addon cards) · duplicate names merged",
+    "Atlas shows the full guild roster (not just addon cards) - duplicate names merged",
     "Tenure auto-tracks from first roster sighting - officers get alerts at rank thresholds",
   },
   ["3.7.1"] = {
@@ -86,7 +89,7 @@ TP.WhatsNew.NOTES = {
   },
   ["3.7.0"] = {
     "Leadership ladder: Sworn Blade (Discord) -> Sellsword ~30d -> Mercenary ~60d; higher ranks officer-only",
-    "/pact verified after Discord role · Lead: Discord -> Sworn Blade promote queue",
+    "/pact verified after Discord role - Lead: Discord -> Sworn Blade promote queue",
     "Lead: Apply ladder / Apply tenure (and Import guild ranks stamps the 30/60 day gates)",
   },
   ["3.6.2"] = {
@@ -98,20 +101,20 @@ TP.WhatsNew.NOTES = {
   },
   ["3.6.0"] = {
     "Discord Verify button - paste !pact CODE in Discord; companion bot assigns Mercenary Pact / clears Pending Verify",
-    "Guild tenure + offline duration for officers · optional days-in-guild gates on ranks (Lead)",
+    "Guild tenure + offline duration for officers - optional days-in-guild gates on ranks (Lead)",
   },
   ["3.5.1"] = {
     "Fix: click outside a dropdown to close it (and Esc)",
-    "Officers: unlink alts · clear officer notes · Decline pending as alt",
+    "Officers: unlink alts - clear officer notes - Decline pending as alt",
   },
   ["3.5.0"] = {
-    "Guild sync: Atlas specialties & notes share with the guild · quieter Resync",
-    "Week reset syncs to everyone · /pact version · Discord checklist",
-    "Safer Forever name/online handling · CurseForge release packaging",
+    "Guild sync: Atlas specialties & notes share with the guild - quieter Resync",
+    "Week reset syncs to everyone - /pact version - Discord checklist",
+    "Safer Forever name/online handling - CurseForge release packaging",
   },
   ["3.4.1"] = {
     "Fix: guild online status (Atlas dots, Online filter, Week) - roster is cached on GUILD_ROSTER_UPDATE",
-    "Atlas shows N/M online · /pact who online lists who's up",
+    "Atlas shows N/M online - /pact who online lists who's up",
   },
   ["3.4.0"] = {
     "New Settings tab - Discord webhook, mirrors, and toggles moved off Welcome",
@@ -119,15 +122,15 @@ TP.WhatsNew.NOTES = {
     "Fix: Specialty/Roster text no longer clipped on the left",
   },
   ["3.3.0"] = {
-    "/pact who Name · /pact find Specialty - look up members fast",
+    "/pact who Name - /pact find Specialty - look up members fast",
     "Keys 1-7 switch tabs while Pactboard is open",
-    "Trade Free filter + FREE badge · Free-first sort",
-    "Live First Steps checklist · Copy standings · officer Bump stale",
+    "Trade Free filter + FREE badge - Free-first sort",
+    "Live First Steps checklist - Copy standings - officer Bump stale",
   },
   ["3.2.0"] = {
     "Your Desk on Welcome - my posts, claims, stale shortcuts",
-    "Tab counts (Craft/Trade/Atlas) · minimap tooltip with board glance",
-    "Pinned + Stale filters · compact cards · remember last tab",
+    "Tab counts (Craft/Trade/Atlas) - minimap tooltip with board glance",
+    "Pinned + Stale filters - compact cards - remember last tab",
     "Claim alerts toast without yanking you into the board (optional jump)",
     "Week standings show online + Whisper",
   },
@@ -139,7 +142,7 @@ TP.WhatsNew.NOTES = {
   },
   ["3.0.0"] = {
     "Renamed to Pactboard (folder Pactboard/, SavedVariables PactboardDB)",
-    "Migrates HavenDB / older DBs automatically; slash /pact · /pactboard · /haven",
+    "Migrates HavenDB / older DBs automatically; slash /pact - /pactboard - /haven",
     "Companion reads Pactboard.lua; still accepts legacy Haven.lua",
   },
   ["2.8.0"] = {
@@ -151,7 +154,7 @@ TP.WhatsNew.NOTES = {
   },
   ["2.7.0"] = {
     "Discord bridge: guild chat + crafts + trades -> webhook via companion",
-    "/pact bridge test · /pact flush · toggles on Welcome",
+    "/pact bridge test - /pact flush - toggles on Welcome",
     "Richer guild announces for Forever's built-in Discord link",
   },
   ["2.6.1"] = {
@@ -162,7 +165,7 @@ TP.WhatsNew.NOTES = {
     "Optional notes on craft/trade posts",
     "Trade delivery: Mail / Meet / COD",
     "Stale badges + officer purge on Lead",
-    "Specialty crafter hints · /pact digest",
+    "Specialty crafter hints - /pact digest",
   },
   ["2.5.0"] = {
     "Claim toast + board sort + Say re-announce",
@@ -189,7 +192,7 @@ function TP.WhatsNew.MaybeAnnounce()
   TP.After(2.5, function()
     TP.Print("|cffffd100Pactboard " .. TP.VERSION .. "|r - what's new:")
     for _, line in ipairs(lines) do
-      TP.Print("  · " .. line)
+      TP.Print("  - " .. line)
     end
     if TP.UI and TP.UI.Toast then
       TP.UI.Toast("Pactboard " .. TP.VERSION .. " - see chat for what's new", 5)

@@ -110,7 +110,7 @@ function TP.Week.Digest()
   local scores = TP.Week.Scores()
   local top = scores[1] and TP.ShortName(scores[1].person) or "-"
   local line = string.format(
-    "[Pactboard] Digest · crafts %d open/%d claimed · trades %d open/%d claimed · stale %d · week lead %s",
+    "[Pactboard] Digest - crafts %d open/%d claimed - trades %d open/%d claimed - stale %d - week lead %s",
     openC,
     claimedC,
     openT,
@@ -143,7 +143,7 @@ function TP.Week.ExportStandings(limit)
     end
     local mark = medals[i] or (tostring(i) .. ".")
     local line = string.format(
-      "%s %s - week %d · life %d · %s",
+      "%s %s - week %d - life %d - %s",
       mark,
       TP.ShortName(row.person),
       row.week,
@@ -174,7 +174,7 @@ function TP.Week.CopyStandings(limit)
     table.insert(
       lines,
       string.format(
-        "%d. %s - week %d · life %d · %s",
+        "%d. %s - week %d - life %d - %s",
         i,
         TP.ShortName(row.person),
         row.week,
@@ -228,7 +228,7 @@ function TP.Week.BumpStale(limit)
         or t.delivery
         or "Meet"
       local line = string.format(
-        "[Pactboard] Trade still up: %s (%s · %s) - /pact trade",
+        "[Pactboard] Trade still up: %s (%s - %s) - /pact trade",
         shown,
         tostring(t.price or ""),
         delivery

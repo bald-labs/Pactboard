@@ -1,6 +1,6 @@
 --[[ Guild invite requests for alts (anyone can fulfill).
 
-  Primary path: Discord — while on the alt (or phone), paste:
+  Primary path: Discord - while on the alt (or phone), paste:
     !pact invite CharacterName
   in #get-verified (or inviteChannelId). The companion bot pings the guild;
   online members Invite from Atlas or /ginvite.
@@ -202,7 +202,7 @@ end
 function TP.AltInvite.Request(altName, note)
   altName = cleanName(altName)
   if not altName then
-    TP.Print("Usage: /pact invite AltName — or from Discord: !pact invite AltName")
+    TP.Print("Usage: /pact invite AltName - or from Discord: !pact invite AltName")
     return nil
   end
   local me = TP.PlayerKey()
@@ -259,17 +259,17 @@ function TP.AltInvite.Request(altName, note)
   TP.Print(
     "Requested guild invite for |cffffd100"
       .. altName
-      .. "|r — posted to Discord; anyone can Invite on Atlas."
+      .. "|r - posted to Discord; anyone can Invite on Atlas."
   )
   if TP.UI and TP.UI.Toast then
-    TP.UI.Toast("Invite → Discord · " .. altName, 3.5)
+    TP.UI.Toast("Invite -> Discord - " .. altName, 3.5)
   end
   if TP.Discord and TP.Discord.AltInvite then
     TP.Discord.AltInvite(entry)
   end
   if TP.Settings and TP.Settings.Get("announceGuild") and TP.Roster and TP.Roster.Announce then
     TP.Roster.Announce(
-      string.format("[Pactboard] Need guild invite for %s (from %s) — /pact atlas", altName, meShort or "?")
+      string.format("[Pactboard] Need guild invite for %s (from %s) - /pact atlas", altName, meShort or "?")
     )
   end
   if TP.Comm and TP.Comm.BroadcastAltInvite then
@@ -308,7 +308,7 @@ function TP.AltInvite.Fulfill(id)
   if row.requester and not samePlayer(row.requester, me) and TP.Roster and TP.Roster.Whisper then
     TP.Roster.Whisper(
       row.requester,
-      string.format("[Pactboard] Invited your alt %s to the guild — have them accept.", row.altName)
+      string.format("[Pactboard] Invited your alt %s to the guild - have them accept.", row.altName)
     )
   end
   if TP.Comm and TP.Comm.BroadcastAltInvite then

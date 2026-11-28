@@ -1,13 +1,13 @@
---[[ Guild group finder — dungeons, quests, and open-world content.
+--[[ Guild group finder - dungeons, quests, and open-world content.
 
   Modes:
-    lfm  — Looking For More (you have a group / starting one)
-    lfg  — Looking For Group (you want to join)
+    lfm  - Looking For More (you have a group / starting one)
+    lfg  - Looking For Group (you want to join)
 
   Kinds:
-    dungeon — instance runs
-    quest   — questing / quest chains
-    open    — open world (farming, elites, world buffs, gathering, PvP, etc.)
+    dungeon - instance runs
+    quest   - questing / quest chains
+    open    - open world (farming, elites, world buffs, gathering, PvP, etc.)
 
   LFM listings track Tank/Heal/DPS caps and who joined. Listings auto-close
   after 2 hours, or ~10 minutes after the poster goes offline.
@@ -254,7 +254,7 @@ function TP.Groups.SlotsLine(entry)
     end
     return entry.need and entry.need ~= "" and ("Need " .. entry.need) or "Open"
   end
-  return table.concat(bits, " · ")
+  return table.concat(bits, " - ")
 end
 
 function TP.Groups.JoinedLine(entry)
@@ -402,14 +402,14 @@ function TP.Groups.Upsert(entry)
         local name = TP.ShortName(j.key)
         TP.Print(
           string.format(
-            "|cffffd100Groups:|r %s joined %s as %s — click Invite+.",
+            "|cffffd100Groups:|r %s joined %s as %s - click Invite+.",
             name,
             tostring(entry.activity or "?"),
             tostring(j.role or "?")
           )
         )
         if TP.UI and TP.UI.Toast then
-          TP.UI.Toast(name .. " joined — Invite+", 5)
+          TP.UI.Toast(name .. " joined - Invite+", 5)
         end
       end
       return
@@ -500,11 +500,11 @@ function TP.Groups.Post(opts)
   table.insert(TP.db.groups, 1, entry)
 
   local line = string.format(
-    "[Pactboard] %s %s · %s%s%s - /pact groups",
+    "[Pactboard] %s %s - %s%s%s - /pact groups",
     TP.Groups.ModeLabel(mode),
     activity,
     mode == "lfg" and ("as " .. role) or (need ~= "" and ("need " .. need) or role),
-    note ~= "" and (" · " .. note) or "",
+    note ~= "" and (" - " .. note) or "",
     ""
   )
   TP.Print(
@@ -594,7 +594,7 @@ function TP.Groups.Join(id, role)
   end
   TP.Print("Joined " .. tostring(g.activity) .. " as " .. role)
   if TP.UI and TP.UI.Toast then
-    TP.UI.Toast("Joined · poster notified", 3)
+    TP.UI.Toast("Joined - poster notified", 3)
   end
   if TP.Doctor and TP.Doctor.MarkLive then
     TP.Doctor.MarkLive("groups")
@@ -605,7 +605,7 @@ function TP.Groups.Join(id, role)
   if TP.Roster and TP.Roster.Whisper then
     TP.Roster.Whisper(
       g.poster,
-      string.format("Pactboard: I joined your %s as %s — Invite+ when ready", g.activity, role)
+      string.format("Pactboard: I joined your %s as %s - Invite+ when ready", g.activity, role)
     )
   end
   if TP.UI then
@@ -707,5 +707,5 @@ function TP.Groups.Summary(entry)
       table.insert(bits, "need " .. entry.need)
     end
   end
-  return table.concat(bits, " · ")
+  return table.concat(bits, " - ")
 end

@@ -92,10 +92,10 @@ function TP.Trade.Post(item, price, note, delivery)
   local shown = (TP.Util and TP.Util.PlainItemName(entry.item)) or entry.item
   TP.Print("Listed: " .. shown .. " (" .. entry.price .. ", " .. entry.delivery .. ")")
   if TP.Settings and TP.Settings.Get("announceGuild") and TP.Roster and TP.Roster.Announce then
-    local noteBit = entry.note ~= "" and (" · " .. entry.note) or ""
+    local noteBit = entry.note ~= "" and (" - " .. entry.note) or ""
     TP.Roster.Announce(
       string.format(
-        "[Pactboard] Trade: %s (%s · %s)%s - /pact trade",
+        "[Pactboard] Trade: %s (%s - %s)%s - /pact trade",
         shown,
         entry.price,
         entry.delivery,
@@ -207,7 +207,7 @@ function TP.Trade.Complete(id)
       local shown = (TP.Util and TP.Util.PlainItemName(t.item)) or t.item
       TP.Print(string.format("Trade done: %s (+%d to %s)", shown, pts, who))
       if TP.UI and TP.UI.Toast then
-        TP.UI.Toast(string.format("Trade done · +%d life to %s", pts, who), 4)
+        TP.UI.Toast(string.format("Trade done - +%d life to %s", pts, who), 4)
       end
       if TP.Comm then TP.Comm.BroadcastTrade(t) end
       if TP.UI then TP.UI.Refresh() end

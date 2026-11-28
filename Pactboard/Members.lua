@@ -105,7 +105,7 @@ function TP.Members.DismissAttention(personKey, kind)
     return
   end
   local prev = TP.db.attentionDismissed[short]
-  -- Legacy: bare number timestamp → upgrade
+  -- Legacy: bare number timestamp -> upgrade
   if type(prev) == "number" then
     prev = { at = prev, kind = "legacy" }
   end
@@ -226,7 +226,7 @@ function TP.Members.SetJoinedAt(playerKey, ts)
     TP.Print("Cleared join date for " .. TP.ShortName(key))
   else
     row.joinedAt = ts
-    TP.Print(string.format("Set join date for %s · %s", TP.ShortName(key), date("%Y-%m-%d", ts)))
+    TP.Print(string.format("Set join date for %s - %s", TP.ShortName(key), date("%Y-%m-%d", ts)))
   end
   if TP.Comm and TP.Comm.BroadcastMemberMeta then
     TP.Comm.BroadcastMemberMeta(key, row)
@@ -267,17 +267,17 @@ function TP.Members.PromptTenure(playerKey, anchor)
     { label = "45 days", value = "45" },
     { label = "60 days (Mercenary)", value = "60" },
     { label = "90 days", value = "90" },
-    { label = "Custom… (now " .. cur .. "d)", value = "custom" },
+    { label = "Custom... (now " .. cur .. "d)", value = "custom" },
   }
   local function apply(days)
     if TP.Members.SetJoinedDaysAgo(playerKey, days) then
       if TP.UI and TP.UI.Toast then
-        TP.UI.Toast(short .. " · " .. tostring(days) .. "d in guild", 3)
+        TP.UI.Toast(short .. " - " .. tostring(days) .. "d in guild", 3)
       end
     end
   end
   if TP.UI and TP.UI.OpenPicker then
-    TP.UI.OpenPicker(anchor, "Tenure · " .. short, opts, function(value)
+    TP.UI.OpenPicker(anchor, "Tenure - " .. short, opts, function(value)
       if value == "custom" then
         if TP.Util and TP.Util.PromptNumber then
           TP.Util.PromptNumber("Days in guild for " .. short .. ":", tostring(cur), function(n)
@@ -436,7 +436,7 @@ function TP.Members.IngestRosterRow(info)
     row.firstSeen = now
     isNew = true
     -- Only flag Lead "new" after the roster has been seeded once.
-    -- First scan stamps everyone with firstSeen — that must not flood Lead.
+    -- First scan stamps everyone with firstSeen - that must not flood Lead.
     TP.EnsureDB()
     if TP.db.membersBootstrapped and not TP.db._rosterSeeding then
       row.alertNew = true
@@ -531,7 +531,7 @@ function TP.Members.ScanThresholdAlerts()
           TP.db.rankMeta[pk] = meta
           TP.Print(
             string.format(
-              "%s is ready for |cffffd100%s|r (%dd tracked · %d life). /pact promote %s",
+              "%s is ready for |cffffd100%s|r (%dd tracked - %d life). /pact promote %s",
               TP.ShortName(pk),
               prog.next.name,
               prog.tenureDays or 0,
@@ -594,7 +594,7 @@ function TP.Members.RefreshFromRoster()
     end
     return
   end
-  -- Fallback only — prefer Roster.Members() above so parsing stays in one place.
+  -- Fallback only - prefer Roster.Members() above so parsing stays in one place.
   local n = GetNumGuildMembers and GetNumGuildMembers() or 0
   for i = 1, n do
     local name, rankName, rankIndex, level, classDisplay, zone, _, _, a9, a10, classFile =

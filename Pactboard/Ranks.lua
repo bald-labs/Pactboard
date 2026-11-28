@@ -540,7 +540,7 @@ function TP.Ranks.SetMinDays(rankId, minDays)
   for _, r in ipairs(TP.Ranks.EnsureLive()) do
     if r.id == rankId then
       r.minDays = minDays
-      TP.Print(string.format("%s · tenure gate %d day(s)", r.name, minDays))
+      TP.Print(string.format("%s - tenure gate %d day(s)", r.name, minDays))
       touchAndBroadcast(r)
       return true
     end
@@ -676,9 +676,9 @@ function TP.Ranks.ExplainNext(prog)
     table.insert(bits, "officer appointment")
   end
   if #bits == 0 then
-    return "You've met the gates for " .. nextName .. " — an officer can promote you in-game.", nextName
+    return "You've met the gates for " .. nextName .. " - an officer can promote you in-game.", nextName
   end
-  return "To reach " .. nextName .. " you still need: " .. table.concat(bits, " · "), nextName
+  return "To reach " .. nextName .. " you still need: " .. table.concat(bits, " - "), nextName
 end
 
 function TP.Ranks.ExplainRank(rank, currentId)
@@ -703,7 +703,7 @@ function TP.Ranks.ExplainRank(rank, currentId)
     table.insert(parts, "officer pick only")
   end
   local mark = (currentId and rank.id == currentId) and " (you)" or ""
-  return rank.name .. mark .. " — " .. table.concat(parts, " · ")
+  return rank.name .. mark .. " - " .. table.concat(parts, " - ")
 end
 
 function TP.Ranks.PromotionCandidates()

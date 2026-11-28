@@ -731,7 +731,7 @@ function TP.Atlas.Who(nameOrKey)
       "|cffffd100%s|r%s - %s",
       TP.ShortName(row.main),
       matchedAlt and (" (via " .. TP.ShortName(matchedAlt) .. ")") or "",
-      table.concat(bits, " · ")
+      table.concat(bits, " - ")
     )
   )
   if row.publicNote and row.publicNote ~= "" then

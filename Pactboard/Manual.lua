@@ -9,21 +9,21 @@ function TP.Manual.Pages()
   local pages = {
     {
       title = "Open Pactboard",
-      body = "Type /pact. Tabs: Welcome · Atlas · Craft · Trade · Groups · Recruit · Week · Settings"
-        .. (officer and " · Lead" or "")
+      body = "Type /pact. Tabs: Welcome - Atlas - Craft - Trade - Groups - Recruit - Week - Settings"
+        .. (officer and " - Lead" or "")
         .. ". Keys 1-9 switch tabs while the window is open.",
     },
     {
       title = "First steps",
-      body = "1) Atlas - link alts and set your craft specialty.\n2) Need an alt invited? On the alt, Discord: !pact invite AltName — guild mates Invite from Atlas or /ginvite.\n3) Craft / Trade - post or claim jobs.\n4) Groups - LFM/LFG.\n5) Join Discord from Welcome.\n6) /pact verify → paste in #get-verified → Got role.",
+      body = "1) Atlas - link alts and set your craft specialty.\n2) Need an alt invited? On the alt, Discord: !pact invite AltName - guild mates Invite from Atlas or /ginvite.\n3) Craft / Trade - post or claim jobs.\n4) Groups - LFM/LFG.\n5) Join Discord from Welcome.\n6) /pact verify -> paste in #get-verified -> Got role.",
     },
     {
       title = "Groups",
-      body = "Groups tab (or /pact groups / /pact lfg): post LFM or LFG. LFM sets Tank/Heal/DPS caps — Join fills a slot, Leave frees it. Poster gets a toast + chat nudge to Invite +. Listings auto-close after 2 hours, or ~10 minutes after the poster goes offline.",
+      body = "Groups tab (or /pact groups / /pact lfg): post LFM or LFG. LFM sets Tank/Heal/DPS caps - Join fills a slot, Leave frees it. Poster gets a toast + chat nudge to Invite +. Listings auto-close after 2 hours, or ~10 minutes after the poster goes offline.",
     },
     {
       title = "Recruit",
-      body = "Recruit tab: one button per zone with a themed guild pitch. Paste fills the chat box — pick Say/Yell/General and press Enter. /pact recruit or Paste here uses your current zone.",
+      body = "Recruit tab: one button per zone with a themed guild pitch. Paste fills the chat box - pick Say/Yell/General and press Enter. /pact recruit or Paste here uses your current zone.",
     },
     {
       title = "Ranks",
@@ -31,7 +31,7 @@ function TP.Manual.Pages()
     },
     {
       title = "Handy commands",
-      body = "/pact · /pact doctor · /pact live · /pact undo · /pact verify · /pact verified · /pact who Name · /pact find Specialty · /pact who online · /pact help · /pact version",
+      body = "/pact - /pact doctor - /pact live - /pact undo - /pact verify - /pact verified - /pact who Name - /pact find Specialty - /pact who online - /pact help - /pact version",
     },
     {
       title = "Live guild pass",
@@ -39,7 +39,7 @@ function TP.Manual.Pages()
     },
     {
       title = "Updates (WowUp Forever)",
-      body = "1) WowUp → Install from URL → https://github.com/bald-labs/Pactboard\n2) Flavor: Forever (Interface 16001).\n3) Update when WowUp shows a new release; fully restart the client (not only /reload) after a first install.\n4) Check /pact version matches GitHub latest.\nManual zip: extract Pactboard-*-forever.zip into Interface/AddOns (folder must be named Pactboard).",
+      body = "1) WowUp -> Install from URL -> https://github.com/bald-labs/Pactboard\n2) Flavor: Forever (Interface 16001).\n3) Update when WowUp shows a new release; fully restart the client (not only /reload) after a first install.\n4) Check /pact version matches GitHub latest.\nManual zip: extract Pactboard-*-forever.zip into Interface/AddOns (folder must be named Pactboard).",
     },
     {
       title = "Craft / Trade claims",
@@ -49,11 +49,11 @@ function TP.Manual.Pages()
   if officer then
     table.insert(pages, {
       title = "Officers / Lead",
-      body = "Lead → Needs attention is the officer inbox (new members, Discord→Sworn, promote-ready). Tenure section lists members with Set / 30d / 60d. Atlas cards also have Tenure. Lead access names lock who sees Lead. Keep companion/pactboard-bridge.mjs running; Settings shows heartbeat + secret fingerprint.",
+      body = "Lead -> Needs attention is the officer inbox (new members, Discord-to-Sworn, promote-ready). Tenure section lists members with Set / 30d / 60d. Atlas cards also have Tenure. Lead access names lock who sees Lead. Keep companion/pactboard-bridge.mjs running; Settings shows heartbeat + secret fingerprint.",
     })
     table.insert(pages, {
       title = "Officer commands",
-      body = "/pact ready · /pact doctor · /pact sworn Name · /pact discordmark Name · /pact verify Main Alt · /pact unlink Main Alt · /pact bonus Name 5 reason · /pact promote Name · /pact tenure Name [days]",
+      body = "/pact ready - /pact doctor - /pact sworn Name - /pact discordmark Name - /pact verify Main Alt - /pact unlink Main Alt - /pact bonus Name 5 reason - /pact promote Name - /pact tenure Name [days]",
     })
   end
   return pages

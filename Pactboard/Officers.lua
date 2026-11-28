@@ -61,7 +61,7 @@ function TP.Officers.RoleLabel()
   return "Member"
 end
 
---- Single officer inbox: real newcomers, Discord→Sworn, contribution promotes.
+--- Single officer inbox: real newcomers, Discord-to-Sworn, contribution promotes.
 --- Caps lists so Lead stays scannable; full lists stay on /pact ready.
 function TP.Officers.NeedsAttention()
   local newcomers = (TP.Members and TP.Members.NewCandidates and TP.Members.NewCandidates(3)) or {}

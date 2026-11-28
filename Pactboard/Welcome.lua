@@ -45,7 +45,7 @@ function TP.Welcome.StatusItems()
     },
     {
       id = "specialty",
-      label = specialtyDone and ("Specialty · " .. card.tags) or "Set your craft specialty on Atlas",
+      label = specialtyDone and ("Specialty - " .. card.tags) or "Set your craft specialty on Atlas",
       done = specialtyDone and true or false,
       action = "atlas",
     },

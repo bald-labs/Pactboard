@@ -167,7 +167,7 @@ function TP.Discord.Trade(entry)
   local note = entry.note and entry.note ~= "" and ("\nNote: " .. TP.Discord.Strip(entry.note)) or ""
   local who = TP.ShortName(entry.seller)
   local line = string.format(
-    "**Trade** - %s · %s · %s from **%s**%s\n`/pact trade`",
+    "**Trade** - %s - %s - %s from **%s**%s\n`/pact trade`",
     item,
     tostring(entry.price or ""),
     delivery,
@@ -176,7 +176,7 @@ function TP.Discord.Trade(entry)
   )
   enqueue("trade", line, {
     title = "Trade listing",
-    description = string.format("%s · %s · %s%s", item, tostring(entry.price or ""), delivery, note),
+    description = string.format("%s - %s - %s%s", item, tostring(entry.price or ""), delivery, note),
     color = 0xc4a035,
     fields = {
       { name = "Seller", value = who, inline = true },
@@ -193,7 +193,7 @@ function TP.Discord.AltInvite(entry)
   local alt = tostring(entry.altName)
   local note = entry.note and entry.note ~= "" and ("\n" .. TP.Discord.Strip(entry.note)) or ""
   local line = string.format(
-    "**Guild invite needed** for **%s** (from **%s**)%s\nIn game: Atlas → Invite · or `/ginvite %s`\nOr Discord: `!pact invite %s`",
+    "**Guild invite needed** for **%s** (from **%s**)%s\nIn game: Atlas -> Invite - or `/ginvite %s`\nOr Discord: `!pact invite %s`",
     alt,
     who,
     note,
@@ -202,7 +202,7 @@ function TP.Discord.AltInvite(entry)
   )
   enqueue("altinvite", line, {
     title = "Guild invite needed",
-    description = string.format("%s — requested by %s%s", alt, who, note),
+    description = string.format("%s - requested by %s%s", alt, who, note),
     color = 0xe67e22,
     fields = {
       { name = "Alt", value = alt, inline = true },
@@ -549,7 +549,7 @@ function TP.Discord.StatusLine()
     table.insert(bits, "trade")
   end
   local wh = (d.webhook and d.webhook ~= "") and "webhook set" or "set webhook in companion or Lead"
-  return string.format("Discord bridge: ON · %s · queue %d · %s", table.concat(bits, "/"), n, wh)
+  return string.format("Discord bridge: ON - %s - queue %d - %s", table.concat(bits, "/"), n, wh)
 end
 
 --- Short fingerprint so officers can spot addon vs companion secret mismatches.
@@ -567,7 +567,7 @@ function TP.Discord.SecretPreview()
   if #s <= 4 then
     return s
   end
-  return s:sub(1, 4) .. "…"
+  return s:sub(1, 4) .. "..."
 end
 
 --- Companion status for Settings (heartbeat written by pactboard-bridge.mjs).
@@ -583,16 +583,16 @@ function TP.Discord.CompanionStatus()
   local badgeColor = nil -- filled by UI
   local ok = true
 
-  table.insert(lines, "Queue " .. queue .. (queue > 0 and " · /reload to flush" or " · clear"))
+  table.insert(lines, "Queue " .. queue .. (queue > 0 and " - /reload to flush" or " - clear"))
   table.insert(lines, "Webhook: " .. (webhook and "set" or "missing (companion config.json or Lead)"))
-  table.insert(lines, "Verify secret: " .. TP.Discord.SecretPreview() .. " · fp " .. fp)
+  table.insert(lines, "Verify secret: " .. TP.Discord.SecretPreview() .. " - fp " .. fp)
 
   if hb and tonumber(hb.at) then
     local age = TP.Now() - tonumber(hb.at)
     local ageTxt = age < 90 and "just now"
       or (age < 3600 and (math.floor(age / 60) .. "m ago") or (math.floor(age / 3600) .. "h ago"))
     local bot = hb.bot and ("bot " .. (hb.botName ~= "" and hb.botName or "ON")) or "bot OFF"
-    table.insert(lines, "Heartbeat: " .. ageTxt .. " · " .. bot)
+    table.insert(lines, "Heartbeat: " .. ageTxt .. " - " .. bot)
     local fix = nil
     if hb.secretFp and tostring(hb.secretFp) ~= fp then
       table.insert(lines, "SECRET MISMATCH vs companion (fp " .. tostring(hb.secretFp) .. ")")
@@ -630,7 +630,7 @@ function TP.Discord.CompanionStatus()
     )
     table.insert(
       lines,
-      "Fix: `cd companion` → `node pactboard-bridge.mjs` → leave it running → /reload in-game."
+      "Fix: `cd companion` -> `node pactboard-bridge.mjs` -> leave it running -> /reload in-game."
     )
     badge = queue > 0 and "QUEUE" or "IDLE"
     if queue > 0 then
