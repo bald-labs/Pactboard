@@ -1,5 +1,8 @@
 # Changelog
 
+## 3.16.2
+- Companion: auto-find `#mercenary-pactboard` (and `#get-verified`) by name for `!pact invite` — no need to hardcode `inviteChannelId`
+
 ## 3.16.1
 - Companion: more reliable `!pact invite` / `!invite` handling, clearer logs, reply fallback
 

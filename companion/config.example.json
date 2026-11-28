@@ -10,6 +10,7 @@
   "guildId": "",
   "verifyChannelId": "",
   "inviteChannelId": "",
+  "inviteChannelNames": ["mercenary-pactboard", "get-verified"],
   "invitePingRoleId": "",
   "memberRoleId": "",
   "pendingRoleId": "",

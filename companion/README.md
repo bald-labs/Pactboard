@@ -24,7 +24,8 @@ Every member with Pactboard can verify — **no `wowDir` required** for verify.
 | `botToken` | Bot token |
 | `guildId` | Server ID |
 | `verifyChannelId` | `#get-verified` channel ID |
-| `inviteChannelId` | Optional separate channel for `!pact invite` (defaults to verify channel) |
+| `inviteChannelId` | Optional snowflake for `#mercenary-pactboard` (or leave blank — auto-resolved by name) |
+| `inviteChannelNames` | Channel names to poll for invites (default: `mercenary-pactboard`, `get-verified`) |
 | `invitePingRoleId` | Optional role to @ when someone needs a guild invite |
 | `memberRoleId` | Mercenary Pact role ID |
 | `pendingRoleId` | Pending Verify role ID |
@@ -56,7 +57,7 @@ When you're **on the alt** (not in guild yet), you can't use Pactboard on your m
 !pact invite YourAltName
 ```
 
-Paste that in `#get-verified` (or `inviteChannelId`). The bot replies and pings the guild. Online members with invite rights:
+Paste that in `#mercenary-pactboard` (or `#get-verified`). The bot replies and pings the guild. Online members with invite rights:
 
 - In-game **Atlas → Invite**, or
 - `/ginvite YourAltName`

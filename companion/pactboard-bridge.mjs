@@ -35,8 +35,12 @@ const DEFAULTS = {
   pendingRoleId: "",
   verifyPrefix: "!pact",
   verifySecret: "MercPactVerify",
-  // Optional: channel for !pact invite (defaults to verifyChannelId)
+  // Optional: channel for !pact invite (defaults to verifyChannelId + name match)
   inviteChannelId: "",
+  // Extra invite channel snowflakes (comma-separated string or array)
+  inviteChannelIds: [],
+  // Channel names to auto-poll for !pact invite (matched case-insensitively)
+  inviteChannelNames: ["mercenary-pactboard", "get-verified"],
   // Optional Discord role id to ping on invite requests (e.g. officers)
   invitePingRoleId: "",
 };
@@ -539,14 +543,69 @@ async function replyInChannel(cfg, channelId, messageId, content, dryRun) {
   }
 }
 
+function asIdList(value) {
+  if (Array.isArray(value)) {
+    return value.map((v) => String(v || "").trim()).filter(Boolean);
+  }
+  return String(value || "")
+    .split(/[,\s]+/)
+    .map((v) => v.trim())
+    .filter(Boolean);
+}
+
 function inviteChannelIds(cfg) {
   const ids = [];
-  const invite = String(cfg.inviteChannelId || "").trim();
-  const verify = String(cfg.verifyChannelId || "").trim();
-  if (invite) ids.push(invite);
-  if (verify && verify !== invite) ids.push(verify);
-  else if (verify && !invite) ids.push(verify);
+  const seen = new Set();
+  const push = (id) => {
+    const s = String(id || "").trim();
+    if (!s || seen.has(s)) return;
+    seen.add(s);
+    ids.push(s);
+  };
+  push(cfg.inviteChannelId);
+  for (const id of asIdList(cfg.inviteChannelIds)) push(id);
+  for (const id of asIdList(cfg._resolvedInviteChannelIds)) push(id);
+  push(cfg.verifyChannelId);
   return ids;
+}
+
+/** Resolve inviteChannelNames / missing IDs against the guild channel list. */
+async function resolveInviteChannels(cfg) {
+  if (!botConfigured(cfg) || !cfg.guildId) return [];
+  const wantNames = new Set(
+    asIdList(cfg.inviteChannelNames).map((n) => n.toLowerCase().replace(/^#/, "")),
+  );
+  // Always try the Mercenary Pactboard channel by name if nothing else is set
+  if (wantNames.size === 0) {
+    wantNames.add("mercenary-pactboard");
+    wantNames.add("get-verified");
+  }
+  let channels = [];
+  try {
+    channels = await discordApi(cfg, "GET", `/guilds/${cfg.guildId}/channels`);
+  } catch (err) {
+    console.error("Could not list guild channels for invite auto-resolve:", err.message || err);
+    return [];
+  }
+  const resolved = [];
+  const labels = [];
+  for (const ch of channels || []) {
+    // 0 = text, 5 = announcement
+    if (ch.type !== 0 && ch.type !== 5) continue;
+    const name = String(ch.name || "").toLowerCase();
+    if (!wantNames.has(name)) continue;
+    resolved.push(String(ch.id));
+    labels.push(`#${ch.name} (${ch.id})`);
+  }
+  cfg._resolvedInviteChannelIds = resolved;
+  if (labels.length) {
+    console.log(`  auto-resolved invite channel(s): ${labels.join(", ")}`);
+  } else if (wantNames.size) {
+    console.warn(
+      `  no guild channels matched inviteChannelNames: ${[...wantNames].join(", ")}`,
+    );
+  }
+  return resolved;
 }
 
 async function handleInviteRequest(cfg, state, msg, channelId, altName) {
@@ -917,14 +976,15 @@ async function main() {
     console.log("  verify bot: ON");
     console.log("    !pact Name CODE     - Discord verify");
     console.log("    !pact invite Name   - alt guild invite (also !invite Name)");
-    console.log(`  listening in channel(s): ${inviteChannelIds(cfg).join(", ") || "(none)"}`);
     console.log(`  verifySecret: ${(cfg.verifySecret || "MercPactVerify").slice(0, 4)}…`);
-    if (cfg.inviteChannelId) console.log(`  invite channel override: ${cfg.inviteChannelId}`);
+    if (cfg.inviteChannelId) console.log(`  inviteChannelId: ${cfg.inviteChannelId}`);
     try {
       const me = await discordApi(cfg, "GET", "/users/@me");
       console.log(`  token OK · logged in as ${me.username}#${me.discriminator || "0"} (${me.id})`);
       state._botUsername = me.username || "";
       console.log(`  secret fingerprint: ${secretFingerprint(cfg.verifySecret)} (must match in-game Settings)`);
+      await resolveInviteChannels(cfg);
+      console.log(`  listening in channel(s): ${inviteChannelIds(cfg).join(", ") || "(none)"}`);
       startGatewayPresence(cfg);
     } catch (err) {
       console.error("  bot token FAILED:", err.message || err);
