@@ -1,6 +1,10 @@
 # Changelog
 
 ## 3.8.3
+- Fix empty-square glyphs (arrows, checkmarks, status dots) — Forever fonts lack those Unicode chars
+- Harden guild online detection: trust zone column + recent guild/party chat presence
+
+## 3.8.2
 - WowUp Forever packaging: ship `release.json` + `Pactboard-*-forever.zip` on every GitHub Release
 - TOC marks GitHub repo for managers; clearer update path if a manual install was stuck
 

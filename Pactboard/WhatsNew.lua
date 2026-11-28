@@ -7,6 +7,10 @@ TP.WhatsNew = {}
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
   ["3.8.3"] = {
+    "Empty [] boxes fixed - Forever fonts lack arrows/checkmarks/dots; UI is ASCII now",
+    "Online status: trust zone column + guild/party chat presence when roster lag marks people Offline",
+  },
+  ["3.8.2"] = {
     "WowUp Forever: release.json + -forever.zip so updates detect correctly",
     "If stuck on an old build: WowUp -> Install from URL -> github.com/bald-labs/Pactboard (or replace the zip and fully restart)",
   },
