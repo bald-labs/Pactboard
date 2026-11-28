@@ -61,6 +61,7 @@ local filters = {
   tenureQuery = "",
   tenurePage = 1,
   weekPage = 1,
+  atlasPage = 1,
 }
 local itemLinkTarget -- edit box waiting for shift-click item
 local toastFrame
@@ -738,15 +739,18 @@ local function hideChrome()
   closePicker()
 end
 
-local function btn(key, label, w)
+local function btn(key, label, w, fixed)
   if not chrome[key] then
     chrome[key] = makeBtn(scrollChild)
   end
   styleBtn(chrome[key])
   chrome[key]:EnableMouse(true)
   local width = w or fitBtnWidth(label)
-  if w and label and w < fitBtnWidth(label) then
+  if not fixed and w and label and w < fitBtnWidth(label) then
     width = fitBtnWidth(label)
+  end
+  if fixed and w then
+    width = w
   end
   chrome[key]:SetSize(width, 24)
   chrome[key]:SetText(label)
@@ -1844,9 +1848,10 @@ local function renderSettings()
   reset()
   addPageHeader("Prefs", "Options first - Discord verify below - companion sync for officers.")
 
-  local function toggleSetting(key, chromeKey, onLabel, offLabel, width)
+  local PREF_W = 200
+  local function toggleSetting(key, chromeKey, onLabel, offLabel)
     local on = TP.Settings.Get(key)
-    local b = btn(chromeKey, on and onLabel or offLabel, width or 200)
+    local b = btn(chromeKey, on and onLabel or offLabel, PREF_W, true)
     b:ClearAllPoints()
     b:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
     b:SetScript("OnClick", function()
@@ -1857,12 +1862,12 @@ local function renderSettings()
   end
 
   addSection("Preferences")
-  toggleSetting("announceGuild", "set_announce", "Announce: ON", "Announce: OFF", 130)
-  toggleSetting("layerHost", "set_layerhost", "Layer host: ON", "Layer host: OFF", 140)
-  toggleSetting("layerAnnounce", "set_layerann", "Layer chat: ON", "Layer chat: OFF", 140)
-  toggleSetting("layerAutoLeave", "set_layerleave", "Layer leave: ON", "Layer leave: OFF", 140)
+  toggleSetting("announceGuild", "set_announce", "Announce: ON", "Announce: OFF")
+  toggleSetting("layerHost", "set_layerhost", "Layer host: ON", "Layer host: OFF")
+  toggleSetting("layerAnnounce", "set_layerann", "Layer chat: ON", "Layer chat: OFF")
+  toggleSetting("layerAutoLeave", "set_layerleave", "Layer leave: ON", "Layer leave: OFF")
   local leaveDelay = (TP.Layer and TP.Layer.LeaveDelay and TP.Layer.LeaveDelay()) or 15
-  local delayPref = btn("set_layerdelay", "Leave delay: " .. leaveDelay .. "s", 150)
+  local delayPref = btn("set_layerdelay", "Leave delay: " .. leaveDelay .. "s", PREF_W, true)
   delayPref:ClearAllPoints()
   delayPref:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
   delayPref:SetScript("OnClick", function()
@@ -1877,20 +1882,20 @@ local function renderSettings()
     "GameFontDisableSmall",
     MUTED
   )
-  toggleSetting("attentionNudge", "set_attnudge", "Nudges: ON", "Nudges: OFF", 120)
+  toggleSetting("attentionNudge", "set_attnudge", "Nudges: ON", "Nudges: OFF")
   addText(
     "Nudges: toast when your claims or posts go stale (about every 45 min).",
     "GameFontDisableSmall",
     MUTED
   )
-  toggleSetting("showMinimap", "set_mini", "Minimap: ON", "Minimap: OFF", 120)
-  toggleSetting("compactCards", "set_compact", "Compact: ON", "Compact: OFF", 120)
-  toggleSetting("rememberLastTab", "set_lasttab", "Remember tab: ON", "Remember tab: OFF", 150)
+  toggleSetting("showMinimap", "set_mini", "Minimap: ON", "Minimap: OFF")
+  toggleSetting("compactCards", "set_compact", "Compact: ON", "Compact: OFF")
+  toggleSetting("rememberLastTab", "set_lasttab", "Remember tab: ON", "Remember tab: OFF")
   addText("Alerts", "GameFontDisableSmall", MUTED)
-  toggleSetting("alertSound", "set_sound", "Sound: ON", "Sound: OFF", 110)
-  toggleSetting("alertToast", "set_toast", "Toast: ON", "Toast: OFF", 110)
-  toggleSetting("alertJump", "set_jump", "Jump on claim: ON", "Jump on claim: OFF", 160)
-  toggleSetting("discordJoined", "set_discordjoined", "Discord: YES", "Discord: NO", 130)
+  toggleSetting("alertSound", "set_sound", "Sound: ON", "Sound: OFF")
+  toggleSetting("alertToast", "set_toast", "Toast: ON", "Toast: OFF")
+  toggleSetting("alertJump", "set_jump", "Jump on claim: ON", "Jump on claim: OFF")
+  toggleSetting("discordJoined", "set_discordjoined", "Discord: YES", "Discord: NO")
 
   local staleDays = TP.Util and TP.Util.StaleDays() or 7
   local staleBtn = btn("set_stale", "Stale: " .. staleDays .. "d", 110)
@@ -2365,14 +2370,15 @@ local function renderAtlas()
     end
     openPicker(self, "Specialty filter", opts, function(value, label)
       filters.atlasTag = value
+      filters.atlasPage = 1
       setPick("atlasTagFilter", value, label)
       TP.UI.Refresh()
     end)
   end)
   tagFilter:Show()
 
-  local onlineFilter = getPick("atlasOnlineFilter", 90, "Online")
-  local curOnline = filters.atlasOnline or "online"
+  local onlineFilter = getPick("atlasOnlineFilter", 90, "All")
+  local curOnline = filters.atlasOnline or "all"
   setPick(
     "atlasOnlineFilter",
     curOnline,
@@ -2387,6 +2393,7 @@ local function renderAtlas()
       { label = "Offline", value = "offline" },
     }, function(value, label)
       filters.atlasOnline = value
+      filters.atlasPage = 1
       setPick("atlasOnlineFilter", value, label)
       TP.UI.Refresh()
     end)
@@ -2397,6 +2404,9 @@ local function renderAtlas()
   atlasRefresh:ClearAllPoints()
   atlasRefresh:SetPoint("LEFT", onlineFilter, "RIGHT", 8, 0)
   atlasRefresh:SetScript("OnClick", function()
+    if TP.Atlas and TP.Atlas.InvalidateList then
+      TP.Atlas.InvalidateList()
+    end
     if TP.Roster and TP.Roster.Request then
       TP.Roster.Request(true)
     end
@@ -2442,11 +2452,12 @@ local function renderAtlas()
   local list = TP.Atlas.List()
   local q = (filters.atlasQuery or ""):lower()
   local tagWant = filters.atlasTag or "all"
-  local onlineWant = filters.atlasOnline or "online"
+  local onlineWant = filters.atlasOnline or "all"
   local onlineMap = (TP.Roster and TP.Roster.OnlineMap and TP.Roster.OnlineMap()) or {}
-  local shown = 0
-  local quietOffline = 0
-  local collapsedOffline = filters.atlasCollapseOffline ~= false
+  local filtered = {}
+  local myKey = TP.PlayerKey()
+  local myPerson = myKey and TP.PersonKeyForPlayer and TP.PersonKeyForPlayer(myKey) or myKey
+  local canManage = TP.CanManagePact and TP.CanManagePact()
   if #list == 0 then
     addCard({
       title = "Roster loading...",
@@ -2456,25 +2467,28 @@ local function renderAtlas()
         if TP.Roster and TP.Roster.Request then
           TP.Roster.Request(true)
         end
+        if TP.Atlas and TP.Atlas.InvalidateList then
+          TP.Atlas.InvalidateList()
+        end
         TP.UI.Refresh()
       end,
     })
   else
     for _, row in ipairs(list) do
-      if tagWant ~= "all" and (row.tags or "") ~= tagWant then
-        -- skip
-      else
+      if tagWant == "all" or (row.tags or "") == tagWant then
         local isOnline = false
         if TP.Roster and TP.Roster.MapOnline then
           isOnline = TP.Roster.MapOnline(onlineMap, row.main)
         elseif TP.Roster and TP.Roster.IsOnline then
           isOnline = TP.Roster.IsOnline(row.main)
         end
+        local okPresence = true
         if onlineWant == "online" and not isOnline then
-          -- skip
+          okPresence = false
         elseif onlineWant == "offline" and isOnline then
-          -- skip
-        else
+          okPresence = false
+        end
+        if okPresence then
           local hay = (
             TP.ShortName(row.main)
             .. " "
@@ -2486,218 +2500,179 @@ local function renderAtlas()
             hay = hay .. " " .. TP.ShortName(a.key):lower()
           end
           if q == "" or hay:find(q, 1, true) then
-            local myKey = TP.PlayerKey()
-            local myPerson = TP.PersonKeyForPlayer(myKey)
-            local isYou = (myPerson and myPerson == row.main)
-              or (myKey and myKey == row.main)
-              or (myKey and TP.ShortName(myKey):lower() == TP.ShortName(row.main):lower())
-            local hasSignal = isYou
-              or isOnline
-              or (row.tags and row.tags ~= "")
-              or (row.publicNote and row.publicNote ~= "")
-              or (#row.alts > 0)
-              or (TP.CanManagePact and TP.CanManagePact() and row.officerNote and row.officerNote ~= "")
-            -- When browsing All, fold empty offline cards into one summary
-            if onlineWant == "all" and collapsedOffline and not hasSignal then
-              quietOffline = quietOffline + 1
-            else
-            shown = shown + 1
-            local prog = TP.Ranks.Progress(row.main)
-            local altBits = {}
-            local allVerified = true
-            for _, a in ipairs(row.alts) do
-              table.insert(altBits, TP.ShortName(a.key) .. (a.verified and "" or "?"))
-              if not a.verified then
-                allVerified = false
-              end
-            end
-            local rosterRow = TP.Roster and TP.Roster.Lookup and TP.Roster.Lookup(row.main)
-            local zone = rosterRow and rosterRow.zone
-            if zone and tostring(zone):lower():find("offline", 1, true) then
-              zone = nil
-            end
-            local bodyLines = {}
-            if row.tags and row.tags ~= "" then
-              table.insert(bodyLines, row.tags)
-            end
-            if row.publicNote and row.publicNote ~= "" then
-              table.insert(bodyLines, row.publicNote)
-            end
-            if #altBits > 0 then
-              table.insert(bodyLines, "Alts: " .. table.concat(altBits, ", "))
-            end
-            if zone and isOnline then
-              table.insert(bodyLines, zone)
-            end
-            if TP.CanManagePact and TP.CanManagePact() and row.officerNote ~= "" then
-              table.insert(bodyLines, "Officer: " .. row.officerNote)
-            end
-            local body = #bodyLines > 0 and table.concat(bodyLines, "\n") or "No specialty or note yet"
-            local badge = isYou and "YOU"
-              or (isOnline and "ON")
-              or ((#row.alts > 0 and not allVerified) and "ALT?" or "OFF")
-            local badgeColor = isYou and GOLD or (isOnline and GOOD or MUTED)
-            local mainName = (TP.Roster and TP.Roster.Colored and TP.Roster.Colored(row.main))
-              or TP.ShortName(row.main)
-            local guildRank = TP.Roster and TP.Roster.GuildRank and select(1, TP.Roster.GuildRank(row.main))
-            local pactRank = prog.current and prog.current.name or nil
-            local titleRank = guildRank or pactRank or "?"
-            local canManageCard = (TP.CanManagePact and TP.CanManagePact())
-              or isYou
-            local nextHint = ""
-            if prog.next then
-              nextHint = string.format(
-                "\nNext: %s - %d life%s%s",
-                prog.next.name,
-                prog.next.minLifetime or 0,
-                ((prog.next.minDays or 0) > 0) and (" - " .. prog.next.minDays .. "d") or "",
-                prog.next.requireDiscord and " - Discord" or ""
-              )
-              if prog.blockReason then
-                nextHint = nextHint .. "\nBlocked: " .. tostring(prog.blockReason)
-              end
-            end
-            local discLinked = TP.Discord and TP.Discord.IsLinked and TP.Discord.IsLinked(row.main)
-            local metaBits = {}
-            if pactRank then
-              table.insert(metaBits, pactRank)
-            end
-            table.insert(metaBits, (prog.score or 0) .. " life")
-            local tenure = TP.Members and TP.Members.FormatTenure and TP.Members.FormatTenure(row.main)
-            if tenure then
-              table.insert(metaBits, tenure)
-            end
-            if discLinked then
-              table.insert(metaBits, "Discord")
-            end
-            local cardOpts = {
-              title = mainName .. " - " .. titleRank,
-              body = body,
-              meta = table.concat(metaBits, " - "),
-              badge = badge,
-              badgeColor = badgeColor,
-              tipTitle = TP.ShortName(row.main),
-              tipBody = body
-                .. (guildRank and ("\nGuild: " .. guildRank) or "")
-                .. (pactRank and ("\nPactboard: " .. pactRank) or "")
-                .. nextHint
-                .. (isOnline and "\nOnline now" or "\nOffline"),
-              btn = "Whisper",
-              onClick = function()
-                TP.Roster.Whisper(row.main)
-              end,
-            }
-            if canManageCard and #row.alts > 0 then
-              local mainForUnlink = row.main
-              local altsForUnlink = row.alts
-              cardOpts.btn2 = "Unlink..."
-              cardOpts.onClick2 = function(self)
-                local opts = {}
-                for _, a in ipairs(altsForUnlink) do
-                  table.insert(opts, {
-                    label = "Unlink " .. TP.ShortName(a.key) .. (a.verified and "" or " (?)"),
-                    value = a.key,
-                  })
-                end
-                openPicker(self or frame, "Unlink alt", opts, function(value)
-                  if not value then
-                    return
-                  end
-                  TP.Util.Confirm(
-                    "Unlink " .. TP.ShortName(value) .. " from " .. TP.ShortName(mainForUnlink) .. "?",
-                    function()
-                      TP.Atlas.RemoveAlt(mainForUnlink, value)
-                    end
-                  )
-                end)
-              end
-            end
-            if TP.CanManagePact and TP.CanManagePact() then
-              local tenMain = row.main
-              if not cardOpts.btn2 then
-                cardOpts.btn2 = "Tenure"
-                cardOpts.onClick2 = function(self)
-                  if TP.Members and TP.Members.PromptTenure then
-                    TP.Members.PromptTenure(tenMain, self or frame)
-                  end
-                end
-                local noteMain = row.main
-                local hasNote = row.officerNote and row.officerNote ~= ""
-                cardOpts.btn3 = hasNote and "Clear" or "Note"
-                cardOpts.onClick3 = function()
-                  if hasNote then
-                    TP.Util.Confirm("Clear officer note for " .. TP.ShortName(noteMain) .. "?", function()
-                      TP.Atlas.ClearOfficerNote(noteMain)
-                    end)
-                  else
-                    TP.UI.ShowTab("lead")
-                    TP.Print("Pick the member under Lead -> Officer note to write one.")
-                  end
-                end
-              else
-                cardOpts.btn3 = "Tenure"
-                cardOpts.onClick3 = function(self)
-                  if TP.Members and TP.Members.PromptTenure then
-                    TP.Members.PromptTenure(tenMain, self or frame)
-                  end
-                end
-              end
-            end
-            addCard(cardOpts)
-            end
+            table.insert(filtered, { row = row, isOnline = isOnline })
           end
         end
       end
     end
-    if quietOffline > 0 then
-      addCard({
-        title = quietOffline .. " offline with empty cards",
-        body = "Hidden so Atlas stays readable. Switch to Offline to browse them, or Show all empty.",
-        badge = "OFF",
-        badgeColor = MUTED,
-        btn = "Offline",
-        onClick = function()
-          filters.atlasOnline = "offline"
-          TP.UI.Refresh()
-        end,
-        btn2 = "Empty",
-        onClick2 = function()
-          filters.atlasCollapseOffline = false
-          filters.atlasOnline = "all"
-          TP.UI.Refresh()
-        end,
-      })
-    end
-    if shown == 0 and quietOffline == 0 then
+    local pageSize = 20
+    local pageCount = math.max(1, math.ceil(#filtered / pageSize))
+    local page = math.max(1, math.min(pageCount, tonumber(filters.atlasPage) or 1))
+    filters.atlasPage = page
+    local from = (page - 1) * pageSize + 1
+    local to = math.min(#filtered, page * pageSize)
+    addPager("atlas", page, pageCount, function(p)
+      filters.atlasPage = p
+      TP.UI.Refresh()
+    end)
+    if #filtered == 0 then
       addCard({
         title = onlineWant == "online" and "Nobody online on Atlas" or "No matches",
-        body = onlineWant == "online"
-            and ((totalN - onlineN) .. " offline hidden. Switch filter to All or Offline.")
+        body = onlineWant == "online" and "Switch filter to All to browse the full roster."
           or "Try clearing search, specialty, or online filter.",
-        btn = onlineWant == "online" and "Show all" or "Clear",
+        btn = "Show all",
         onClick = function()
-          if onlineWant == "online" then
-            filters.atlasOnline = "all"
-          else
-            filters.atlasQuery = ""
-            filters.atlasTag = "all"
-            filters.atlasOnline = "online"
-          end
+          filters.atlasOnline = "all"
+          filters.atlasQuery = ""
+          filters.atlasTag = "all"
+          filters.atlasPage = 1
           TP.UI.Refresh()
         end,
       })
     else
+      for i = from, to do
+        local item = filtered[i]
+        local row = item.row
+        local isOnline = item.isOnline
+        local isYou = (myPerson and myPerson == row.main)
+          or (myKey and myKey == row.main)
+          or (myKey and TP.ShortName(myKey):lower() == TP.ShortName(row.main):lower())
+        local altBits = {}
+        local allVerified = true
+        for _, a in ipairs(row.alts) do
+          table.insert(altBits, TP.ShortName(a.key) .. (a.verified and "" or "?"))
+          if not a.verified then
+            allVerified = false
+          end
+        end
+        local rosterRow = TP.Roster and TP.Roster.Lookup and TP.Roster.Lookup(row.main)
+        local zone = rosterRow and rosterRow.zone
+        if zone and tostring(zone):lower():find("offline", 1, true) then
+          zone = nil
+        end
+        local bodyLines = {}
+        if row.tags and row.tags ~= "" then
+          table.insert(bodyLines, row.tags)
+        end
+        if row.publicNote and row.publicNote ~= "" then
+          table.insert(bodyLines, row.publicNote)
+        end
+        if #altBits > 0 then
+          table.insert(bodyLines, "Alts: " .. table.concat(altBits, ", "))
+        end
+        if zone and isOnline then
+          table.insert(bodyLines, zone)
+        end
+        if canManage and row.officerNote ~= "" then
+          table.insert(bodyLines, "Officer: " .. row.officerNote)
+        end
+        local body = #bodyLines > 0 and table.concat(bodyLines, "\n") or "No specialty or note yet"
+        local badge = isYou and "YOU"
+          or (isOnline and "ON")
+          or ((#row.alts > 0 and not allVerified) and "ALT?" or "OFF")
+        local badgeColor = isYou and GOLD or (isOnline and GOOD or MUTED)
+        local mainName = (TP.Roster and TP.Roster.Colored and TP.Roster.Colored(row.main))
+          or TP.ShortName(row.main)
+        local guildRank = rosterRow and rosterRow.rankName
+          or (TP.Roster and TP.Roster.GuildRank and select(1, TP.Roster.GuildRank(row.main)))
+        local titleRank = guildRank or "?"
+        -- Light meta only - full Ranks.Progress on every card caused open lag
+        local life = (TP.DB and TP.DB.GetContribution and TP.DB.GetContribution(row.main)) or 0
+        local tenure = TP.Members and TP.Members.FormatTenure and TP.Members.FormatTenure(row.main)
+        local metaBits = { life .. " life" }
+        if tenure then
+          table.insert(metaBits, tenure)
+        end
+        local cardOpts = {
+          title = mainName .. " - " .. titleRank,
+          body = body,
+          meta = table.concat(metaBits, " - "),
+          badge = badge,
+          badgeColor = badgeColor,
+          tipTitle = TP.ShortName(row.main),
+          tipBody = body
+            .. (guildRank and ("\nGuild: " .. guildRank) or "")
+            .. (isOnline and "\nOnline now" or "\nOffline"),
+          btn = "Whisper",
+          onClick = function()
+            TP.Roster.Whisper(row.main)
+          end,
+        }
+        if (canManage or isYou) and #row.alts > 0 then
+          local mainForUnlink = row.main
+          local altsForUnlink = row.alts
+          cardOpts.btn2 = "Unlink..."
+          cardOpts.onClick2 = function(self)
+            local opts = {}
+            for _, a in ipairs(altsForUnlink) do
+              table.insert(opts, {
+                label = "Unlink " .. TP.ShortName(a.key) .. (a.verified and "" or " (?)"),
+                value = a.key,
+              })
+            end
+            openPicker(self or frame, "Unlink alt", opts, function(value)
+              if not value then
+                return
+              end
+              TP.Util.Confirm(
+                "Unlink " .. TP.ShortName(value) .. " from " .. TP.ShortName(mainForUnlink) .. "?",
+                function()
+                  TP.Atlas.RemoveAlt(mainForUnlink, value)
+                end
+              )
+            end)
+          end
+        end
+        if canManage then
+          local tenMain = row.main
+          if not cardOpts.btn2 then
+            cardOpts.btn2 = "Tenure"
+            cardOpts.onClick2 = function(self)
+              if TP.Members and TP.Members.PromptTenure then
+                TP.Members.PromptTenure(tenMain, self or frame)
+              end
+            end
+            local noteMain = row.main
+            local hasNote = row.officerNote and row.officerNote ~= ""
+            cardOpts.btn3 = hasNote and "Clear" or "Note"
+            cardOpts.onClick3 = function()
+              if hasNote then
+                TP.Util.Confirm("Clear officer note for " .. TP.ShortName(noteMain) .. "?", function()
+                  TP.Atlas.ClearOfficerNote(noteMain)
+                end)
+              else
+                TP.UI.ShowTab("lead")
+                TP.Print("Pick the member under Lead -> Officer note to write one.")
+              end
+            end
+          else
+            cardOpts.btn3 = "Tenure"
+            cardOpts.onClick3 = function(self)
+              if TP.Members and TP.Members.PromptTenure then
+                TP.Members.PromptTenure(tenMain, self or frame)
+              end
+            end
+          end
+        end
+        addCard(cardOpts)
+      end
       addText(
         string.format(
-          "Showing %d%s of %d - filter: %s",
-          shown,
-          quietOffline > 0 and (" + " .. quietOffline .. " folded") or "",
-          #list,
+          "Showing %d-%d of %d - filter: %s",
+          from,
+          to,
+          #filtered,
           onlineWant == "online" and "Online" or (onlineWant == "offline" and "Offline" or "All")
         ),
         "GameFontDisableSmall",
         MUTED
       )
+      if pageCount > 1 then
+        addPager("atlasBottom", page, pageCount, function(p)
+          filters.atlasPage = p
+          TP.UI.Refresh()
+        end)
+      end
     end
   end
   finish()
@@ -3865,15 +3840,8 @@ local function renderRecruit()
     end,
     btn2 = "Generic",
     onClick2 = function()
-      local g = (profile() and profile().guildName) or "Mercenary Pact"
-      local t = (profile() and profile().tagline) or "Earn your keep."
-      if TP.Util and TP.Util.PasteChat then
-        TP.Util.PasteChat(
-          string.format("%s - %s Looking for solid players. Whisper me.", g, t)
-        )
-      end
-      if TP.UI and TP.UI.Toast then
-        TP.UI.Toast("Recruit line ready - pick chat & Enter", 3)
+      if TP.Recruit and TP.Recruit.PasteGeneric then
+        TP.Recruit.PasteGeneric()
       end
     end,
   })
@@ -5074,38 +5042,42 @@ end
 --- Called after coalesced roster rebuilds (login/logout).
 --- presenceOnly=true means only online flags flipped - do almost nothing.
 function TP.UI.OnRosterUpdated(now, presenceOnly)
+  now = now or (TP.Now and TP.Now()) or time()
+  -- Always cheap: badge only, throttled
+  if TP.UI.UpdateAttentionBadge then
+    TP.UI.UpdateAttentionBadge(true)
+  end
   if not frame or not frame:IsShown() then
     return
   end
-  now = now or (TP.Now and TP.Now()) or time()
   if presenceOnly then
-    -- Login/logout storms: never run boardGlance / full tab redraw.
-    -- Atlas / Lead can refresh occasionally so online dots catch up.
-    if activeTab == "atlas" or activeTab == "lead" then
-      if not TP._rosterUiFullAt or (now - TP._rosterUiFullAt) >= 12 then
-        TP._rosterUiFullAt = now
-        TP.UI.Refresh()
-      end
+    -- Login/logout storms: never rebuild Atlas cards / boardGlance.
+    -- Tab strip counts can wait; dots update on next manual Refresh / tab change.
+    if not TP._rosterTabAt or (now - TP._rosterTabAt) >= 20 then
+      TP._rosterTabAt = now
+      refreshTabs()
     end
     return
   end
-  -- Membership changed (join/leave): light header + tab counts only
+  -- Real membership change: light header + tab counts; full redraw rarely
+  if TP.Atlas and TP.Atlas.InvalidateList then
+    TP.Atlas.InvalidateList()
+  end
   paintHeader()
   refreshTabs()
-  local needsOnline = activeTab == "atlas"
-    or activeTab == "week"
-    or activeTab == "lead"
-    or activeTab == "groups"
-    or activeTab == "layer"
-    or activeTab == "welcome"
-  if not needsOnline then
-    return
-  end
-  if TP._rosterUiFullAt and (now - TP._rosterUiFullAt) < 12 then
+  if TP._rosterUiFullAt and (now - TP._rosterUiFullAt) < 20 then
     return
   end
   TP._rosterUiFullAt = now
-  TP.UI.Refresh()
+  -- Only redraw tabs that show presence-sensitive lists
+  if
+    activeTab == "atlas"
+    or activeTab == "week"
+    or activeTab == "lead"
+    or activeTab == "welcome"
+  then
+    TP.UI.Refresh()
+  end
 end
 
 function TP.UI.ShowTab(tab)
@@ -5116,8 +5088,9 @@ function TP.UI.ShowTab(tab)
     return
   end
   frame:Show()
+  -- Soft request - never force GuildRoster on every tab click (login lag loop)
   if TP.Roster and TP.Roster.Request then
-    TP.Roster.Request(true)
+    TP.Roster.Request(false)
   end
   setTab(tab or "welcome")
 end
@@ -5135,7 +5108,7 @@ function TP.UI.Toggle()
   else
     frame:Show()
     if TP.Roster and TP.Roster.Request then
-      TP.Roster.Request(true)
+      TP.Roster.Request(false)
     end
     local def = (TP.Settings and TP.Settings.Get("defaultTab")) or "welcome"
     local remember = not TP.Settings or TP.Settings.Get("rememberLastTab") ~= false
@@ -5224,17 +5197,22 @@ function TP.UI.Ding(msg)
   end
 end
 
-function TP.UI.UpdateAttentionBadge()
+function TP.UI.UpdateAttentionBadge(throttled)
   local mini = _G.PactboardMinimapButton
   if not mini then
     return
   end
+  local now = (TP.Now and TP.Now()) or time()
+  if throttled and TP._attnBadgeAt and (now - TP._attnBadgeAt) < 5 then
+    return
+  end
+  TP._attnBadgeAt = now
   if not mini.attnBadge then
     mini.attnBadge = mini:CreateTexture(nil, "OVERLAY")
     mini.attnBadge:SetTexture("Interface\\Buttons\\WHITE8X8")
     mini.attnBadge:SetVertexColor(0.85, 0.2, 0.15, 0.95)
-    mini.attnBadge:SetSize(16, 16)
-    mini.attnBadge:SetPoint("TOPRIGHT", 2, 2)
+    mini.attnBadge:SetSize(14, 14)
+    mini.attnBadge:SetPoint("TOPRIGHT", -1, -1)
     mini.attnCount = mini:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     mini.attnCount:SetPoint("CENTER", mini.attnBadge, "CENTER", 0, 0)
     mini.attnCount:SetTextColor(1, 0.95, 0.85)
@@ -5458,8 +5436,9 @@ function TP.UI.Init()
     paintHeader()
     activeTab = "welcome"
 
+    -- Circular minimap button (matches other Forever minimap icons)
     local mini = CreateFrame("Button", "PactboardMinimapButton", Minimap or UIParent)
-    mini:SetSize(32, 32)
+    mini:SetSize(31, 31)
     mini:SetFrameStrata("MEDIUM")
     mini:SetMovable(true)
     mini:EnableMouse(true)
@@ -5479,7 +5458,7 @@ function TP.UI.Init()
     local miniDragged = false
     mini:SetScript("OnDragStart", function(self)
       miniDragged = false
-      self:SetScript("OnUpdate", function(s)
+      self:SetScript("OnUpdate", function()
         miniDragged = true
         if not Minimap then
           return
@@ -5497,17 +5476,29 @@ function TP.UI.Init()
     mini:SetScript("OnDragStop", function(self)
       self:SetScript("OnUpdate", nil)
     end)
-    mini:SetNormalTexture("Interface\\AddOns\\Pactboard\\Media\\Spade")
-    mini:SetPushedTexture("Interface\\AddOns\\Pactboard\\Media\\Spade")
-    mini:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
-    local nt = mini:GetNormalTexture()
-    if nt then
-      nt:SetTexCoord(0, 1, 0, 1)
-    end
-    local pt = mini:GetPushedTexture()
-    if pt then
-      pt:SetTexCoord(0.05, 0.95, 0.05, 0.95)
-    end
+    local bg = mini:CreateTexture(nil, "BACKGROUND")
+    bg:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
+    bg:SetSize(20, 20)
+    bg:SetPoint("CENTER")
+    local icon = mini:CreateTexture(nil, "ARTWORK")
+    icon:SetTexture("Interface\\AddOns\\Pactboard\\Media\\Spade")
+    icon:SetSize(18, 18)
+    icon:SetPoint("CENTER")
+    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    mini.icon = icon
+    local border = mini:CreateTexture(nil, "OVERLAY")
+    border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+    border:SetSize(53, 53)
+    border:SetPoint("TOPLEFT", -10, 10)
+    mini.border = border
+    local hilite = mini:CreateTexture(nil, "HIGHLIGHT")
+    hilite:SetTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+    hilite:SetBlendMode("ADD")
+    hilite:SetAllPoints(mini)
+    -- Clear default square button textures if the template left any
+    mini:SetNormalTexture(nil)
+    mini:SetPushedTexture(nil)
+    mini:SetHighlightTexture(nil)
     mini:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     mini:SetScript("OnClick", function(_, button)
       if miniDragged then

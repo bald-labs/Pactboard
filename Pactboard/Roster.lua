@@ -19,11 +19,11 @@ local cache = {
   hooked = false,
 }
 
-local REQUEST_GAP = 15 -- seconds between GuildRoster() calls
-local REBUILD_COALESCE = 0.5 -- merge bursty GUILD_ROSTER_UPDATE into one pass
-local UI_FULL_GAP = 12 -- full tab re-render while board is open
-local SWEEP_GAP = 60 -- Groups.Sweep during rebuilds
-local FULL_REBUILD_GAP = 180 -- force a deep rebuild at most this often
+local REQUEST_GAP = 20 -- seconds between GuildRoster() calls
+local REBUILD_COALESCE = 1.0 -- merge bursty GUILD_ROSTER_UPDATE into one pass
+local SWEEP_GAP = 90 -- Groups.Sweep during rebuilds
+local FULL_REBUILD_GAP = 300 -- force a deep rebuild at most this often
+local OFFLINE_SEC_GAP = 600 -- GetGuildRosterLastOnline is expensive - rare
 
 local function realmSuffix()
   if GetNormalizedRealmName then
@@ -237,13 +237,17 @@ local function applyPresenceDiff()
     end
   end
 
-  -- Must have matched every cached member by key
+  -- Accept as a presence diff if we resolved most slots. Exact count mismatches
+  -- (empty API slots, stale cache rows) used to force a full rebuild every login.
   local matched = 0
   for _ in pairs(seen) do
     matched = matched + 1
   end
-  if matched ~= #cached then
+  if matched < 1 then
     return "full"
+  end
+  if #cached > 8 and matched < math.floor(#cached * 0.8) then
+    return "full" -- many members left / roster reshaped
   end
 
   local me = TP.PlayerKey and TP.PlayerKey()
@@ -251,7 +255,10 @@ local function applyPresenceDiff()
     cache.byKey[me].online = true
   end
 
-  if changed > 0 then
+  -- Skip sort on tiny presence storms - order is cosmetic for OnlineMap lookups
+  if changed > 0 and changed <= 3 then
+    -- leave order; IsOnline uses byKey
+  elseif changed > 0 then
     table.sort(cached, function(a, b)
       if a.online ~= b.online then
         return a.online
@@ -297,7 +304,10 @@ local function rebuildCache(forceFull)
     end
   end
 
-  cache._wantOfflineSec = true
+  local wantOffline = forceFull
+    or not cache._offlineAt
+    or (now - (cache._offlineAt or 0)) >= OFFLINE_SEC_GAP
+  cache._wantOfflineSec = wantOffline and true or false
   local out = {}
   local byKey, byShort = {}, {}
   local n = GetNumGuildMembers and GetNumGuildMembers() or 0
@@ -327,6 +337,9 @@ local function rebuildCache(forceFull)
     end
   end
   cache._wantOfflineSec = false
+  if wantOffline then
+    cache._offlineAt = now
+  end
   if TP.db then
     TP.db._rosterSeeding = nil
     if seeding or not TP.db.membersBootstrapped then
@@ -508,6 +521,14 @@ end
 --- Cache-only refresh. Does NOT call GuildRoster() - safe from UI paint and scans.
 function TP.Roster.Refresh()
   ensureCache()
+end
+
+function TP.Roster.CacheAt()
+  return cache.at or 0
+end
+
+function TP.Roster.PresenceOnly()
+  return cache._presenceOnly and true or false
 end
 
 function TP.Roster.Members(opts)

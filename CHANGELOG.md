@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.22.0
+- Performance: stop full UI rebuilds on login/logout; cheaper presence diffs; soft GuildRoster on open
+- Atlas: full roster again with 20-per-page pager (no folded empties); lighter cards
+- Recruit: rewritten generic + zone lines; Prefs toggles equal width; circular minimap button
+
 ## 3.21.0
 - Attention badge on minimap + Home "Needs you" card (claims, alts, layers, Lead)
 - Layer leave safety: default 15s, Delay 8/15/20, Leave now / Stay

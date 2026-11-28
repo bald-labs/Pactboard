@@ -229,9 +229,6 @@ local function scheduleAutoLeave(reqId)
   if TP.UI and TP.UI.Toast then
     TP.UI.Toast("Leaving in " .. delay .. "s - Layer tab: Leave / Stay", math.min(delay, 6))
   end
-  if TP.UI and TP.UI.Refresh then
-    TP.UI.Refresh()
-  end
   if not leaveState.ticker then
     leaveState.ticker = CreateFrame("Frame")
   end

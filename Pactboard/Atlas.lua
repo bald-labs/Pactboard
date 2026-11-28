@@ -331,6 +331,7 @@ function TP.Atlas.SetTags(tags)
     data.tags = tostring(tags or ""):sub(1, 80)
     data._updated = TP.Now()
     TP.Print("Specialty set: " .. (data.tags ~= "" and data.tags or "(none)"))
+    TP.Atlas.InvalidateList()
     if TP.Comm and TP.Comm.BroadcastPerson then
       TP.Comm.BroadcastPerson(main)
     end
@@ -353,6 +354,7 @@ function TP.Atlas.SetOfficerNote(personKey, note)
   local text = tostring(note or ""):sub(1, 160)
   TP.db.persons[personKey].officerNote = text
   TP.db.persons[personKey]._updated = TP.Now()
+  TP.Atlas.InvalidateList()
   if text == "" then
     TP.Print("Officer note cleared for " .. TP.ShortName(personKey))
   else
@@ -512,13 +514,30 @@ function TP.Atlas.DedupePersons()
   end
 end
 
+local listCache = { at = 0, rows = nil, rosterAt = 0 }
+
+function TP.Atlas.InvalidateList()
+  listCache.rows = nil
+  listCache.at = 0
+end
+
 function TP.Atlas.List()
   TP.EnsureDB()
   if TP.Roster and TP.Roster.Refresh then
     TP.Roster.Refresh()
   end
-  TP.Atlas.SeedFromRoster()
-  TP.Atlas.DedupePersons()
+  local now = (TP.Now and TP.Now()) or time()
+  local rosterAt = (TP.Roster and TP.Roster.CacheAt and TP.Roster.CacheAt()) or 0
+  -- Reuse list for a few seconds unless roster membership cache moved
+  if listCache.rows and (now - listCache.at) < 8 and listCache.rosterAt == rosterAt then
+    return listCache.rows
+  end
+  -- Seed/dedupe are occasional - not every paint
+  if not listCache._seedAt or (now - listCache._seedAt) > 45 or listCache.rosterAt ~= rosterAt then
+    TP.Atlas.SeedFromRoster()
+    TP.Atlas.DedupePersons()
+    listCache._seedAt = now
+  end
 
   local list = {}
   local seenShort = {}
@@ -598,6 +617,9 @@ function TP.Atlas.List()
     end
     return TP.ShortName(a.main) < TP.ShortName(b.main)
   end)
+  listCache.rows = list
+  listCache.at = now
+  listCache.rosterAt = rosterAt
   return list
 end
 
