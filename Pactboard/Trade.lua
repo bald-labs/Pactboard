@@ -95,7 +95,7 @@ function TP.Trade.Post(item, price, note, delivery)
     local noteBit = entry.note ~= "" and (" · " .. entry.note) or ""
     TP.Roster.Announce(
       string.format(
-        "[Pactboard] Trade: %s (%s · %s)%s — /pact trade",
+        "[Pactboard] Trade: %s (%s · %s)%s - /pact trade",
         shown,
         entry.price,
         entry.delivery,

@@ -6,9 +6,9 @@ TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
-  ["3.8.2"] = {
+  ["3.8.3"] = {
     "WowUp Forever: release.json + -forever.zip so updates detect correctly",
-    "If stuck on an old build: WowUp → Install from URL → github.com/bald-labs/Pactboard (or replace the zip and fully restart)",
+    "If stuck on an old build: WowUp -> Install from URL -> github.com/bald-labs/Pactboard (or replace the zip and fully restart)",
   },
   ["3.8.1"] = {
     "/pact manual opens the in-addon Manual panel (Welcome + Settings buttons too)",
@@ -16,35 +16,35 @@ TP.WhatsNew.NOTES = {
   ["3.8.0"] = {
     "Atlas: guild rank in title · Pact rank / Discord / next-rank tip on hover",
     "You pin to top of Atlas · officers get new-roster + Discord-linked alerts",
-    "/pact ready — Discord→Sworn Blade and contribution promotes in one list",
+    "/pact ready - Discord->Sworn Blade and contribution promotes in one list",
   },
   ["3.7.3"] = {
-    "Fix: Welcome only opens when *you* join the guild — not when anyone else joins",
+    "Fix: Welcome only opens when *you* join the guild - not when anyone else joins",
   },
   ["3.7.2"] = {
     "Atlas shows the full guild roster (not just addon cards) · duplicate names merged",
-    "Tenure auto-tracks from first roster sighting — officers get alerts at rank thresholds",
+    "Tenure auto-tracks from first roster sighting - officers get alerts at rank thresholds",
   },
   ["3.7.1"] = {
     "Fix: First Steps uses [x]/ ] so Forever doesn't show empty boxes",
     "Fix: scrolling no longer jumps to the top when the guild roster refreshes",
-    "Lead access allowlist (Lead → Lead access names) — lock the Lead tab to people you choose",
+    "Lead access allowlist (Lead -> Lead access names) - lock the Lead tab to people you choose",
     "/pact manual + MANUAL.md for members and officers",
   },
   ["3.7.0"] = {
-    "Leadership ladder: Sworn Blade (Discord) → Sellsword ~30d → Mercenary ~60d; higher ranks officer-only",
-    "/pact verified after Discord role · Lead: Discord → Sworn Blade promote queue",
+    "Leadership ladder: Sworn Blade (Discord) -> Sellsword ~30d -> Mercenary ~60d; higher ranks officer-only",
+    "/pact verified after Discord role · Lead: Discord -> Sworn Blade promote queue",
     "Lead: Apply ladder / Apply tenure (and Import guild ranks stamps the 30/60 day gates)",
   },
   ["3.6.2"] = {
     "/pact verify starts Discord character verify (still /pact verify Main Alt for officers)",
   },
   ["3.6.1"] = {
-    "Discord verify works for every member — paste !pact Name CODE (no /reload / wowDir)",
+    "Discord verify works for every member - paste !pact Name CODE (no /reload / wowDir)",
     "One companion bot for the guild; shared verifySecret on Lead",
   },
   ["3.6.0"] = {
-    "Discord Verify button — paste !pact CODE in Discord; companion bot assigns Mercenary Pact / clears Pending Verify",
+    "Discord Verify button - paste !pact CODE in Discord; companion bot assigns Mercenary Pact / clears Pending Verify",
     "Guild tenure + offline duration for officers · optional days-in-guild gates on ranks (Lead)",
   },
   ["3.5.1"] = {
@@ -57,31 +57,31 @@ TP.WhatsNew.NOTES = {
     "Safer Forever name/online handling · CurseForge release packaging",
   },
   ["3.4.1"] = {
-    "Fix: guild online status (Atlas dots, Online filter, Week) — roster is cached on GUILD_ROSTER_UPDATE",
-    "Atlas shows N/M online · /pact who online lists who’s up",
+    "Fix: guild online status (Atlas dots, Online filter, Week) - roster is cached on GUILD_ROSTER_UPDATE",
+    "Atlas shows N/M online · /pact who online lists who's up",
   },
   ["3.4.0"] = {
-    "New Settings tab — Discord webhook, mirrors, and toggles moved off Welcome",
+    "New Settings tab - Discord webhook, mirrors, and toggles moved off Welcome",
     "Fix: leftover Lead/Atlas labels no longer bleed across tabs",
     "Fix: Specialty/Roster text no longer clipped on the left",
   },
   ["3.3.0"] = {
-    "/pact who Name · /pact find Specialty — look up members fast",
-    "Keys 1–7 switch tabs while Pactboard is open",
+    "/pact who Name · /pact find Specialty - look up members fast",
+    "Keys 1-7 switch tabs while Pactboard is open",
     "Trade Free filter + FREE badge · Free-first sort",
     "Live First Steps checklist · Copy standings · officer Bump stale",
   },
   ["3.2.0"] = {
-    "Your Desk on Welcome — my posts, claims, stale shortcuts",
+    "Your Desk on Welcome - my posts, claims, stale shortcuts",
     "Tab counts (Craft/Trade/Atlas) · minimap tooltip with board glance",
     "Pinned + Stale filters · compact cards · remember last tab",
     "Claim alerts toast without yanking you into the board (optional jump)",
     "Week standings show online + Whisper",
   },
   ["3.1.0"] = {
-    "Pin crafts & trades to the top (poster or officer) — syncs to the guild",
+    "Pin crafts & trades to the top (poster or officer) - syncs to the guild",
     "Atlas: online/offline dots + Online filter; Whisper from cards",
-    "Live search as you type; Mercenary Pact rank names (Hireling → Pactsworn)",
+    "Live search as you type; Mercenary Pact rank names (Hireling -> Pactsworn)",
     "Lead: Pact names button applies thematic ladder names",
   },
   ["3.0.0"] = {
@@ -97,9 +97,9 @@ TP.WhatsNew.NOTES = {
     "Fix: dropdowns/filters use Forever-safe UIPanelButtonTemplate",
   },
   ["2.7.0"] = {
-    "Discord bridge: guild chat + crafts + trades → webhook via companion",
+    "Discord bridge: guild chat + crafts + trades -> webhook via companion",
     "/pact bridge test · /pact flush · toggles on Welcome",
-    "Richer guild announces for Forever’s built-in Discord link",
+    "Richer guild announces for Forever's built-in Discord link",
   },
   ["2.6.1"] = {
     "Fix: Forever click hit-testing on board / filter / picker buttons",
@@ -134,12 +134,12 @@ function TP.WhatsNew.MaybeAnnounce()
     return
   end
   TP.After(2.5, function()
-    TP.Print("|cffffd100Pactboard " .. TP.VERSION .. "|r — what's new:")
+    TP.Print("|cffffd100Pactboard " .. TP.VERSION .. "|r - what's new:")
     for _, line in ipairs(lines) do
       TP.Print("  · " .. line)
     end
     if TP.UI and TP.UI.Toast then
-      TP.UI.Toast("Pactboard " .. TP.VERSION .. " — see chat for what's new", 5)
+      TP.UI.Toast("Pactboard " .. TP.VERSION .. " - see chat for what's new", 5)
     end
     TP.EnsureDB()
     TP.db.settings.lastSeenVersion = TP.VERSION

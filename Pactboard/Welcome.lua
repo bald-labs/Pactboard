@@ -100,7 +100,7 @@ function TP.Welcome.OnSystemMessage(msg)
   if not msg then
     return
   end
-  -- Only when *you* join — "X has joined the guild" must not open Welcome for everyone.
+  -- Only when *you* join - "X has joined the guild" must not open Welcome for everyone.
   local lower = msg:lower()
   local selfJoin = lower:find("you have joined", 1, true)
     or lower:find("you joined the guild", 1, true)
@@ -120,7 +120,7 @@ function TP.Welcome.OnSystemMessage(msg)
   TP.db.settings.welcomeSeen = TP.db.settings.welcomeSeen or {}
   TP.db.settings.welcomeSeen[key] = nil
   TP.After(3, function()
-    TP.Print("Welcome — start with |cffffff00/pact welcome|r.")
+    TP.Print("Welcome - start with |cffffff00/pact welcome|r.")
     if TP.UI then
       TP.UI.ShowTab("welcome")
     end

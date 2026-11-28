@@ -78,7 +78,7 @@ end
 function TP.Members.SetJoinedDaysAgo(playerKey, days)
   days = tonumber(days)
   if not days or days < 0 then
-    TP.Print("Usage: days ago ≥ 0")
+    TP.Print("Usage: days ago >= 0")
     return false
   end
   return TP.Members.SetJoinedAt(playerKey, TP.Now() - days * 86400)
@@ -141,7 +141,7 @@ end
 function TP.Members.FormatTenure(playerKey)
   local joined = TP.Members.JoinedAt(playerKey)
   if not joined then
-    return "tracking…"
+    return "tracking..."
   end
   local days = math.floor((TP.Now() - joined) / 86400)
   if days < 0 then
@@ -257,7 +257,7 @@ function TP.Members.IngestRosterRow(info)
         TP._newMemberNotices[short] = now
         TP.Print(
           string.format(
-            "New on roster: |cffffd100%s|r — tenure tracking started. Discord: /pact verify",
+            "New on roster: |cffffd100%s|r - tenure tracking started. Discord: /pact verify",
             short
           )
         )
@@ -320,7 +320,7 @@ function TP.Members.ScanThresholdAlerts()
             TP.db.rankMeta[pk] = meta
             TP.Print(
               string.format(
-                "%s hit |cffffd100%dd|r for %s — still needs contribution/Discord. /pact who %s",
+                "%s hit |cffffd100%dd|r for %s - still needs contribution/Discord. /pact who %s",
                 TP.ShortName(pk),
                 needDays,
                 prog.next.name,
@@ -354,14 +354,32 @@ function TP.Members.ApplyRemote(personKey, joinedAt, firstSeen)
 end
 
 --- Scan guild roster into member meta (safe to call often).
+--- Prefer Roster's parsed rows so Forever online/zone quirks stay in one place.
 function TP.Members.RefreshFromRoster()
   if not IsInGuild or not IsInGuild() then
     return
   end
+  if TP.Roster and TP.Roster.Members then
+    for _, m in ipairs(TP.Roster.Members() or {}) do
+      TP.Members.IngestRosterRow(m)
+    end
+    return
+  end
   local n = GetNumGuildMembers and GetNumGuildMembers() or 0
   for i = 1, n do
-    local name, rankName, rankIndex, level, _, _, _, _, online = GetGuildRosterInfo(i)
+    local name, rankName, rankIndex, level, classDisplay, zone, _, _, a9, a10, classFile =
+      GetGuildRosterInfo(i)
     if name and name ~= "" then
+      local online = (a9 == true or a9 == 1)
+      if type(a10) == "boolean" and type(a9) == "number" and a9 >= 0 and a9 <= 3 then
+        online = a10
+      end
+      local z = tostring(zone or ""):lower()
+      if z ~= "" and z ~= "offline" and not z:find("offline", 1, true) then
+        online = true
+      elseif z == "offline" or z == "<offline>" then
+        online = false
+      end
       local key = TP.NormalizeKey(name)
       local offlineSec = nil
       if not online and GetGuildRosterLastOnline then
@@ -376,9 +394,10 @@ function TP.Members.RefreshFromRoster()
         level = level,
         rankName = rankName,
         rankIndex = rankIndex,
-        online = online == true or online == 1,
+        online = online,
         offlineSec = offlineSec,
-        class = select(11, GetGuildRosterInfo(i)),
+        class = classFile or classDisplay,
+        zone = zone,
       })
     end
   end

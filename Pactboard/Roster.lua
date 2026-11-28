@@ -1,4 +1,4 @@
---[[ Guild roster helpers — online status, whispers, pickers.
+--[[ Guild roster helpers - online status, whispers, pickers.
 
   Forever/Classic: GuildRoster() is async. Reading immediately after a request
   often yields everyone-offline. We cache on GUILD_ROSTER_UPDATE and throttle
@@ -13,6 +13,7 @@ local cache = {
   members = {}, -- array of member rows
   byKey = {}, -- [Name-Realm] = row
   byShort = {}, -- [name lower] = row
+  presence = {}, -- [short lower] = lastSeenAt (guild chat / party)
   at = 0,
   pending = false,
   hooked = false,
@@ -50,48 +51,108 @@ local function fullKey(name)
   return name .. "-" .. realmSuffix()
 end
 
---- Forever/Classic return layouts vary; prefer named boolean online flags.
+--- Coerce a GetGuildRosterInfo slot into true/false/nil (unknown).
+local function coerceOnlineFlag(v)
+  if type(v) == "boolean" then
+    return v
+  end
+  if v == 1 or v == "1" then
+    return true
+  end
+  if v == 0 or v == "0" then
+    return false
+  end
+  if type(v) == "string" then
+    local s = v:lower()
+    if s == "online" or s == "true" then
+      return true
+    end
+    if s == "offline" or s == "false" then
+      return false
+    end
+  end
+  return nil
+end
+
+local function zoneImpliesOnline(zone)
+  zone = tostring(zone or ""):gsub("^%s+", ""):gsub("%s+$", "")
+  if zone == "" then
+    return nil
+  end
+  local z = zone:lower()
+  -- Classic / Forever show literal Offline (or <Offline>) in the zone column.
+  if z == "offline" or z == "<offline>" or z:find("offline", 1, true) then
+    return false
+  end
+  return true
+end
+
+--- Forever/Classic return layouts vary. Classic:
+--- name, rankName, rankIndex, level, classDisplay, zone, note, officerNote, isOnline, status, classFileName
+--- Some Forever builds swap status/isOnline or leave isOnline wrong while zone is correct.
 local function parseRosterRow(i)
-  local a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11 = GetGuildRosterInfo(i)
+  local a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14 =
+    GetGuildRosterInfo(i)
   if not a1 or a1 == "" then
     return nil
   end
 
   local name = a1
   local level = tonumber(a4) or 0
+  local zone = a6
   local classFile = a11
-  -- Classic often puts classFileName at 11; some builds omit it (class display at 5).
   if type(classFile) ~= "string" or classFile == "" then
-    -- If a5 looks like a class token (WARRIOR) use it; else leave nil
     if type(a5) == "string" and a5:match("^[A-Z_]+$") then
       classFile = a5
     end
   end
 
-  -- isOnline is index 9 on Classic/Retail; also accept 1/0 and non-nil truthy.
-  local online = a9
-  if online == nil then
-    -- Some private builds shift: treat a10 if boolean-like
-    if type(a10) == "boolean" then
-      online = a10
-    elseif a10 == 1 or a10 == 0 or a10 == "1" or a10 == "0" then
-      online = a10
+  local online = nil
+  -- Prefer an explicit boolean anywhere in the common slots.
+  for _, slot in ipairs({ a9, a10, a14 }) do
+    if type(slot) == "boolean" then
+      online = slot
+      break
     end
   end
-  if online == 1 or online == "1" or online == true then
+  -- Forever sometimes puts status (0-3) in slot 9 and isOnline in slot 10.
+  if online == nil and type(a9) == "number" and a9 >= 0 and a9 <= 3 and type(a10) == "boolean" then
+    online = a10
+  end
+  if online == nil then
+    online = coerceOnlineFlag(a9)
+  end
+  if online == nil then
+    online = coerceOnlineFlag(a10)
+  end
+  if online == nil then
+    online = coerceOnlineFlag(a14) -- isMobile on some clients; treat as reachable
+  end
+  -- Zone column is the same signal the Blizzard guild UI shows.
+  local zoneOnline = zoneImpliesOnline(zone)
+  if online == nil then
+    online = zoneOnline == true
+  elseif online == false and zoneOnline == true then
+    -- Flag lied; zone is a real place (Teldrassil, Ironforge, ...).
     online = true
-  elseif online == 0 or online == "0" or online == false or online == nil then
-    online = false
-  else
-    -- Unexpected type (e.g. status string accidentally in slot 9): not online
+  elseif online == true and zoneOnline == false then
+    -- Flag said online but zone is Offline — trust the zone column.
     online = false
   end
-
-  -- Mobile counts as reachable for whisper purposes on some clients (index 14).
-  -- We only have 11 returns unpacked; skip mobile unless a9 already true.
+  if online == nil then
+    online = false
+  end
 
   local key = fullKey(name)
   local short = normalizeName(name)
+
+  -- Recent guild/party presence overrides a stale Offline zone for a short window.
+  local presence = cache.presence and cache.presence[short:lower()]
+  local now = (TP.Now and TP.Now()) or time()
+  if presence and (now - presence) < 600 then
+    online = true
+  end
+
   local offlineSec = nil
   if not online and GetGuildRosterLastOnline then
     local y, m, d, h = GetGuildRosterLastOnline(i)
@@ -109,6 +170,7 @@ local function parseRosterRow(i)
     class = classFile,
     rankName = a2,
     rankIndex = a3,
+    zone = zone,
     offlineSec = offlineSec,
   }
 end
@@ -162,6 +224,27 @@ local function rebuildCache()
   cache.pending = false
 end
 
+--- Mark someone online from live activity (guild chat / party) when roster lag lies.
+function TP.Roster.MarkPresent(playerKey)
+  local short = normalizeName(playerKey)
+  if not short or short == "" then
+    return
+  end
+  local now = (TP.Now and TP.Now()) or time()
+  cache.presence = cache.presence or {}
+  cache.presence[short:lower()] = now
+  local row = cache.byShort[short:lower()]
+  if not row and cache.byKey then
+    row = cache.byKey[fullKey(playerKey)]
+  end
+  if row and not row.online then
+    row.online = true
+    if TP.Members and TP.Members.IngestRosterRow then
+      TP.Members.IngestRosterRow(row)
+    end
+  end
+end
+
 function TP.Roster.Init()
   if cache.hooked then
     return
@@ -171,14 +254,19 @@ function TP.Roster.Init()
   f:RegisterEvent("GUILD_ROSTER_UPDATE")
   f:RegisterEvent("PLAYER_GUILD_UPDATE")
   f:RegisterEvent("PLAYER_ENTERING_WORLD")
-  f:SetScript("OnEvent", function(_, event)
+  f:RegisterEvent("CHAT_MSG_GUILD")
+  f:RegisterEvent("CHAT_MSG_OFFICER")
+  f:RegisterEvent("CHAT_MSG_PARTY")
+  f:RegisterEvent("CHAT_MSG_PARTY_LEADER")
+  f:RegisterEvent("CHAT_MSG_RAID")
+  f:RegisterEvent("CHAT_MSG_RAID_LEADER")
+  f:RegisterEvent("GROUP_ROSTER_UPDATE")
+  f:SetScript("OnEvent", function(_, event, ...)
     if event == "GUILD_ROSTER_UPDATE" then
       rebuildCache()
       if TP.Members and TP.Members.ScanThresholdAlerts then
         TP.Members.ScanThresholdAlerts()
       end
-      -- Soft UI refresh — scroll position is preserved in TP.UI.Refresh.
-      -- Throttle so Forever roster spam doesn't thrash the panel mid-scroll.
       local now = (TP.Now and TP.Now()) or time()
       if not cache._uiAt or (now - cache._uiAt) >= 2 then
         cache._uiAt = now
@@ -188,6 +276,21 @@ function TP.Roster.Init()
       end
     elseif event == "PLAYER_GUILD_UPDATE" or event == "PLAYER_ENTERING_WORLD" then
       TP.Roster.Request(true)
+    elseif event == "GROUP_ROSTER_UPDATE" then
+      local n = GetNumGroupMembers and GetNumGroupMembers() or 0
+      local raid = IsInRaid and IsInRaid()
+      for i = 1, n do
+        local unit = raid and ("raid" .. i) or ((i == n and "player") or ("party" .. i))
+        local uname = UnitName and UnitName(unit)
+        if uname and uname ~= "" then
+          TP.Roster.MarkPresent(uname)
+        end
+      end
+    else
+      local _, sender = ...
+      if sender and sender ~= "" then
+        TP.Roster.MarkPresent(sender)
+      end
     end
   end)
   TP.After(1.5, function()
@@ -267,6 +370,12 @@ function TP.Roster.IsOnline(playerKey)
       return true
     end
   end
+  local short = normalizeName(playerKey)
+  local now = (TP.Now and TP.Now()) or time()
+  local presence = cache.presence and cache.presence[short:lower()]
+  if presence and (now - presence) < 600 then
+    return true
+  end
   local row = TP.Roster.Lookup(playerKey)
   return row and row.online or false
 end
@@ -305,9 +414,9 @@ end
 function TP.Roster.OnlineDot(playerKey, onlineMap)
   local on = TP.Roster.MapOnline(onlineMap, playerKey)
   if on then
-    return "|cff55d46a●|r "
+    return "|cff55d46a+|r "
   end
-  return "|cff666666●|r "
+  return "|cff666666-|r "
 end
 
 function TP.Roster.OnlineCount()

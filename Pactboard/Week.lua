@@ -108,7 +108,7 @@ function TP.Week.Digest()
     end
   end
   local scores = TP.Week.Scores()
-  local top = scores[1] and TP.ShortName(scores[1].person) or "—"
+  local top = scores[1] and TP.ShortName(scores[1].person) or "-"
   local line = string.format(
     "[Pactboard] Digest · crafts %d open/%d claimed · trades %d open/%d claimed · stale %d · week lead %s",
     openC,
@@ -135,15 +135,15 @@ function TP.Week.ExportStandings(limit)
     TP.Print("No standings to export.")
     return
   end
-  local medals = { "①", "②", "③" }
-  TP.Roster.Announce(string.format("[Pactboard] Week %s — top %d", TP.Week.Id(), math.min(limit, #rows)))
+  local medals = { "1)", "2)", "3)" }
+  TP.Roster.Announce(string.format("[Pactboard] Week %s - top %d", TP.Week.Id(), math.min(limit, #rows)))
   for i, row in ipairs(rows) do
     if i > limit then
       break
     end
     local mark = medals[i] or (tostring(i) .. ".")
     local line = string.format(
-      "%s %s — week %d · life %d · %s",
+      "%s %s - week %d · life %d · %s",
       mark,
       TP.ShortName(row.person),
       row.week,
@@ -165,7 +165,7 @@ function TP.Week.CopyStandings(limit)
     return
   end
   local lines = {
-    string.format("Pactboard Week %s — top %d", TP.Week.Id(), math.min(limit, #rows)),
+    string.format("Pactboard Week %s - top %d", TP.Week.Id(), math.min(limit, #rows)),
   }
   for i, row in ipairs(rows) do
     if i > limit then
@@ -174,7 +174,7 @@ function TP.Week.CopyStandings(limit)
     table.insert(
       lines,
       string.format(
-        "%d. %s — week %d · life %d · %s",
+        "%d. %s - week %d · life %d · %s",
         i,
         TP.ShortName(row.person),
         row.week,
@@ -188,7 +188,7 @@ function TP.Week.CopyStandings(limit)
     CopyToClipboard(text)
     TP.Print("Standings copied to clipboard.")
   else
-    TP.Print("Clipboard unavailable — printing standings:")
+    TP.Print("Clipboard unavailable - printing standings:")
     for _, line in ipairs(lines) do
       TP.Print(line)
     end
@@ -210,7 +210,7 @@ function TP.Week.BumpStale(limit)
     end
     if c.status == "open" and TP.Util and TP.Util.IsStale(c.created, c.status) then
       local shown = (TP.Util and TP.Util.PlainItemName(c.item)) or c.item
-      local line = string.format("[Pactboard] Still need craft: %s — /pact craft", shown)
+      local line = string.format("[Pactboard] Still need craft: %s - /pact craft", shown)
       local delay = n * 0.55
       TP.After(delay, function()
         TP.Roster.Announce(line)
@@ -228,7 +228,7 @@ function TP.Week.BumpStale(limit)
         or t.delivery
         or "Meet"
       local line = string.format(
-        "[Pactboard] Trade still up: %s (%s · %s) — /pact trade",
+        "[Pactboard] Trade still up: %s (%s · %s) - /pact trade",
         shown,
         tostring(t.price or ""),
         delivery

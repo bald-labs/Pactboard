@@ -1,6 +1,6 @@
 # Changelog
 
-## 3.8.2
+## 3.8.3
 - WowUp Forever packaging: ship `release.json` + `Pactboard-*-forever.zip` on every GitHub Release
 - TOC marks GitHub repo for managers; clearer update path if a manual install was stuck
 

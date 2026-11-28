@@ -146,7 +146,7 @@ local function nameDelay(key)
   for i = 1, math.min(#key, 12) do
     h = h + string.byte(key, i)
   end
-  return (h % 16) * 0.35 -- 0–5.25s stagger
+  return (h % 16) * 0.35 -- 0-5.25s stagger
 end
 
 local function upsertById(list, entry, maxKeep)
@@ -274,7 +274,7 @@ end
 function TP.Comm.RequestSync()
   local now = TP.Now()
   if syncState.lastReqAt > 0 and (now - syncState.lastReqAt) < 8 then
-    TP.Print("Sync already requested — wait a moment.")
+    TP.Print("Sync already requested - wait a moment.")
     return
   end
   syncState.lastReqAt = now
@@ -389,7 +389,7 @@ function TP.Comm.BroadcastWeekReset(weekId)
   send(string.format("WEEKRESET;%s", weekId or TP.WeekId()))
 end
 
---- Atlas card (tags / notes / alts) — truncated to fit the wire.
+--- Atlas card (tags / notes / alts) - truncated to fit the wire.
 function TP.Comm.BroadcastPerson(mainKey)
   TP.EnsureDB()
   mainKey = TP.NormalizeKey(mainKey) or mainKey
@@ -707,7 +707,7 @@ function TP.Comm.OnAddonMessage(prefix, message, channel, sender)
       if not wasLinked and not row.swornPromoted then
         TP.Print(
           string.format(
-            "%s linked Discord — promote to Sworn Blade: |cffffff00/pact sworn %s|r",
+            "%s linked Discord - promote to Sworn Blade: |cffffff00/pact sworn %s|r",
             TP.ShortName(personKey),
             TP.ShortName(personKey)
           )

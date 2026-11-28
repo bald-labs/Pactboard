@@ -1,12 +1,12 @@
 --[[
-  Pactboard → Discord bridge.
+  Pactboard -> Discord bridge.
 
   Forever addons cannot call the network. This module queues structured
   events into PactboardDB.discord.queue. The Pactboard companion
   (companion/pactboard-bridge.mjs) reads SavedVariables and POSTs to a Discord
   webhook.
 
-  If your guild already uses Forever's built-in guild↔Discord link, craft
+  If your guild already uses Forever's built-in guild<->Discord link, craft
   and trade guild-chat lines also appear there with no companion.
 ]]
 
@@ -70,7 +70,7 @@ end
 
 function TP.Discord.Strip(text)
   text = tostring(text or "")
-  -- color / texture / hyperlink wrappers → readable Discord text
+  -- color / texture / hyperlink wrappers -> readable Discord text
   text = text:gsub("|c%x%x%x%x%x%x%x%x", "")
   text = text:gsub("|r", "")
   text = text:gsub("|H.-|h%[(.-)%]|h", "[%1]")
@@ -119,7 +119,7 @@ function TP.Discord.Craft(entry)
   local mats = entry.matsReady and "mats ready" or "mats TBD"
   local note = entry.note and entry.note ~= "" and ("\nNote: " .. TP.Discord.Strip(entry.note)) or ""
   local who = TP.ShortName(entry.requester)
-  local line = string.format("**Craft needed** — %s (%s) from **%s**%s\n`/pact craft`", item, mats, who, note)
+  local line = string.format("**Craft needed** - %s (%s) from **%s**%s\n`/pact craft`", item, mats, who, note)
   enqueue("craft", line, {
     title = "Craft request",
     description = string.format("%s (%s)%s", item, mats, note),
@@ -143,7 +143,7 @@ function TP.Discord.Trade(entry)
   local note = entry.note and entry.note ~= "" and ("\nNote: " .. TP.Discord.Strip(entry.note)) or ""
   local who = TP.ShortName(entry.seller)
   local line = string.format(
-    "**Trade** — %s · %s · %s from **%s**%s\n`/pact trade`",
+    "**Trade** - %s · %s · %s from **%s**%s\n`/pact trade`",
     item,
     tostring(entry.price or ""),
     delivery,
@@ -167,7 +167,7 @@ function TP.Discord.Alert(kind, item, actor)
     return
   end
   local line = string.format(
-    "**%s claimed** — %s by **%s**",
+    "**%s claimed** - %s by **%s**",
     kind == "trade" and "Trade" or "Craft",
     TP.Discord.Strip(item),
     TP.ShortName(actor)
@@ -192,7 +192,7 @@ function TP.Discord.Digest(text)
 end
 
 function TP.Discord.Test()
-  local entry = enqueue("test", "**Pactboard bridge test** — if you see this, the companion + webhook are working.", {
+  local entry = enqueue("test", "**Pactboard bridge test** - if you see this, the companion + webhook are working.", {
     title = "Pactboard test",
     description = "Companion read the queue and posted to Discord.",
     color = 0xd4af37,
@@ -247,13 +247,13 @@ function TP.Discord.VerifyCommand(shortName, code)
   return string.format("!pact %s %s", shortName, code)
 end
 
---- Start Discord character verify. Works for every member — no /reload, no wowDir.
+--- Start Discord character verify. Works for every member - no /reload, no wowDir.
 --- Paste "!pact Name CODE" in #get-verified; the always-on companion bot flips roles.
 function TP.Discord.StartVerify()
   local d = cfg()
   local me = TP.PlayerKey()
   if not me then
-    TP.Print("Could not read your character name yet — try again in a moment.")
+    TP.Print("Could not read your character name yet - try again in a moment.")
     return nil
   end
   local short = TP.ShortName(me)
@@ -268,13 +268,13 @@ function TP.Discord.StartVerify()
   -- Optional notice for webhook dashboards (not required for the bot to work)
   enqueue("verify", string.format("VERIFY|%s|%s|%s", code, me, short), {
     title = "Character verify",
-    description = string.format("%s — paste `%s` in #get-verified", short, cmd),
+    description = string.format("%s - paste `%s` in #get-verified", short, cmd),
     color = 0x5865f2,
   })
 
   TP.Print(
     string.format(
-      "Discord verify — paste this in |cffffd100#get-verified|r:\n|cffffff00%s|r",
+      "Discord verify - paste this in |cffffd100#get-verified|r:\n|cffffff00%s|r",
       cmd
     )
   )
@@ -400,14 +400,14 @@ end
 function TP.Discord.ConfirmVerified()
   local me = TP.PlayerKey()
   if not me then
-    TP.Print("Character not ready — try again.")
+    TP.Print("Character not ready - try again.")
     return false
   end
   TP.Discord.MarkLinked(me, "")
   TP.Print(
     "Discord linked for |cffffd100"
       .. TP.ShortName(me)
-      .. "|r. Officers can promote you to Sworn Blade (Lead → Discord → Sworn Blade)."
+      .. "|r. Officers can promote you to Sworn Blade (Lead -> Discord -> Sworn Blade)."
   )
   if TP.IsOfficer and TP.IsOfficer() and TP.Ranks and TP.Ranks.PromoteToSwornBlade then
     -- Officers verifying themselves can self-promote
@@ -442,7 +442,7 @@ function TP.Discord.OnGuildChat(text, sender)
   end
   -- skip empty / very long
   if #text > 400 then
-    text = text:sub(1, 397) .. "…"
+    text = text:sub(1, 397) .. "..."
   end
   local now = TP.Now()
   if now - (d.lastGuildAt or 0) < GUILD_RATE then
@@ -469,7 +469,7 @@ function TP.Discord.Init()
     if event == "CHAT_MSG_GUILD" then
       TP.Discord.OnGuildChat(msg, sender)
     elseif event == "CHAT_MSG_GUILD_DISCORD" then
-      -- Already on Discord via Forever — do not re-queue (avoids loops)
+      -- Already on Discord via Forever - do not re-queue (avoids loops)
       return
     end
   end)

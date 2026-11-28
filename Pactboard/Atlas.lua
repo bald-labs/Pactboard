@@ -606,7 +606,7 @@ function TP.Atlas.ClaimAlt(altName)
   TP.Atlas.RequestAltLink(altName)
 end
 
--- Map common craft names → specialty tags for "who can craft this?"
+-- Map common craft names -> specialty tags for "who can craft this?"
 local CRAFT_TAG_HINTS = {
   crusader = "Enchanting",
   fiery = "Enchanting",
@@ -728,7 +728,7 @@ function TP.Atlas.Who(nameOrKey)
   end
   TP.Print(
     string.format(
-      "|cffffd100%s|r%s — %s",
+      "|cffffd100%s|r%s - %s",
       TP.ShortName(row.main),
       matchedAlt and (" (via " .. TP.ShortName(matchedAlt) .. ")") or "",
       table.concat(bits, " · ")
@@ -761,19 +761,19 @@ function TP.Atlas.FindSpecialty(tag)
     return
   end
   local onlineMap = (TP.Roster and TP.Roster.OnlineMap and TP.Roster.OnlineMap()) or {}
-  TP.Print(string.format("Specialty |cffffd100%s|r — %d member(s):", tag, #rows))
+  TP.Print(string.format("Specialty |cffffd100%s|r - %d member(s):", tag, #rows))
   for i, row in ipairs(rows) do
     if i > 12 then
-      TP.Print("  …")
+      TP.Print("  ...")
       break
     end
     local on = onlineMap[row.main] or onlineMap[TP.ShortName(row.main)]
     TP.Print(
       string.format(
         "  %s%s%s",
-        on and "|cff55d46a●|r " or "|cff666666●|r ",
+        on and "|cff55d46a*|r " or "|cff666666*|r ",
         TP.ShortName(row.main),
-        row.publicNote ~= "" and (" — " .. row.publicNote) or ""
+        row.publicNote ~= "" and (" - " .. row.publicNote) or ""
       )
     )
   end

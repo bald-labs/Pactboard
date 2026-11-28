@@ -1,4 +1,4 @@
---[[ Localization stub — enUS strings live inline; L[key] falls back to key. ]]
+--[[ Localization stub - enUS strings live inline; L[key] falls back to key. ]]
 
 Pactboard = Pactboard or {}
 local TP = Pactboard

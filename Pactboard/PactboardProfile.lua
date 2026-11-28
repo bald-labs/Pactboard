@@ -1,5 +1,5 @@
 --[[
-  Pactboard — Guild Profile (Mercenary Pact)
+  Pactboard - Guild Profile (Mercenary Pact)
   Officers can also edit live values in-game via the Lead tab.
 ]]
 
@@ -108,15 +108,15 @@ PactboardProfile = {
   welcomePages = {
     {
       title = "Welcome",
-      body = "You're in Mercenary Pact. Pactboard is the in-game desk — alts, crafts, trades, and weekly ranks. Open with /pact. Discord is for voice.",
+      body = "You're in Mercenary Pact. Pactboard is the in-game desk - alts, crafts, trades, and weekly ranks. Open with /pact. Discord is for voice.",
     },
     {
       title = "How rank-ups work",
-      body = "Verify Discord (/pact verify) then confirm in-game (/pact verified) → officers promote you to Sworn Blade. Sellsword ~30 days, Mercenary ~60 days + contribution. Higher ranks are officer decision.",
+      body = "Verify Discord (/pact verify) then confirm in-game (/pact verified) -> officers promote you to Sworn Blade. Sellsword ~30 days, Mercenary ~60 days + contribution. Higher ranks are officer decision.",
     },
     {
       title = "Crafts & trades",
-      body = "Need a craft? Craft tab. BoE or mats? Trade tab. Pick from the lists — no typing names by hand.",
+      body = "Need a craft? Craft tab. BoE or mats? Trade tab. Pick from the lists - no typing names by hand.",
     },
     {
       title = "Alts",

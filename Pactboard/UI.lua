@@ -1,5 +1,5 @@
 --[[
-  Pactboard UI — black/gold guild desk with roster/item pickers.
+  Pactboard UI - black/gold guild desk with roster/item pickers.
 ]]
 
 Pactboard = Pactboard or {}
@@ -249,7 +249,7 @@ local function getRow(i)
     row.btn3:SetPoint("RIGHT", row.btn2, "LEFT", -5, 0)
     row.btn3:Hide()
 
-    -- Hover tooltips only — do not steal clicks from child buttons (Forever)
+    -- Hover tooltips only - do not steal clicks from child buttons (Forever)
     row:EnableMouse(true)
     if row.SetMouseClickEnabled then
       row:SetMouseClickEnabled(false)
@@ -335,9 +335,9 @@ function TP.UI.TryInsertItemLink(text)
     itemLinkTarget:SetText(text)
     itemLinkTarget:SetFocus()
     if itemLinkTarget:GetName() and itemLinkTarget:GetName():find("craftOther", 1, true) then
-      setPick("craftItem", "__other__", "Other…")
+      setPick("craftItem", "__other__", "Other...")
     elseif itemLinkTarget:GetName() and itemLinkTarget:GetName():find("tradeOther", 1, true) then
-      setPick("tradeItem", "__other__", "Other…")
+      setPick("tradeItem", "__other__", "Other...")
     end
     TP.Print("Item link inserted. Hit Request / List when ready.")
     return true
@@ -346,13 +346,13 @@ function TP.UI.TryInsertItemLink(text)
   if activeTab == "craft" or activeTab == "trade" then
     local key = activeTab == "craft" and "craftOther" or "tradeOther"
     local pickKey = activeTab == "craft" and "craftItem" or "tradeItem"
-    setPick(pickKey, "__other__", "Other…")
+    setPick(pickKey, "__other__", "Other...")
     local other = getEdit(key, activeTab == "craft" and 220 or 180)
     other:Show()
     other.edit:SetText(text)
     other.edit:SetFocus()
     itemLinkTarget = other.edit
-    TP.Print("Item link caught — review and post.")
+    TP.Print("Item link caught - review and post.")
     return true
   end
   return false
@@ -365,7 +365,7 @@ local function ensurePicker()
     return picker
   end
 
-  -- Full-screen Button catcher — Forever needs a Button (not Frame) for reliable clicks
+  -- Full-screen Button catcher - Forever needs a Button (not Frame) for reliable clicks
   pickerCatcher = CreateFrame("Button", "PactboardPickerCatcher", UIParent)
   pickerCatcher:SetAllPoints(UIParent)
   pickerCatcher:SetFrameStrata("FULLSCREEN_DIALOG")
@@ -425,7 +425,7 @@ local function ensurePicker()
     end
   end)
 
-  -- Plain frame list (no nested ScrollFrame) — clicks are reliable on Forever
+  -- Plain frame list (no nested ScrollFrame) - clicks are reliable on Forever
   picker.child = CreateFrame("Frame", nil, picker)
   picker.child:SetPoint("TOPLEFT", 8, -58)
   picker.child:SetPoint("BOTTOMRIGHT", -8, 8)
@@ -516,7 +516,7 @@ local function openPicker(anchor, title, options, onSelect)
       end
       b:ClearAllPoints()
       b:SetPoint("TOPLEFT", p.child, "TOPLEFT", 2, yOff)
-      b:SetText(string.format("… +%d more — type to search", matched - maxShow))
+      b:SetText(string.format("... +%d more - type to search", matched - maxShow))
       b:SetScript("OnClick", function()
         p.search:SetFocus()
       end)
@@ -586,7 +586,7 @@ local function getPick(key, width, placeholder)
     local b = makeBtn(scrollChild)
     b:SetHeight(26)
     b.value = nil
-    b.label = placeholder or "Choose…"
+    b.label = placeholder or "Choose..."
     picks[key] = b
   end
   local b = picks[key]
@@ -594,7 +594,7 @@ local function getPick(key, width, placeholder)
   b:EnableMouse(true)
   b:SetWidth(width or 180)
   b:SetHeight(26)
-  b:SetText(b.display or b.label or "Choose…")
+  b:SetText(b.display or b.label or "Choose...")
   if scrollChild and scrollChild.GetFrameLevel then
     b:SetFrameLevel(scrollChild:GetFrameLevel() + 25)
   end
@@ -618,7 +618,7 @@ local function hideEdits()
 end
 
 local function hideChrome()
-  -- IMPORTANT: WoW frames are userdata, not tables — never gate on type()=="table"
+  -- IMPORTANT: WoW frames are userdata, not tables - never gate on type()=="table"
   -- or leftover buttons/labels from other tabs bleed through (Lead text on Welcome).
   for k, b in pairs(chrome) do
     if k ~= "_y" and k ~= "_ti" and k ~= "_ri" then
@@ -825,7 +825,7 @@ local function craftOptions()
   if #opts == 0 then
     add("Crusader")
   end
-  table.insert(opts, { label = "Other…", value = "__other__" })
+  table.insert(opts, { label = "Other...", value = "__other__" })
   return opts
 end
 
@@ -845,7 +845,7 @@ local function tradeItemOptions()
   for _, name in ipairs(p.commonTrades or {}) do
     add(name)
   end
-  table.insert(opts, { label = "Other…", value = "__other__" })
+  table.insert(opts, { label = "Other...", value = "__other__" })
   return opts
 end
 
@@ -1061,7 +1061,7 @@ local function addFilterRow(key, labels)
   local sortLabels = {
     newest = "Newest",
     mine = "Mine first",
-    name = "A–Z",
+    name = "A-Z",
     pinned = "Pinned first",
     free = "Free first",
   }
@@ -1074,7 +1074,7 @@ local function addFilterRow(key, labels)
       { label = "Newest", value = "newest" },
       { label = "Pinned first", value = "pinned" },
       { label = "Mine first", value = "mine" },
-      { label = "A–Z", value = "name" },
+      { label = "A-Z", value = "name" },
     }
     if key == "trade" then
       table.insert(opts, 3, { label = "Free first", value = "free" })
@@ -1096,7 +1096,7 @@ local function sortedBoard(kind, list, me)
   end
   local mode = filters[kind .. "Sort"] or "newest"
   table.sort(rows, function(a, b)
-    -- Pinned always float unless sorting A–Z only
+    -- Pinned always float unless sorting A-Z only
     if mode ~= "name" then
       local ap, bp = a.pinned and 1 or 0, b.pinned and 1 or 0
       if ap ~= bp then
@@ -1175,7 +1175,7 @@ local function renderWelcome()
   reset()
   local p = profile()
   addText("Welcome", "GameFontNormalLarge", GOLD)
-  addText((p.guildName or "Mercenary Pact") .. " — crafts, trades, alts, ranks.", "GameFontHighlight", CREAM)
+  addText((p.guildName or "Mercenary Pact") .. " - crafts, trades, alts, ranks.", "GameFontHighlight", CREAM)
   addRule()
 
   if not IsInGuild or not IsInGuild() then
@@ -1264,7 +1264,7 @@ local function renderWelcome()
     end)
     dig:Show()
     if g.staleN > 0 then
-      local purge = btn("welcomePurgeHint", "Purge stale…", 110)
+      local purge = btn("welcomePurgeHint", "Purge stale...", 110)
       purge:ClearAllPoints()
       purge:SetPoint("LEFT", dig, "RIGHT", 8, 0)
       purge:SetScript("OnClick", function()
@@ -1283,7 +1283,7 @@ local function renderWelcome()
         break
       end
       addText(
-        string.format("  ·  %+d %s — %s", ev.points or 0, TP.ShortName(ev.person), tostring(ev.reason or "")),
+        string.format("  ·  %+d %s - %s", ev.points or 0, TP.ShortName(ev.person), tostring(ev.reason or "")),
         "GameFontHighlightSmall",
         CREAM
       )
@@ -1302,7 +1302,7 @@ local function renderWelcome()
       if item.done then
         doneN = doneN + 1
       end
-      -- ASCII only — Forever often blanks Unicode glyphs into [] boxes
+      -- ASCII only - Forever often blanks Unicode glyphs into [] boxes
       local mark = item.done and "|cff55d46a[x]|r" or "|cff888888[ ]|r"
       addText("  " .. mark .. "  " .. item.label, "GameFontHighlightSmall", item.done and GOOD or CREAM)
     end
@@ -1338,7 +1338,7 @@ local function renderWelcome()
   local vStatus = TP.Discord and TP.Discord.VerifyStatus and select(1, TP.Discord.VerifyStatus()) or "none"
   local vBtn = btn(
     "welcomeVerify",
-    vStatus == "verified" and "Discord ✓" or (vStatus == "pending" and "Code pending…" or "Verify Discord"),
+    vStatus == "verified" and "Discord OK" or (vStatus == "pending" and "Code pending..." or "Verify Discord"),
     140
   )
   vBtn:ClearAllPoints()
@@ -1351,7 +1351,7 @@ local function renderWelcome()
   vBtn:Show()
   bump(28)
   addText(
-    "Verify: /pact verify → paste in #get-verified → /pact verified. Officers promote to Sworn Blade.",
+    "Verify: /pact verify -> paste in #get-verified -> /pact verified. Officers promote to Sworn Blade.",
     "GameFontDisableSmall",
     MUTED
   )
@@ -1399,7 +1399,7 @@ local function renderSettings()
     onClick = function()
       if TP.Comm and TP.Comm.RequestSync then
         TP.Comm.RequestSync()
-        TP.Print("Requested guild sync — waiting for peers…")
+        TP.Print("Requested guild sync - waiting for peers...")
         TP.UI.Refresh()
       end
     end,
@@ -1408,13 +1408,13 @@ local function renderSettings()
   if TP.Discord then
     addText("Discord bridge", "GameFontNormal", GOLD)
     addText(
-      "Queues guild chat, crafts, and trades for the companion (Forever can’t HTTP).",
+      "Queues guild chat, crafts, and trades for the companion (Forever can't HTTP).",
       "GameFontDisableSmall",
       MUTED
     )
     addCard({
       title = TP.Discord.StatusLine(),
-      body = "Run companion/pactboard-bridge.mjs · /pact bridge test · /reload to flush.\nIf Forever already links guild↔Discord, chat/craft lines appear there too.",
+      body = "Run companion/pactboard-bridge.mjs · /pact bridge test · /reload to flush.\nIf Forever already links guild<->Discord, chat/craft lines appear there too.",
       badge = TP.Discord.Config().enabled and "ON" or "OFF",
       badgeColor = TP.Discord.Config().enabled and GOOD or MUTED,
       btn = "Test queue",
@@ -1441,7 +1441,7 @@ local function renderSettings()
     discToggle("mirrorCraft", "Mirror crafts: ON", "Mirror crafts: OFF")
     discToggle("mirrorTrade", "Mirror trades: ON", "Mirror trades: OFF")
     if TP.CanManagePact and TP.CanManagePact() then
-      addText("Webhook URL — Discord → Integrations → Webhooks → Copy URL", "GameFontDisableSmall", MUTED)
+      addText("Webhook URL - Discord -> Integrations -> Webhooks -> Copy URL", "GameFontDisableSmall", MUTED)
       addText("Looks like https://discord.com/api/webhooks/ID/TOKEN (not a channel link).", "GameFontDisableSmall", MUTED)
       local wh = getEdit("discordWebhook", 360)
       wh:ClearAllPoints()
@@ -1454,12 +1454,12 @@ local function renderSettings()
       saveWh:SetScript("OnClick", function()
         local url = (wh.edit:GetText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
         if url:find("discord.com/channels/", 1, true) then
-          TP.Print("|cffff6666That’s a channel link, not a webhook.|r")
-          TP.Print("Server Settings → Integrations → Webhooks → Copy Webhook URL")
+          TP.Print("|cffff6666That's a channel link, not a webhook.|r")
+          TP.Print("Server Settings -> Integrations -> Webhooks -> Copy Webhook URL")
           return
         end
         if url ~= "" and not url:find("discord.com/api/webhooks/", 1, true) and not url:find("discordapp.com/api/webhooks/", 1, true) then
-          TP.Print("Paste a Discord webhook URL (…/api/webhooks/ID/TOKEN).")
+          TP.Print("Paste a Discord webhook URL (.../api/webhooks/ID/TOKEN).")
           return
         end
         TP.Discord.Set("webhook", url)
@@ -1532,7 +1532,7 @@ local function renderSettings()
     vStatus, vDetail = TP.Discord.VerifyStatus()
   end
   local vBody =
-    "Click Verify, then paste !pact Name CODE in Discord #get-verified.\nWorks for every member — one companion bot stays online."
+    "Click Verify, then paste !pact Name CODE in Discord #get-verified.\nWorks for every member - one companion bot stays online."
   if vStatus == "verified" then
     vBody = "This character is marked verified in Pactboard."
   elseif vStatus == "pending" then
@@ -1570,7 +1570,7 @@ local function renderSettings()
   addText("About", "GameFontNormal", GOLD)
   addCard({
     title = "Pactboard v" .. tostring(TP.VERSION or "?"),
-    body = "WoW Forever · Interface 16001\n/pact manual · /pact help · keys 1–7\nFull write-up: Pactboard/MANUAL.md in the zip",
+    body = "WoW Forever · Interface 16001\n/pact manual · /pact help · keys 1-7\nFull write-up: Pactboard/MANUAL.md in the zip",
     badge = "LIVE",
     badgeColor = GOOD,
     btn = "Manual",
@@ -1578,7 +1578,7 @@ local function renderSettings()
       TP.UI.ShowTab("manual")
     end,
   })
-  addText("/pact manual  ·  /pact settings  ·  keys 1–7", "GameFontDisableSmall", MUTED)
+  addText("/pact manual  ·  /pact settings  ·  keys 1-7", "GameFontDisableSmall", MUTED)
   finish()
 end
 
@@ -1627,9 +1627,9 @@ local function renderAtlas()
   end
 
   addText("Link an alt", "GameFontNormal", GOLD)
-  local altPick = getPick("atlasAlt", 200, "Pick guild character…")
+  local altPick = getPick("atlasAlt", 200, "Pick guild character...")
   if not altPick.value then
-    setPick("atlasAlt", nil, "Pick guild character…")
+    setPick("atlasAlt", nil, "Pick guild character...")
   end
   altPick:ClearAllPoints()
   altPick:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
@@ -1651,7 +1651,7 @@ local function renderAtlas()
       return
     end
     TP.Atlas.RequestAltLink(v)
-    setPick("atlasAlt", nil, "Pick guild character…")
+    setPick("atlasAlt", nil, "Pick guild character...")
   end)
   go:Show()
   bump(34)
@@ -1680,11 +1680,11 @@ local function renderAtlas()
   bump(32)
 
   addText("Specialty", "GameFontNormal", GOLD)
-  local tagPick = getPick("atlasTag", 200, (me and me.tags ~= "" and me.tags) or "Pick specialty…")
+  local tagPick = getPick("atlasTag", 200, (me and me.tags ~= "" and me.tags) or "Pick specialty...")
   if me and me.tags and me.tags ~= "" then
     setPick("atlasTag", me.tags, me.tags)
   elseif not tagPick.value then
-    setPick("atlasTag", nil, "Pick specialty…")
+    setPick("atlasTag", nil, "Pick specialty...")
   end
   tagPick:ClearAllPoints()
   tagPick:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
@@ -1695,7 +1695,7 @@ local function renderAtlas()
     end
     table.insert(opts, { label = "(clear)", value = "" })
     openPicker(self, "Specialty", opts, function(value, label)
-      setPick("atlasTag", value ~= "" and value or nil, value ~= "" and label or "Pick specialty…")
+      setPick("atlasTag", value ~= "" and value or nil, value ~= "" and label or "Pick specialty...")
       TP.Atlas.SetTags(value or "")
     end)
   end)
@@ -1715,7 +1715,7 @@ local function renderAtlas()
       local pend = p
       addCard({
         title = TP.ShortName(pend.alt),
-        body = "Log on as this alt → Confirm. Code " .. tostring(pend.code),
+        body = "Log on as this alt -> Confirm. Code " .. tostring(pend.code),
         badge = "PENDING",
         badgeColor = WARN,
         btn = "Cancel",
@@ -1819,7 +1819,7 @@ local function renderAtlas()
   local shown = 0
   if #list == 0 then
     addCard({
-      title = "Roster loading…",
+      title = "Roster loading...",
       body = "Open the guild panel once (J), then click Refresh. Atlas lists every guild member.",
       btn = "Refresh",
       onClick = function()
@@ -1892,7 +1892,7 @@ local function renderAtlas()
             local nextHint = ""
             if prog.next then
               nextHint = string.format(
-                "\nNext: %s — %d life%s%s",
+                "\nNext: %s - %d life%s%s",
                 prog.next.name,
                 prog.next.minLifetime or 0,
                 ((prog.next.minDays or 0) > 0) and (" · " .. prog.next.minDays .. "d") or "",
@@ -1911,7 +1911,7 @@ local function renderAtlas()
                 .. " life · "
                 .. ((TP.Members and TP.Members.FormatTenure and TP.Members.FormatTenure(row.main)) or "?")
                 .. " · "
-                .. (discLinked and "Discord ✓ · " or "")
+                .. (discLinked and "Discord OK · " or "")
                 .. (isOnline and "online" or ((TP.Members and TP.Members.FormatOffline and TP.Members.FormatOffline(row.main)) or "offline")),
               badge = badge,
               badgeColor = badgeColor,
@@ -1929,7 +1929,7 @@ local function renderAtlas()
             if canManageCard and #row.alts > 0 then
               local mainForUnlink = row.main
               local altsForUnlink = row.alts
-              cardOpts.btn2 = "Unlink…"
+              cardOpts.btn2 = "Unlink..."
               cardOpts.onClick2 = function(self)
                 local opts = {}
                 for _, a in ipairs(altsForUnlink) do
@@ -1954,7 +1954,7 @@ local function renderAtlas()
             if TP.CanManagePact and TP.CanManagePact() then
               local noteMain = row.main
               local hasNote = row.officerNote and row.officerNote ~= ""
-              cardOpts.btn3 = hasNote and "Clr note" or "Note…"
+              cardOpts.btn3 = hasNote and "Clr note" or "Note..."
               cardOpts.onClick3 = function()
                 if hasNote then
                   TP.Util.Confirm("Clear officer note for " .. TP.ShortName(noteMain) .. "?", function()
@@ -1962,7 +1962,7 @@ local function renderAtlas()
                   end)
                 else
                   TP.UI.ShowTab("lead")
-                  TP.Print("Pick the member under Lead → Officer note to write one.")
+                  TP.Print("Pick the member under Lead -> Officer note to write one.")
                 end
               end
             end
@@ -1999,16 +1999,16 @@ local function renderCraft()
   end
   addRule()
 
-  local craftPick = getPick("craftItem", 220, "Pick craft…")
+  local craftPick = getPick("craftItem", 220, "Pick craft...")
   if not craftPick.value then
-    setPick("craftItem", nil, "Pick craft…")
+    setPick("craftItem", nil, "Pick craft...")
   end
   craftPick:ClearAllPoints()
   craftPick:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
   craftPick:SetScript("OnClick", function(self)
     openPicker(self, "Craft", craftOptions(), function(value, label)
       if value == "__other__" then
-        setPick("craftItem", "__other__", "Other…")
+        setPick("craftItem", "__other__", "Other...")
         local other = getEdit("craftOther", 220)
         other:ClearAllPoints()
         other:SetPoint("TOPLEFT", craftPick, "BOTTOMLEFT", 0, -6)
@@ -2057,7 +2057,7 @@ local function renderCraft()
       item = editBoxes.craftOther and editBoxes.craftOther.edit:GetText() or ""
     end
     if not item or item == "" then
-      TP.Print("Pick a craft from the list (or Other… / shift-click an item).")
+      TP.Print("Pick a craft from the list (or Other... / shift-click an item).")
       if TP.UI and TP.UI.Toast then
         TP.UI.Toast("Pick a craft first", 2.5)
       end
@@ -2069,7 +2069,7 @@ local function renderCraft()
     end
     local note = editBoxes.craftNote and editBoxes.craftNote.edit:GetText() or ""
     TP.Craft.Post(item, mats, note)
-    setPick("craftItem", nil, "Pick craft…")
+    setPick("craftItem", nil, "Pick craft...")
     if editBoxes.craftOther then
       editBoxes.craftOther:Hide()
     end
@@ -2093,10 +2093,10 @@ local function renderCraft()
     if tag and #names > 0 then
       addText("Likely " .. tag .. ": " .. table.concat(names, ", "), "GameFontHighlightSmall", GOOD)
     elseif tag then
-      addText("Specialty " .. tag .. " — no Atlas tags yet.", "GameFontDisableSmall", MUTED)
+      addText("Specialty " .. tag .. " - no Atlas tags yet.", "GameFontDisableSmall", MUTED)
     end
   end
-  addText("Tip: shift-click an item to fill Other…", "GameFontDisableSmall", MUTED)
+  addText("Tip: shift-click an item to fill Other...", "GameFontDisableSmall", MUTED)
 
   addFilterRow("craft", {
     { "open", "Open" },
@@ -2130,7 +2130,7 @@ local function renderCraft()
         if c.requester == me then
           assignAction(slots, "Say", function()
             local shown = (TP.Util and TP.Util.PlainItemName(c.item)) or c.item
-            TP.Roster.Announce(string.format("[Pactboard] Still need craft: %s — /pact craft", shown))
+            TP.Roster.Announce(string.format("[Pactboard] Still need craft: %s - /pact craft", shown))
           end)
         end
       elseif c.status == "claimed" then
@@ -2159,7 +2159,7 @@ local function renderCraft()
       if c.crafter then
         local cDot = (TP.Roster and TP.Roster.OnlineDot and TP.Roster.OnlineDot(c.crafter, onlineMap)) or ""
         who = who
-          .. " › "
+          .. " > "
           .. cDot
           .. ((TP.Roster and TP.Roster.Colored and TP.Roster.Colored(c.crafter)) or TP.ShortName(c.crafter))
       end
@@ -2175,7 +2175,7 @@ local function renderCraft()
       local badgeColor = c.pinned and GOLD
         or (stale and WARN or (c.status == "open" and GOOD or (c.status == "claimed" and WARN or MUTED)))
       addCard({
-        title = (c.pinned and "|cffffd100★|r " or "") .. shown,
+        title = (c.pinned and "|cffffd100*|r " or "") .. shown,
         body = who,
         meta = meta,
         badge = badge,
@@ -2189,7 +2189,7 @@ local function renderCraft()
           .. (c.crafter and ("\nCrafter: " .. TP.ShortName(c.crafter)) or "")
           .. (ago ~= "" and ("\nPosted " .. ago) or "")
           .. (c.pinned and "\nPinned to top" or "")
-          .. (stale and "\nStale — consider canceling or Say" or ""),
+          .. (stale and "\nStale - consider canceling or Say" or ""),
         btn = slots.label,
         onClick = slots.handler,
         btn2 = slots.label2,
@@ -2230,16 +2230,16 @@ local function renderTrade()
   end
   addRule()
 
-  local itemPick = getPick("tradeItem", 180, "Pick item…")
+  local itemPick = getPick("tradeItem", 180, "Pick item...")
   if not itemPick.value then
-    setPick("tradeItem", nil, "Pick item…")
+    setPick("tradeItem", nil, "Pick item...")
   end
   itemPick:ClearAllPoints()
   itemPick:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
   itemPick:SetScript("OnClick", function(self)
     openPicker(self, "Item", tradeItemOptions(), function(value, label)
       if value == "__other__" then
-        setPick("tradeItem", "__other__", "Other…")
+        setPick("tradeItem", "__other__", "Other...")
         local other = getEdit("tradeOther", 180)
         other:ClearAllPoints()
         other:SetPoint("TOPLEFT", itemPick, "BOTTOMLEFT", 0, -6)
@@ -2304,14 +2304,14 @@ local function renderTrade()
     local delivery = (picks.tradeDelivery and picks.tradeDelivery.value) or "Meet"
     local note = editBoxes.tradeNote and editBoxes.tradeNote.edit:GetText() or ""
     if not item or item == "" then
-      TP.Print("Pick an item from the list (or Other… / shift-click a link).")
+      TP.Print("Pick an item from the list (or Other... / shift-click a link).")
       if TP.UI and TP.UI.Toast then
         TP.UI.Toast("Pick an item first", 2.5)
       end
       return
     end
     TP.Trade.Post(item, price, note, delivery)
-    setPick("tradeItem", nil, "Pick item…")
+    setPick("tradeItem", nil, "Pick item...")
     setPick("tradePrice", "Free to guild", "Free to guild")
     setPick("tradeDelivery", "Meet", "Meet")
     if editBoxes.tradeOther then
@@ -2370,7 +2370,7 @@ local function renderTrade()
               or "Meet"
             TP.Roster.Announce(
               string.format(
-                "[Pactboard] Trade: %s (%s · %s) — /pact trade",
+                "[Pactboard] Trade: %s (%s · %s) - /pact trade",
                 shown,
                 tostring(t.price or ""),
                 delivery
@@ -2401,7 +2401,7 @@ local function renderTrade()
       if t.buyer then
         local bDot = (TP.Roster and TP.Roster.OnlineDot and TP.Roster.OnlineDot(t.buyer, onlineMap)) or ""
         who = who
-          .. " › "
+          .. " > "
           .. bDot
           .. ((TP.Roster and TP.Roster.Colored and TP.Roster.Colored(t.buyer)) or TP.ShortName(t.buyer))
       end
@@ -2425,7 +2425,7 @@ local function renderTrade()
         or (isFree and t.status == "open" and GOOD)
         or (stale and WARN or (t.status == "open" and GOOD or WARN))
       addCard({
-        title = (t.pinned and "|cffffd100★|r " or "")
+        title = (t.pinned and "|cffffd100*|r " or "")
           .. (isFree and t.status == "open" and "|cff55d46a" or "")
           .. shown
           .. (isFree and t.status == "open" and "|r" or ""),
@@ -2445,7 +2445,7 @@ local function renderTrade()
           .. (t.note and t.note ~= "" and ("\n" .. t.note) or "")
           .. (ago ~= "" and ("\nListed " .. ago) or "")
           .. (t.pinned and "\nPinned to top" or "")
-          .. (stale and "\nStale — cancel or Say" or ""),
+          .. (stale and "\nStale - cancel or Say" or ""),
         btn = slots.label,
         onClick = slots.handler,
         btn2 = slots.label2,
@@ -2517,8 +2517,8 @@ local function renderWeek()
 
   addText("Ladder", "GameFontNormal", GOLD)
   for _, r in ipairs(TP.Ranks.List()) do
-    local mark = (selfProg.current and selfProg.current.id == r.id) and " ←" or ""
-    addText(string.format("  %s — %d%s", r.name, r.minLifetime or 0, mark), "GameFontHighlightSmall", CREAM)
+    local mark = (selfProg.current and selfProg.current.id == r.id) and " <-" or ""
+    addText(string.format("  %s - %d%s", r.name, r.minLifetime or 0, mark), "GameFontHighlightSmall", CREAM)
   end
   bump(4)
 
@@ -2531,7 +2531,7 @@ local function renderWeek()
       for _, cand in ipairs(candidates) do
         local person = cand.personKey
         addCard({
-          title = TP.ShortName(person) .. " → " .. cand.current.name,
+          title = TP.ShortName(person) .. " -> " .. cand.current.name,
           body = cand.score .. " lifetime",
           badge = "READY",
           btn = "Promote",
@@ -2673,7 +2673,7 @@ local function renderLead()
   syncLead:SetScript("OnClick", function()
     if TP.Comm and TP.Comm.RequestSync then
       TP.Comm.RequestSync()
-      TP.Print("Requested guild sync — waiting for peers…")
+      TP.Print("Requested guild sync - waiting for peers...")
     end
   end)
   syncLead:Show()
@@ -2749,7 +2749,7 @@ local function renderLead()
     bump(30)
   end
 
-  addText("Discord → Sworn Blade", "GameFontNormal", GOLD)
+  addText("Discord -> Sworn Blade", "GameFontNormal", GOLD)
   addText(
     "After /pact verified, promote them to Sworn Blade in-game so Discord members are obvious on the roster.",
     "GameFontDisableSmall",
@@ -2762,7 +2762,7 @@ local function renderLead()
     for _, cand in ipairs(swornCands) do
       local pk = cand.personKey
       addCard({
-        title = TP.ShortName(pk) .. " → Sworn Blade",
+        title = TP.ShortName(pk) .. " -> Sworn Blade",
         body = "Guild now: " .. (cand.guildRank or "unknown") .. " · Discord linked",
         badge = "DISCORD",
         badgeColor = GOOD,
@@ -2774,9 +2774,9 @@ local function renderLead()
     end
   end
 
-  addText("Ranks (Pactboard ladder ↔ guild ranks)", "GameFontNormal", GOLD)
+  addText("Ranks (Pactboard ladder <-> guild ranks)", "GameFontNormal", GOLD)
   addText(
-    "Hireling → Sworn Blade (Discord) → Sellsword ~30d → Mercenary ~60d. Higher ranks are officer-appointed.",
+    "Hireling -> Sworn Blade (Discord) -> Sellsword ~30d -> Mercenary ~60d. Higher ranks are officer-appointed.",
     "GameFontDisableSmall",
     MUTED
   )
@@ -2793,7 +2793,7 @@ local function renderLead()
   ladderBtn:ClearAllPoints()
   ladderBtn:SetPoint("LEFT", importBtn, "RIGHT", 8, 0)
   ladderBtn:SetScript("OnClick", function()
-    TP.Util.Confirm("Replace Pactboard ladder with Hireling → Sworn Blade → Sellsword → Mercenary?", function()
+    TP.Util.Confirm("Replace Pactboard ladder with Hireling -> Sworn Blade -> Sellsword -> Mercenary?", function()
       TP.Ranks.ApplyLeadershipLadder()
     end)
   end)
@@ -2817,7 +2817,7 @@ local function renderLead()
     end
     addText("Guild: " .. table.concat(bits, " · "), "GameFontDisableSmall", MUTED)
   else
-    addText("Guild ranks unavailable — open the guild panel once, then Import.", "GameFontDisableSmall", WARN)
+    addText("Guild ranks unavailable - open the guild panel once, then Import.", "GameFontDisableSmall", WARN)
   end
 
   for _, r in ipairs(TP.Ranks.List()) do
@@ -2863,7 +2863,7 @@ local function renderLead()
       end
     end)
     save:Show()
-    local map = btn("rmap_" .. rankId, "Guild…", 64)
+    local map = btn("rmap_" .. rankId, "Guild...", 64)
     map:ClearAllPoints()
     map:SetPoint("LEFT", save, "RIGHT", 6, 0)
     map:SetScript("OnClick", function(self)
@@ -2880,7 +2880,7 @@ local function renderLead()
     del:ClearAllPoints()
     del:SetPoint("LEFT", map, "RIGHT", 6, 0)
     del:SetScript("OnClick", function()
-      TP.Util.Confirm("Delete rank “" .. (r.name or rankId) .. "”?", function()
+      TP.Util.Confirm("Delete rank " .. (r.name or rankId) .. "?", function()
         TP.Ranks.Delete(rankId)
       end)
     end)
@@ -2918,9 +2918,9 @@ local function renderLead()
 
   bump(4)
   addText("Bonus contribution", "GameFontNormal", GOLD)
-  local bonusWho = getPick("bonus_who", 150, "Member…")
+  local bonusWho = getPick("bonus_who", 150, "Member...")
   if not bonusWho.value then
-    setPick("bonus_who", nil, "Member…")
+    setPick("bonus_who", nil, "Member...")
   end
   bonusWho:ClearAllPoints()
   bonusWho:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
@@ -2996,9 +2996,9 @@ local function renderLead()
     "GameFontDisableSmall",
     MUTED
   )
-  local tenWho = getPick("ten_who", 150, "Member…")
+  local tenWho = getPick("ten_who", 150, "Member...")
   if not tenWho.value then
-    setPick("ten_who", nil, "Member…")
+    setPick("ten_who", nil, "Member...")
   end
   tenWho:ClearAllPoints()
   tenWho:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
@@ -3050,13 +3050,13 @@ local function renderLead()
   bump(8)
 
   addText("Verify pair", "GameFontNormal", GOLD)
-  local mainPick = getPick("ov_main", 150, "Main…")
-  local altPick = getPick("ov_alt", 150, "Alt…")
+  local mainPick = getPick("ov_main", 150, "Main...")
+  local altPick = getPick("ov_alt", 150, "Alt...")
   if not mainPick.value then
-    setPick("ov_main", nil, "Main…")
+    setPick("ov_main", nil, "Main...")
   end
   if not altPick.value then
-    setPick("ov_alt", nil, "Alt…")
+    setPick("ov_alt", nil, "Alt...")
   end
   mainPick:ClearAllPoints()
   altPick:ClearAllPoints()
@@ -3094,14 +3094,14 @@ local function renderLead()
   bump(34)
 
   addText("Unlink alt", "GameFontNormal", GOLD)
-  addText("Remove a mistaken main↔alt link (syncs to the guild).", "GameFontDisableSmall", MUTED)
-  local ulMain = getPick("ul_main", 150, "Main…")
-  local ulAlt = getPick("ul_alt", 150, "Alt…")
+  addText("Remove a mistaken main<->alt link (syncs to the guild).", "GameFontDisableSmall", MUTED)
+  local ulMain = getPick("ul_main", 150, "Main...")
+  local ulAlt = getPick("ul_alt", 150, "Alt...")
   if not ulMain.value then
-    setPick("ul_main", nil, "Main…")
+    setPick("ul_main", nil, "Main...")
   end
   if not ulAlt.value then
-    setPick("ul_alt", nil, "Alt…")
+    setPick("ul_alt", nil, "Alt...")
   end
   ulMain:ClearAllPoints()
   ulAlt:ClearAllPoints()
@@ -3111,7 +3111,7 @@ local function renderLead()
     openPicker(self, "Main", rosterOptions(false), function(value, label)
       if value ~= "" then
         setPick("ul_main", value, label)
-        setPick("ul_alt", nil, "Alt…")
+        setPick("ul_alt", nil, "Alt...")
       end
     end)
   end)
@@ -3125,7 +3125,7 @@ local function renderLead()
           table.insert(opts, { label = TP.ShortName(a), value = a })
         end
       end
-      -- List may store {key, verified} via Atlas.List — also check that shape via persons
+      -- List may store {key, verified} via Atlas.List - also check that shape via persons
       if #opts == 0 and TP.db and TP.db.persons then
         local data = TP.db.persons[TP.PersonKeyForPlayer(main)] or TP.db.persons[main]
         if data and data.alts then
@@ -3136,7 +3136,7 @@ local function renderLead()
       end
     end
     if #opts == 0 then
-      table.insert(opts, { label = "(no alts — pick main first)", value = "" })
+      table.insert(opts, { label = "(no alts - pick main first)", value = "" })
     end
     openPicker(self, "Alt to unlink", opts, function(value, label)
       if value and value ~= "" then
@@ -3158,7 +3158,7 @@ local function renderLead()
     end
     TP.Util.Confirm("Unlink " .. TP.ShortName(alt) .. " from " .. TP.ShortName(main) .. "?", function()
       if TP.Atlas.RemoveAlt(main, alt) then
-        setPick("ul_alt", nil, "Alt…")
+        setPick("ul_alt", nil, "Alt...")
       end
     end)
   end)
@@ -3166,9 +3166,9 @@ local function renderLead()
   bump(34)
 
   addText("Officer note", "GameFontNormal", GOLD)
-  local whoPick = getPick("on_who", 150, "Member…")
+  local whoPick = getPick("on_who", 150, "Member...")
   if not whoPick.value then
-    setPick("on_who", nil, "Member…")
+    setPick("on_who", nil, "Member...")
   end
   whoPick:ClearAllPoints()
   whoPick:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
@@ -3247,7 +3247,7 @@ end
 local function renderManual()
   reset()
   addText("Manual", "GameFontNormalLarge", GOLD)
-  addText("How to use Pactboard — also /pact help for the command list.", "GameFontHighlight", CREAM)
+  addText("How to use Pactboard - also /pact help for the command list.", "GameFontHighlight", CREAM)
   addRule()
   local pages = (TP.Manual and TP.Manual.Pages and TP.Manual.Pages()) or {}
   if #pages == 0 then
@@ -3335,6 +3335,9 @@ function TP.UI.ShowTab(tab)
     return
   end
   frame:Show()
+  if TP.Roster and TP.Roster.Request then
+    TP.Roster.Request(true)
+  end
   setTab(tab or "welcome")
 end
 
@@ -3350,6 +3353,9 @@ function TP.UI.Toggle()
     frame:Hide()
   else
     frame:Show()
+    if TP.Roster and TP.Roster.Request then
+      TP.Roster.Request(true)
+    end
     local def = (TP.Settings and TP.Settings.Get("defaultTab")) or "welcome"
     local remember = not TP.Settings or TP.Settings.Get("rememberLastTab") ~= false
     local last = remember and TP.Settings and TP.Settings.Get("lastTab")

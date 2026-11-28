@@ -76,7 +76,7 @@ function TP.Craft.Post(item, matsReady, note)
     local mats = entry.matsReady and "mats ready" or "mats TBD"
     local noteBit = entry.note ~= "" and (" · " .. entry.note) or ""
     TP.Roster.Announce(
-      string.format("[Pactboard] Craft needed: %s (%s)%s — /pact craft", shown, mats, noteBit)
+      string.format("[Pactboard] Craft needed: %s (%s)%s - /pact craft", shown, mats, noteBit)
     )
   end
   if TP.Discord and TP.Discord.Craft then

@@ -2,7 +2,7 @@ Pactboard = Pactboard or {}
 local TP = Pactboard
 
 TP.ADDON_NAME = "Pactboard"
-TP.VERSION = "3.8.2"
+TP.VERSION = "3.8.3"
 
 BINDING_HEADER_PACTBOARD = "Pactboard"
 BINDING_NAME_PACTBOARD_TOGGLE = "Toggle Pactboard"
@@ -187,7 +187,7 @@ function TP.OpenDiscord()
   local guild = profile.guildName or "Mercenary Pact"
   StaticPopup_Show(
     "PACTBOARD_DISCORD",
-    guild .. " Discord — paste into your browser:",
+    guild .. " Discord - paste into your browser:",
     nil,
     url
   )
@@ -339,7 +339,7 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
           n = n + #(TP.Ranks.PromotionCandidates() or {})
         end
         if n > 0 then
-          TP.Print(string.format("%d member(s) waiting — |cffffff00/pact ready|r", n))
+          TP.Print(string.format("%d member(s) waiting - |cffffff00/pact ready|r", n))
         end
       end)
     end
@@ -350,7 +350,7 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     if TP.Atlas and TP.Atlas.PendingForMe then
       local pending = TP.Atlas.PendingForMe()
       if #pending > 0 then
-        TP.Print(string.format("%d alt link(s) waiting — |cffffff00/pact atlas|r", #pending))
+        TP.Print(string.format("%d alt link(s) waiting - |cffffff00/pact atlas|r", #pending))
       end
     end
     if IsInGuild() and TP.Comm and TP.Comm.RequestSync then
@@ -388,7 +388,7 @@ local function handleSlash(msg)
     return
   end
   if cmd == "verify" or cmd == "verify-discord" or cmd == "verifydiscord" or cmd == "dverify" then
-    -- /pact verify Main Alt → officer alt link; bare /pact verify → Discord character verify
+    -- /pact verify Main Alt -> officer alt link; bare /pact verify -> Discord character verify
     local main, alt = rest:match("^(%S+)%s+(%S+)$")
     if main and alt then
       TP.Atlas.OfficerVerify(main, alt)
@@ -413,7 +413,7 @@ local function handleSlash(msg)
     if rest ~= "" and TP.Ranks and TP.Ranks.PromoteToSwornBlade then
       TP.Ranks.PromoteToSwornBlade(rest)
     else
-      TP.Print("Usage: /pact sworn Name  (Discord-verified → Sworn Blade)")
+      TP.Print("Usage: /pact sworn Name  (Discord-verified -> Sworn Blade)")
     end
     return
   end
@@ -465,10 +465,10 @@ local function handleSlash(msg)
     local n = 0
     local sworn = (TP.Ranks and TP.Ranks.DiscordSwornCandidates and TP.Ranks.DiscordSwornCandidates()) or {}
     if #sworn > 0 then
-      TP.Print("|cffffd100Discord → Sworn Blade|r")
+      TP.Print("|cffffd100Discord -> Sworn Blade|r")
       for _, c in ipairs(sworn) do
         n = n + 1
-        TP.Print(string.format("  · %s  →  /pact sworn %s", TP.ShortName(c.personKey), TP.ShortName(c.personKey)))
+        TP.Print(string.format("  · %s  ->  /pact sworn %s", TP.ShortName(c.personKey), TP.ShortName(c.personKey)))
       end
     end
     local cands = (TP.Ranks and TP.Ranks.PromotionCandidates and TP.Ranks.PromotionCandidates()) or {}
@@ -478,7 +478,7 @@ local function handleSlash(msg)
         n = n + 1
         TP.Print(
           string.format(
-            "  · %s → %s (%d life)  /pact promote %s",
+            "  · %s -> %s (%d life)  /pact promote %s",
             TP.ShortName(c.personKey),
             c.current and c.current.name or "?",
             c.score or 0,
@@ -488,7 +488,7 @@ local function handleSlash(msg)
       end
     end
     if n == 0 then
-      TP.Print("Nobody waiting on Discord→Sworn Blade or contribution promotes.")
+      TP.Print("Nobody waiting on Discord->Sworn Blade or contribution promotes.")
     end
     return
   end
@@ -520,11 +520,11 @@ local function handleSlash(msg)
       end
       TP.Print(
         string.format(
-          "  %s — %d life%s%s",
+          "  %s - %d life%s%s",
           r.name,
           r.minLifetime or 0,
           flags,
-          g and (" → " .. g) or ""
+          g and (" -> " .. g) or ""
         )
       )
     end
@@ -579,7 +579,7 @@ local function handleSlash(msg)
           end
         end
         if on > 15 then
-          TP.Print("  …")
+          TP.Print("  ...")
         end
       end
       return
@@ -606,7 +606,7 @@ local function handleSlash(msg)
   if cmd == "sync" or cmd == "resync" then
     if TP.Comm and TP.Comm.RequestSync then
       TP.Comm.RequestSync()
-      TP.Print("Requested guild sync — waiting for peers…")
+      TP.Print("Requested guild sync - waiting for peers...")
     end
     return
   end
@@ -648,8 +648,8 @@ local function handleSlash(msg)
     end
     if (TP.CanManagePact and TP.CanManagePact()) or TP.IsOfficer() then
       if rest:find("discord.com/channels/", 1, true) or rest:find("discordapp.com/channels/", 1, true) then
-        TP.Print("|cffff6666That’s a channel link, not a webhook.|r")
-        TP.Print("Discord → Server Settings → Integrations → Webhooks → New Webhook → Copy Webhook URL")
+        TP.Print("|cffff6666That's a channel link, not a webhook.|r")
+        TP.Print("Discord -> Server Settings -> Integrations -> Webhooks -> New Webhook -> Copy Webhook URL")
         TP.Print("It looks like: https://discord.com/api/webhooks/ID/TOKEN")
         return
       end
@@ -704,8 +704,8 @@ local function handleSlash(msg)
     TP.Print("/pact verify · /pact verified · /pact sworn Name · /pact verify Main Alt")
     TP.Print("/pact unlink Main Alt · /pact tenure Name [daysAgo]")
     TP.Print("/pact export [n|copy] · /pact copy · /pact digest · /pact bump · /pact sync · /pact purge")
-    TP.Print("/pact bridge [test|webhook-url] · /pact flush — Discord companion")
-    TP.Print("/pact ready · /pact manual · /pact version · keys 1–7 switch tabs")
+    TP.Print("/pact bridge [test|webhook-url] · /pact flush - Discord companion")
+    TP.Print("/pact ready · /pact manual · /pact version · keys 1-7 switch tabs")
     return
   end
   TP.Print("Unknown. Try /pact help")

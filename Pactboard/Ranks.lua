@@ -257,7 +257,7 @@ function TP.Ranks.SetGuildIndex(rankId, blizzardIndex)
       local gname = TP.Ranks.GuildRankName(r.blizzardIndex)
       TP.Print(
         string.format(
-          "%s → guild rank %s",
+          "%s -> guild rank %s",
           r.name,
           gname and (gname .. " (" .. tostring(r.blizzardIndex) .. ")") or "unmapped"
         )
@@ -300,7 +300,7 @@ function TP.Ranks.Delete(rankId)
   return false
 end
 
---- Rename / seed ladder to Hireling → Sworn Blade → Sellsword → Mercenary (+ officer ranks).
+--- Rename / seed ladder to Hireling -> Sworn Blade -> Sellsword -> Mercenary (+ officer ranks).
 function TP.Ranks.ApplyDefaultNames()
   if not TP.CanManagePact or not TP.CanManagePact() then
     TP.Print("Officers only.")
@@ -338,14 +338,14 @@ function TP.Ranks.ApplyDefaultNames()
         TP.Comm.BroadcastRankUpsert(r)
       end
     end
-    TP.Print("Loaded Pactboard default ranks (Hireling → Mercenary).")
+    TP.Print("Loaded Pactboard default ranks (Hireling -> Mercenary).")
     if TP.UI then
       TP.UI.Refresh()
     end
     return true
   end
   if changed == 0 and #ranks > 0 and not byId[ranks[1].id] then
-    TP.Print("No matching rank ids. Use Lead → Apply ladder, or Import guild ranks then Apply tenure.")
+    TP.Print("No matching rank ids. Use Lead -> Apply ladder, or Import guild ranks then Apply tenure.")
     return false
   end
   local live = TP.Profile.Live()
@@ -381,7 +381,7 @@ function TP.Ranks.ApplyLeadershipLadder()
   end
   live._updated = TP.Now()
   live._by = TP.PlayerKey()
-  TP.Print("Applied leadership ladder: Hireling → Sworn Blade (Discord) → Sellsword 30d → Mercenary 60d. Higher = officers.")
+  TP.Print("Applied leadership ladder: Hireling -> Sworn Blade (Discord) -> Sellsword 30d -> Mercenary 60d. Higher = officers.")
   if TP.UI then
     TP.UI.Refresh()
   end
@@ -571,7 +571,7 @@ function TP.Ranks.MeetsRequirements(personKey, rank)
   if rank.requireDiscord then
     local ok = TP.Discord and TP.Discord.IsLinked and TP.Discord.IsLinked(personKey)
     if not ok then
-      return false, "need Discord verify (/pact verify → /pact verified)"
+      return false, "need Discord verify (/pact verify -> /pact verified)"
     end
   end
   return true, nil
@@ -726,14 +726,14 @@ function TP.Ranks.CheckSelfProgress(silent)
     local need = prog.next.minLifetime - prog.score
     TP.Print(
       string.format(
-        "You are |cffffd100%s|r — %d pts to %s.",
+        "You are |cffffd100%s|r - %d pts to %s.",
         prog.current.name,
         need,
         prog.next.name
       )
     )
   else
-    TP.Print(string.format("You are |cffffd100%s|r — top contribution rank.", prog.current.name))
+    TP.Print(string.format("You are |cffffd100%s|r - top contribution rank.", prog.current.name))
   end
   return prog
 end
@@ -786,7 +786,7 @@ function TP.Ranks.PromoteToEarned(who)
   if rank.blizzardIndex ~= nil and SetGuildMemberRank then
     local idx, rosterName = findGuildRosterIndex(personKey)
     if idx and rosterName then
-      -- SetGuildMemberRank(name, rankIndex) — rankIndex is 1-based in some clients;
+      -- SetGuildMemberRank(name, rankIndex) - rankIndex is 1-based in some clients;
       -- blizzardIndex in profile is documented as GetGuildRosterInfo rankIndex style.
       local ok = pcall(SetGuildMemberRank, rosterName, rank.blizzardIndex)
       if not ok and C_GuildInfo and C_GuildInfo.SetGuildMemberRank then
@@ -823,8 +823,8 @@ function TP.Ranks.PromoteToEarned(who)
   if TP.Discord and TP.Discord.Post then
     TP.Discord.Post(
       "digest",
-      string.format("**Promotion** — %s → **%s**", TP.ShortName(personKey), rank.name),
-      { title = "Promotion", description = TP.ShortName(personKey) .. " → " .. rank.name, color = 0xd4af37 }
+      string.format("**Promotion** - %s -> **%s**", TP.ShortName(personKey), rank.name),
+      { title = "Promotion", description = TP.ShortName(personKey) .. " -> " .. rank.name, color = 0xd4af37 }
     )
   end
   if TP.Settings and TP.Settings.Get("announceGuild") and TP.Roster and TP.Roster.Announce then
@@ -868,7 +868,7 @@ function TP.Ranks.DiscordSwornCandidates()
       local guildIdx, guildName = rosterRankIndex(personKey)
       local needPromote = true
       if sworn.blizzardIndex ~= nil and guildIdx ~= nil then
-        -- Classic: lower index = higher authority. Already at/above Sworn Blade → skip.
+        -- Classic: lower index = higher authority. Already at/above Sworn Blade -> skip.
         if guildIdx <= sworn.blizzardIndex then
           needPromote = false
         end
@@ -900,7 +900,7 @@ function TP.Ranks.PromoteToSwornBlade(who)
   end
   local sworn = TP.Ranks.SwornBlade()
   if not sworn then
-    TP.Print("No Sworn Blade rank in the Pactboard ladder. Lead → Apply ladder (or rename a rank).")
+    TP.Print("No Sworn Blade rank in the Pactboard ladder. Lead -> Apply ladder (or rename a rank).")
     return false
   end
   local personKey = TP.PersonKeyForPlayer(TP.NormalizeKey(who) or who)
@@ -951,7 +951,7 @@ function TP.Ranks.PromoteToSwornBlade(who)
   else
     TP.Print(
       string.format(
-        "Marked %s for Sworn Blade — set their guild rank in the roster if the client blocked auto-promote.",
+        "Marked %s for Sworn Blade - set their guild rank in the roster if the client blocked auto-promote.",
         TP.ShortName(personKey)
       )
     )
