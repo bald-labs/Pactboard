@@ -23,7 +23,7 @@ function TP.Manual.Pages()
     },
     {
       title = "Ranks",
-      body = "Hireling (new) -> Sworn Blade (Discord) -> Sellsword (~30 days + contribution) -> Mercenary (~60 days + contribution). Higher ranks are officer decisions. Check Week for progress.",
+      body = "Life = contribution points from crafts/trades. Days = time tracked in the guild. Path: Recruit -> Sworn Blade (after Discord verify) -> Sellsword (~30d + life) -> Mercenary (~60d + life). Officers set the ladder on Lead. Check Week for your progress.",
     },
     {
       title = "Handy commands",

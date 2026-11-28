@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.9.2
+- Lead ranks/tenure UI clarified: plain-English life vs days, labeled editors, clearer setup tools
+- Week ladder shows life + day gates in readable form
+
 ## 3.9.1
 - Fix Groups tab layout: stacked rows so role / need / post no longer overlap
 

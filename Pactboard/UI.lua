@@ -2891,18 +2891,25 @@ local function renderWeek()
     tipBody = nextLine .. (guildRankName and ("\nGuild: " .. guildRankName) or ""),
   })
 
-  -- Ladder as one compact card instead of a noisy text list
+  -- Ladder: plain English thresholds
   local ladderLines = {}
   for _, r in ipairs(TP.Ranks.List()) do
     local you = selfProg.current and selfProg.current.id == r.id
-    table.insert(
-      ladderLines,
-      string.format("%s%s  %d", you and "> " or "  ", r.name, r.minLifetime or 0)
-    )
+    local need = (r.minLifetime or 0) .. " life"
+    if (r.minDays or 0) > 0 then
+      need = need .. " + " .. r.minDays .. "d"
+    end
+    if r.requireDiscord then
+      need = need .. " + Discord"
+    end
+    if r.officerOnly then
+      need = need .. " (officer)"
+    end
+    table.insert(ladderLines, string.format("%s%s - %s", you and "> " or "  ", r.name, need))
   end
   addCard({
     title = "Ladder",
-    body = table.concat(ladderLines, "\n"),
+    body = "Life = contribution pts · Days = time in guild\n" .. table.concat(ladderLines, "\n"),
   })
 
   if TP.IsOfficer() or (TP.CanManagePact and TP.CanManagePact()) then
@@ -3174,38 +3181,62 @@ local function renderLead()
     end
   end
 
-  addText("Ranks (Pactboard ladder <-> guild ranks)", "GameFontNormal", GOLD)
+  addSection("Rank ladder")
+  addCard({
+    title = "How ranks work",
+    body = "Life = lifetime contribution from crafts/trades (and officer bonuses).\n"
+      .. "Days = how long someone has been tracked in the guild.\n"
+      .. "Guild map = which in-game roster rank /pact promote sets.\n"
+      .. "Typical path: Recruit -> Sworn Blade (Discord) -> Sellsword (~30d) -> Mercenary (~60d). Higher = officer pick.",
+  })
+
+  addText("Setup tools", "GameFontDisableSmall", MUTED)
+  addButtonRow({
+    {
+      key = "rankImport",
+      label = "Copy guild ranks",
+      w = 140,
+      onClick = function()
+        TP.Util.Confirm(
+          "Replace the Pactboard ladder with your current in-game guild rank names?",
+          function()
+            TP.Ranks.ImportFromGuild()
+          end
+        )
+      end,
+    },
+    {
+      key = "rankLadder",
+      label = "Reset Merc ladder",
+      w = 140,
+      onClick = function()
+        TP.Util.Confirm(
+          "Reset to Hireling -> Sworn Blade -> Sellsword -> Mercenary (Mercenary Pact defaults)?",
+          function()
+            TP.Ranks.ApplyLeadershipLadder()
+          end
+        )
+      end,
+    },
+    {
+      key = "rankTenure",
+      label = "Fill day gates",
+      w = 120,
+      onClick = function()
+        TP.Util.Confirm(
+          "Set tenure day gates on matching rank names (e.g. Sellsword 30d, Mercenary 60d)?",
+          function()
+            TP.Ranks.ApplyTenureByName()
+          end
+        )
+      end,
+    },
+  })
   addText(
-    "Hireling -> Sworn Blade (Discord) -> Sellsword ~30d -> Mercenary ~60d. Higher ranks are officer-appointed.",
+    "Copy guild ranks = import names from the J roster. Reset Merc ladder = default Pact path. Fill day gates = write suggested days onto matching names.",
     "GameFontDisableSmall",
     MUTED
   )
-  local importBtn = btn("rankImport", "Import guild ranks", 150)
-  importBtn:ClearAllPoints()
-  importBtn:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
-  importBtn:SetScript("OnClick", function()
-    TP.Util.Confirm("Replace Pactboard ranks with current guild ranks?", function()
-      TP.Ranks.ImportFromGuild()
-    end)
-  end)
-  importBtn:Show()
-  local ladderBtn = btn("rankLadder", "Apply ladder", 110)
-  ladderBtn:ClearAllPoints()
-  ladderBtn:SetPoint("LEFT", importBtn, "RIGHT", 8, 0)
-  ladderBtn:SetScript("OnClick", function()
-    TP.Util.Confirm("Replace Pactboard ladder with Hireling -> Sworn Blade -> Sellsword -> Mercenary?", function()
-      TP.Ranks.ApplyLeadershipLadder()
-    end)
-  end)
-  ladderBtn:Show()
-  local tenureBtn = btn("rankTenure", "Apply tenure", 110)
-  tenureBtn:ClearAllPoints()
-  tenureBtn:SetPoint("LEFT", ladderBtn, "RIGHT", 8, 0)
-  tenureBtn:SetScript("OnClick", function()
-    TP.Ranks.ApplyTenureByName()
-  end)
-  tenureBtn:Show()
-  bump(30)
 
   local guildRanks = TP.Ranks.GuildRanks() or {}
   if #guildRanks > 0 then
@@ -3215,95 +3246,119 @@ local function renderLead()
         table.insert(bits, string.format("%s [%d]", g.name, g.index))
       end
     end
-    addText("Guild: " .. table.concat(bits, " · "), "GameFontDisableSmall", MUTED)
+    addText("In-game guild ranks: " .. table.concat(bits, " · "), "GameFontDisableSmall", MUTED)
   else
-    addText("Guild ranks unavailable - open the guild panel once, then Import.", "GameFontDisableSmall", WARN)
+    addText("Open the guild panel (J) once so Pactboard can read guild ranks.", "GameFontDisableSmall", WARN)
   end
 
+  addText("Edit each step", "GameFontDisableSmall", MUTED)
   for _, r in ipairs(TP.Ranks.List()) do
     local rankId = r.id
     local gname = TP.Ranks.GuildRankName(r.blizzardIndex)
-    addText(
-      string.format(
-        "%s · life %d · %dd%s",
-        r.name,
-        r.minLifetime or 0,
-        r.minDays or 0,
-        gname and (" · guild: " .. gname) or " · guild: unmapped"
-      ),
-      "GameFontHighlightSmall",
-      CREAM
-    )
-    local nameEdit = getEdit("rankname_" .. rankId, 140)
+    local reqBits = {}
+    table.insert(reqBits, (r.minLifetime or 0) .. " life pts")
+    if (r.minDays or 0) > 0 then
+      table.insert(reqBits, (r.minDays or 0) .. " days in guild")
+    else
+      table.insert(reqBits, "no day gate")
+    end
+    if r.requireDiscord then
+      table.insert(reqBits, "Discord verify")
+    end
+    if r.officerOnly then
+      table.insert(reqBits, "officer only")
+    end
+    addCard({
+      title = r.name or rankId,
+      body = "Needs: "
+        .. table.concat(reqBits, " · ")
+        .. "\nPromotes to guild rank: "
+        .. (gname or "not mapped yet"),
+      badge = r.officerOnly and "OFFICER" or ((r.minDays or 0) > 0 and "TENURE" or "LIFE"),
+      badgeColor = r.officerOnly and WARN or GOLD,
+    })
+
+    addText("Name", "GameFontDisableSmall", MUTED)
+    local nameEdit = getEdit("rankname_" .. rankId, 180)
     nameEdit:ClearAllPoints()
     nameEdit:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
     nameEdit:Show()
     nameEdit.edit:SetText(r.name or "")
-    local minEdit = getEdit("rank_" .. rankId, 50)
+    bump(30)
+
+    addText("Life points to unlock   |   Days in guild to unlock", "GameFontDisableSmall", MUTED)
+    local minEdit = getEdit("rank_" .. rankId, 70)
     minEdit:ClearAllPoints()
-    minEdit:SetPoint("LEFT", nameEdit, "RIGHT", 6, 0)
+    minEdit:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
     minEdit:Show()
     minEdit.edit:SetText(tostring(r.minLifetime or 0))
-    local daysEdit = getEdit("rankdays_" .. rankId, 40)
+    local daysEdit = getEdit("rankdays_" .. rankId, 70)
     daysEdit:ClearAllPoints()
-    daysEdit:SetPoint("LEFT", minEdit, "RIGHT", 6, 0)
+    daysEdit:SetPoint("LEFT", minEdit, "RIGHT", 12, 0)
     daysEdit:Show()
     daysEdit.edit:SetText(tostring(r.minDays or 0))
-    local save = btn("sr_" .. rankId, "Save", 54)
-    save:ClearAllPoints()
-    save:SetPoint("LEFT", daysEdit, "RIGHT", 6, 0)
-    save:SetScript("OnClick", function()
-      local newName = nameEdit.edit:GetText() or ""
-      if newName ~= "" and newName ~= r.name then
-        TP.Ranks.Rename(rankId, newName)
-      end
-      TP.Officers.SetRankMin(rankId, minEdit.edit:GetText())
-      if TP.Ranks.SetMinDays then
-        TP.Ranks.SetMinDays(rankId, daysEdit.edit:GetText())
-      end
-    end)
-    save:Show()
-    local map = btn("rmap_" .. rankId, "Guild...", 64)
-    map:ClearAllPoints()
-    map:SetPoint("LEFT", save, "RIGHT", 6, 0)
-    map:SetScript("OnClick", function(self)
-      local opts = { { label = "(unmapped)", value = "" } }
-      for _, g in ipairs(guildRanks) do
-        table.insert(opts, { label = g.name .. " [" .. tostring(g.index) .. "]", value = g.index })
-      end
-      openPicker(self, "Guild rank", opts, function(value)
-        TP.Ranks.SetGuildIndex(rankId, value)
-      end)
-    end)
-    map:Show()
-    local del = btn("rdel_" .. rankId, "Del", 44)
-    del:ClearAllPoints()
-    del:SetPoint("LEFT", map, "RIGHT", 6, 0)
-    del:SetScript("OnClick", function()
-      TP.Util.Confirm("Delete rank " .. (r.name or rankId) .. "?", function()
-        TP.Ranks.Delete(rankId)
-      end)
-    end)
-    del:Show()
-    bump(32)
+    bump(30)
+
+    addButtonRow({
+      {
+        key = "sr_" .. rankId,
+        label = "Save",
+        w = 70,
+        onClick = function()
+          local newName = nameEdit.edit:GetText() or ""
+          if newName ~= "" and newName ~= r.name then
+            TP.Ranks.Rename(rankId, newName)
+          end
+          TP.Officers.SetRankMin(rankId, minEdit.edit:GetText())
+          if TP.Ranks.SetMinDays then
+            TP.Ranks.SetMinDays(rankId, daysEdit.edit:GetText())
+          end
+          TP.Print("Saved " .. (newName ~= "" and newName or r.name))
+        end,
+      },
+      {
+        key = "rmap_" .. rankId,
+        label = "Map guild rank",
+        w = 130,
+        onClick = function(self)
+          local opts = { { label = "(unmapped)", value = "" } }
+          for _, g in ipairs(guildRanks) do
+            table.insert(opts, { label = g.name .. " [" .. tostring(g.index) .. "]", value = g.index })
+          end
+          openPicker(self or frame, "Guild rank for " .. (r.name or ""), opts, function(value)
+            TP.Ranks.SetGuildIndex(rankId, value)
+          end)
+        end,
+      },
+      {
+        key = "rdel_" .. rankId,
+        label = "Delete",
+        w = 70,
+        onClick = function()
+          TP.Util.Confirm("Delete rank " .. (r.name or rankId) .. "?", function()
+            TP.Ranks.Delete(rankId)
+          end)
+        end,
+      },
+    })
   end
 
-  addText("Add rank", "GameFontNormalSmall", GOLD)
-  local addName = getEdit("rank_add_name", 140)
+  addSection("Add a ladder step")
+  addText("Name", "GameFontDisableSmall", MUTED)
+  local addName = getEdit("rank_add_name", 180)
   addName:ClearAllPoints()
   addName:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
   addName:Show()
-  if addName.edit:GetText() == "" then
-    addName.edit:SetText("")
-  end
-  local addMin = getEdit("rank_add_min", 50)
+  bump(30)
+  addText("Starting life points", "GameFontDisableSmall", MUTED)
+  local addMin = getEdit("rank_add_min", 70)
   addMin:ClearAllPoints()
-  addMin:SetPoint("LEFT", addName, "RIGHT", 6, 0)
+  addMin:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
   addMin:Show()
   addMin.edit:SetText("0")
-  local addBtn = btn("rank_add_go", "Add", 54)
+  local addBtn = btn("rank_add_go", "Add step", 90)
   addBtn:ClearAllPoints()
-  addBtn:SetPoint("LEFT", addMin, "RIGHT", 6, 0)
+  addBtn:SetPoint("LEFT", addMin, "RIGHT", 10, 0)
   addBtn:SetScript("OnClick", function()
     local name = addName.edit:GetText() or ""
     local minv = addMin.edit:GetText() or "0"
@@ -3316,11 +3371,11 @@ local function renderLead()
   addBtn:Show()
   bump(34)
 
-  bump(4)
-  addText("Bonus contribution", "GameFontNormal", GOLD)
-  local bonusWho = getPick("bonus_who", 150, "Member...")
+  addSection("Give contribution points")
+  addText("Manual life/week points for raids, events, or corrections.", "GameFontDisableSmall", MUTED)
+  local bonusWho = getPick("bonus_who", 160, "Pick member...")
   if not bonusWho.value then
-    setPick("bonus_who", nil, "Member...")
+    setPick("bonus_who", nil, "Pick member...")
   end
   bonusWho:ClearAllPoints()
   bonusWho:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
@@ -3332,20 +3387,20 @@ local function renderLead()
     end)
   end)
   bonusWho:Show()
-  local bonusPts = getPick("bonus_pts", 70, "+5")
+  local bonusPts = getPick("bonus_pts", 80, "+5 pts")
   if not bonusPts.value then
-    setPick("bonus_pts", 5, "+5")
+    setPick("bonus_pts", 5, "+5 pts")
   end
   bonusPts:ClearAllPoints()
-  bonusPts:SetPoint("LEFT", bonusWho, "RIGHT", 8, 0)
+  bonusPts:SetPoint("LEFT", bonusWho, "RIGHT", 10, 0)
   bonusPts:SetScript("OnClick", function(self)
     openPicker(self, "Points", {
-      { label = "+1", value = 1 },
-      { label = "+3", value = 3 },
-      { label = "+5", value = 5 },
-      { label = "+10", value = 10 },
-      { label = "+25", value = 25 },
-      { label = "-5", value = -5 },
+      { label = "+1 pts", value = 1 },
+      { label = "+3 pts", value = 3 },
+      { label = "+5 pts", value = 5 },
+      { label = "+10 pts", value = 10 },
+      { label = "+25 pts", value = 25 },
+      { label = "-5 pts", value = -5 },
     }, function(value, label)
       setPick("bonus_pts", value, label)
     end)
@@ -3353,7 +3408,7 @@ local function renderLead()
   bonusPts:Show()
   local bonusGo = btn("bonus_go", "Grant", 70)
   bonusGo:ClearAllPoints()
-  bonusGo:SetPoint("LEFT", bonusPts, "RIGHT", 8, 0)
+  bonusGo:SetPoint("LEFT", bonusPts, "RIGHT", 10, 0)
   bonusGo:SetScript("OnClick", function()
     local who = picks.bonus_who and picks.bonus_who.value
     local pts = picks.bonus_pts and picks.bonus_pts.value
@@ -3366,16 +3421,16 @@ local function renderLead()
   bonusGo:Show()
   bump(34)
 
-  addText("Pending alts", "GameFontNormal", GOLD)
+  addSection("Pending alt links")
   local pending = TP.Atlas.PendingList()
   if #pending == 0 then
-    addCard({ title = "None", body = "No pending links." })
+    addText("No pending alt confirms.", "GameFontDisableSmall", MUTED)
   else
     for _, pend in ipairs(pending) do
       local item = pend
       addCard({
         title = TP.ShortName(item.main) .. " > " .. TP.ShortName(item.alt),
-        body = "Code " .. tostring(item.code),
+        body = "Waiting on alt confirm · code " .. tostring(item.code),
         badge = "PENDING",
         badgeColor = WARN,
         btn = "Force OK",
@@ -3390,15 +3445,17 @@ local function renderLead()
     end
   end
 
-  addText("Guild tenure (automatic)", "GameFontNormal", GOLD)
-  addText(
-    "Tracked from the first time Pactboard sees someone on the roster. Officers get chat alerts when people hit rank day/contribution gates. Override below only if a date is wrong.",
-    "GameFontDisableSmall",
-    MUTED
-  )
-  local tenWho = getPick("ten_who", 150, "Member...")
+  addSection("Tenure (days in guild)")
+  addCard({
+    title = "Automatic tracking",
+    body = "Pactboard starts counting the first time it sees someone on the roster.\n"
+      .. "Officers get a chat ping when someone hits a rank's day or life gate.\n"
+      .. "Only override below if the tracked join date is wrong.",
+  })
+  addText("Member", "GameFontDisableSmall", MUTED)
+  local tenWho = getPick("ten_who", 160, "Pick member...")
   if not tenWho.value then
-    setPick("ten_who", nil, "Member...")
+    setPick("ten_who", nil, "Pick member...")
   end
   tenWho:ClearAllPoints()
   tenWho:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
@@ -3410,14 +3467,16 @@ local function renderLead()
     end)
   end)
   tenWho:Show()
-  local tenDays = getEdit("ten_days", 60)
+  bump(30)
+  addText("Set days in guild to", "GameFontDisableSmall", MUTED)
+  local tenDays = getEdit("ten_days", 70)
   tenDays:ClearAllPoints()
-  tenDays:SetPoint("LEFT", tenWho, "RIGHT", 8, 0)
+  tenDays:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
   tenDays:Show()
   tenDays.edit:SetText("30")
-  local tenGo = btn("ten_go", "Override", 80)
+  local tenGo = btn("ten_go", "Set tenure", 100)
   tenGo:ClearAllPoints()
-  tenGo:SetPoint("LEFT", tenDays, "RIGHT", 8, 0)
+  tenGo:SetPoint("LEFT", tenDays, "RIGHT", 10, 0)
   tenGo:SetScript("OnClick", function()
     local who = picks.ten_who and picks.ten_who.value
     if not who then
@@ -3427,11 +3486,12 @@ local function renderLead()
     TP.Members.SetJoinedDaysAgo(who, tenDays.edit:GetText())
   end)
   tenGo:Show()
-  bump(28)
-  -- Quick glance: longest offline / newest
+  bump(32)
+
   if TP.Members and TP.db and TP.db.members then
+    addText("Longest tracked", "GameFontDisableSmall", MUTED)
     local rows = {}
-    for key, row in pairs(TP.db.members) do
+    for key, _ in pairs(TP.db.members) do
       table.insert(rows, key)
     end
     table.sort(rows, function(a, b)
@@ -3439,12 +3499,21 @@ local function renderLead()
     end)
     local bits = {}
     for i, key in ipairs(rows) do
-      if i > 5 then break end
-      local off = TP.Members.FormatOffline(key)
-      table.insert(bits, string.format("%s %s · %s", TP.ShortName(key), TP.Members.FormatTenure(key), off))
+      if i > 5 then
+        break
+      end
+      table.insert(
+        bits,
+        string.format(
+          "  %s · %s · %s",
+          TP.ShortName(key),
+          TP.Members.FormatTenure(key),
+          TP.Members.FormatOffline(key)
+        )
+      )
     end
     if #bits > 0 then
-      addText(table.concat(bits, "\n"), "GameFontDisableSmall", MUTED)
+      addText(table.concat(bits, "\n"), "GameFontHighlightSmall", CREAM)
     end
   end
   bump(8)
