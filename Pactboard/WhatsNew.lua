@@ -6,6 +6,10 @@ TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
+  ["3.7.2"] = {
+    "Atlas shows the full guild roster (not just addon cards) · duplicate names merged",
+    "Tenure auto-tracks from first roster sighting — officers get alerts at rank thresholds",
+  },
   ["3.7.1"] = {
     "Fix: First Steps uses [x]/ ] so Forever doesn't show empty boxes",
     "Fix: scrolling no longer jumps to the top when the guild roster refreshes",

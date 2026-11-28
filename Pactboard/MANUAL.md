@@ -6,7 +6,7 @@ Open the addon with **`/pact`**. Tabs: Welcome · Atlas · Craft · Trade · Wee
 
 ### First steps
 1. Open `/pact` (Welcome).
-2. **Atlas** — link alts (pick alt → log onto it → Confirm). Set your craft specialty.
+2. **Atlas** — full guild roster (online/offline). Link alts (pick → log onto alt → Confirm). Set specialty. Tenure tracks automatically from first sighting.
 3. **Craft / Trade** — post what you need or offer; claim jobs.
 4. **Discord** — Join Discord from Welcome/Settings.
 5. **Verify** — `/pact verify` → paste `!pact Name CODE` in `#get-verified` → `/pact verified` when the bot grants Mercenary Pact.

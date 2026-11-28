@@ -1589,9 +1589,9 @@ local function renderAtlas()
   addText("Atlas", "GameFontNormalLarge", GOLD)
   addText(
     string.format(
-      "Pick an alt from the roster, then confirm on that character.  ·  %d/%d online",
-      onlineN,
-      totalN
+      "Full guild roster · %d members · %d online  ·  link alts below",
+      totalN,
+      onlineN
     ),
     "GameFontHighlight",
     CREAM
@@ -1813,13 +1813,14 @@ local function renderAtlas()
   local shown = 0
   if #list == 0 then
     addCard({
-      title = "Empty Atlas",
-      body = "Request an alt link above to start your card — or wait for guild sync.",
-      btn = "Resync",
+      title = "Roster loading…",
+      body = "Open the guild panel once (J), then click Refresh. Atlas lists every guild member.",
+      btn = "Refresh",
       onClick = function()
-        if TP.Comm and TP.Comm.RequestSync then
-          TP.Comm.RequestSync()
+        if TP.Roster and TP.Roster.Request then
+          TP.Roster.Request(true)
         end
+        TP.UI.Refresh()
       end,
     })
   else
@@ -1953,6 +1954,8 @@ local function renderAtlas()
           TP.UI.Refresh()
         end,
       })
+    else
+      addText(string.format("Showing %d of %d", shown, #list), "GameFontDisableSmall", MUTED)
     end
   end
   finish()
@@ -2958,8 +2961,12 @@ local function renderLead()
     end
   end
 
-  addText("Guild tenure", "GameFontNormal", GOLD)
-  addText("Set how long someone has been in the guild (days). Used for rank time gates.", "GameFontDisableSmall", MUTED)
+  addText("Guild tenure (automatic)", "GameFontNormal", GOLD)
+  addText(
+    "Tracked from the first time Pactboard sees someone on the roster. Officers get chat alerts when people hit rank day/contribution gates. Override below only if a date is wrong.",
+    "GameFontDisableSmall",
+    MUTED
+  )
   local tenWho = getPick("ten_who", 150, "Member…")
   if not tenWho.value then
     setPick("ten_who", nil, "Member…")
@@ -2979,7 +2986,7 @@ local function renderLead()
   tenDays:SetPoint("LEFT", tenWho, "RIGHT", 8, 0)
   tenDays:Show()
   tenDays.edit:SetText("30")
-  local tenGo = btn("ten_go", "Set days", 80)
+  local tenGo = btn("ten_go", "Override", 80)
   tenGo:ClearAllPoints()
   tenGo:SetPoint("LEFT", tenDays, "RIGHT", 8, 0)
   tenGo:SetScript("OnClick", function()

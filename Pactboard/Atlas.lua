@@ -428,29 +428,163 @@ function TP.Atlas.RemoveAlt(mainKey, altKey)
   return true
 end
 
-function TP.Atlas.List()
+--- Ensure every guild roster character has an Atlas stub (so Atlas = full roster).
+function TP.Atlas.SeedFromRoster()
   TP.EnsureDB()
-  local list = {}
-  local seen = {}
-  for key, data in pairs(TP.db.persons) do
-    local main = data.main or key
-    if not seen[main] then
-      seen[main] = true
-      local verifiedMap = data.verified or {}
-      local alts = {}
-      for _, a in ipairs(data.alts or {}) do
-        table.insert(alts, { key = a, verified = verifiedMap[a] and true or false })
+  if not TP.Roster or not TP.Roster.Members then
+    return
+  end
+  local persons = TP.db.persons
+  for _, m in ipairs(TP.Roster.Members({}) or {}) do
+    local key = TP.NormalizeKey(m.key or m.short) or m.key
+    if key and key ~= "" then
+      local owner = TP.Atlas.ResolvePerson(key)
+      -- Only create a main card when this character isn't already someone's alt
+      if owner == key and not persons[key] then
+        persons[key] = {
+          main = key,
+          alts = {},
+          verified = {},
+          tags = "",
+          publicNote = "",
+          officerNote = "",
+          _roster = true,
+        }
       end
-      table.insert(list, {
-        main = main,
-        alts = alts,
-        tags = data.tags or "",
-        publicNote = data.publicNote or "",
-        officerNote = data.officerNote or "",
-      })
     end
   end
+end
+
+--- Merge duplicate person cards that share the same short name (Bald / Bald-Realm).
+function TP.Atlas.DedupePersons()
+  TP.EnsureDB()
+  local persons = TP.db.persons
+  local byShort = {}
+  local remove = {}
+  for key, data in pairs(persons) do
+    local main = data.main or key
+    local short = (TP.ShortName(main) or ""):lower()
+    if short == "" or short == "?" then
+      -- skip
+    elseif not byShort[short] then
+      byShort[short] = key
+      data.main = main
+    else
+      local keepKey = byShort[short]
+      local keep = persons[keepKey]
+      if keep then
+        keep.alts = keep.alts or {}
+        keep.verified = keep.verified or {}
+        -- Merge alts / notes into the kept card
+        for _, a in ipairs(data.alts or {}) do
+          local found = false
+          for _, e in ipairs(keep.alts) do
+            if e == a then
+              found = true
+              break
+            end
+          end
+          if not found then
+            table.insert(keep.alts, a)
+          end
+          if data.verified and data.verified[a] then
+            keep.verified[a] = true
+          end
+        end
+        if (not keep.tags or keep.tags == "") and data.tags and data.tags ~= "" then
+          keep.tags = data.tags
+        end
+        if (not keep.publicNote or keep.publicNote == "") and data.publicNote and data.publicNote ~= "" then
+          keep.publicNote = data.publicNote
+        end
+        if (not keep.officerNote or keep.officerNote == "") and data.officerNote and data.officerNote ~= "" then
+          keep.officerNote = data.officerNote
+        end
+        -- If duplicate key is a different full key for the same short name, drop it
+        if key ~= keepKey then
+          remove[key] = true
+        end
+      end
+    end
+  end
+  for key in pairs(remove) do
+    persons[key] = nil
+  end
+end
+
+function TP.Atlas.List()
+  TP.EnsureDB()
+  if TP.Roster and TP.Roster.Refresh then
+    TP.Roster.Refresh()
+  end
+  TP.Atlas.SeedFromRoster()
+  TP.Atlas.DedupePersons()
+
+  local list = {}
+  local seenShort = {}
+  local function addMain(main)
+    main = TP.NormalizeKey(main) or main
+    if not main then
+      return
+    end
+    -- Fold into owning main if this char is a verified/pending alt elsewhere
+    local owner = TP.Atlas.ResolvePerson(main)
+    main = owner or main
+    local short = (TP.ShortName(main) or ""):lower()
+    if short == "" or seenShort[short] then
+      return
+    end
+    seenShort[short] = true
+    local data = TP.db.persons[main]
+    if not data then
+      -- Try any persons entry with this short name
+      for k, d in pairs(TP.db.persons) do
+        if (TP.ShortName(d.main or k) or ""):lower() == short then
+          data = d
+          main = d.main or k
+          break
+        end
+      end
+    end
+    data = data or {
+      main = main,
+      alts = {},
+      verified = {},
+      tags = "",
+      publicNote = "",
+      officerNote = "",
+    }
+    local verifiedMap = data.verified or {}
+    local alts = {}
+    for _, a in ipairs(data.alts or {}) do
+      table.insert(alts, { key = a, verified = verifiedMap[a] and true or false })
+    end
+    table.insert(list, {
+      main = data.main or main,
+      alts = alts,
+      tags = data.tags or "",
+      publicNote = data.publicNote or "",
+      officerNote = data.officerNote or "",
+    })
+  end
+
+  -- Full guild roster first
+  if TP.Roster and TP.Roster.Members then
+    for _, m in ipairs(TP.Roster.Members({}) or {}) do
+      addMain(m.key or m.short)
+    end
+  end
+  -- Plus any Atlas-only cards (synced peers not currently on roster cache)
+  for key, data in pairs(TP.db.persons) do
+    addMain(data.main or key)
+  end
+
   table.sort(list, function(a, b)
+    local aOn = TP.Roster and TP.Roster.IsOnline and TP.Roster.IsOnline(a.main)
+    local bOn = TP.Roster and TP.Roster.IsOnline and TP.Roster.IsOnline(b.main)
+    if aOn ~= bOn then
+      return aOn and true or false
+    end
     return TP.ShortName(a.main) < TP.ShortName(b.main)
   end)
   return list

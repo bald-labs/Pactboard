@@ -2,7 +2,7 @@ Pactboard = Pactboard or {}
 local TP = Pactboard
 
 TP.ADDON_NAME = "Pactboard"
-TP.VERSION = "3.7.1"
+TP.VERSION = "3.7.2"
 
 BINDING_HEADER_PACTBOARD = "Pactboard"
 BINDING_NAME_PACTBOARD_TOGGLE = "Toggle Pactboard"
@@ -293,6 +293,9 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     end
     if TP.Atlas then
       TP.Atlas.EnsureSelf()
+      if TP.Atlas.DedupePersons then
+        TP.Atlas.DedupePersons()
+      end
       -- Share specialty/notes so newcomers see Atlas cards after sync
       TP.After(6, function()
         local me = TP.PlayerKey()
@@ -301,6 +304,12 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
           local card = TP.db and TP.db.persons and TP.db.persons[person]
           if card and ((card.tags and card.tags ~= "") or (card.alts and #card.alts > 0)) then
             TP.Comm.BroadcastPerson(person)
+          end
+        end
+        if me and TP.Members and TP.Comm and TP.Comm.BroadcastMemberMeta then
+          local row = TP.Members.Get and TP.Members.Get(me)
+          if row then
+            TP.Comm.BroadcastMemberMeta(me, row)
           end
         end
       end)

@@ -16,11 +16,20 @@ local function ensure()
 end
 
 local function rowFor(playerKey)
-  playerKey = TP.PersonKeyForPlayer(TP.NormalizeKey(playerKey) or playerKey)
+  playerKey = TP.NormalizeKey(playerKey) or playerKey
   if not playerKey then
     return nil, nil
   end
   local members = ensure()
+  -- Reuse existing row with the same short name (avoids Bald + Bald-Realm duplicates)
+  local short = (TP.ShortName(playerKey) or ""):lower()
+  if short ~= "" and short ~= "?" then
+    for k, r in pairs(members) do
+      if (TP.ShortName(k) or ""):lower() == short then
+        return r, k
+      end
+    end
+  end
   members[playerKey] = members[playerKey] or {}
   return members[playerKey], playerKey
 end
@@ -75,12 +84,46 @@ function TP.Members.SetJoinedDaysAgo(playerKey, days)
   return TP.Members.SetJoinedAt(playerKey, TP.Now() - days * 86400)
 end
 
+--- Earliest join/first-seen across this character and linked alts (auto-tracked).
 function TP.Members.JoinedAt(playerKey)
-  local row = rowFor(playerKey)
-  if not row then
-    return nil
+  local members = ensure()
+  local earliest = nil
+  local function tsFor(key)
+    key = TP.NormalizeKey(key) or key
+    if not key then
+      return nil
+    end
+    local row = members[key]
+    if not row then
+      local short = (TP.ShortName(key) or ""):lower()
+      for k, r in pairs(members) do
+        if (TP.ShortName(k) or ""):lower() == short then
+          row = r
+          break
+        end
+      end
+    end
+    if not row then
+      return nil
+    end
+    return row.joinedAt or row.firstSeen
   end
-  return row.joinedAt or row.firstSeen
+  local function consider(key)
+    local ts = tsFor(key)
+    if ts and (not earliest or ts < earliest) then
+      earliest = ts
+    end
+  end
+  local person = TP.PersonKeyForPlayer(playerKey) or playerKey
+  consider(person)
+  consider(playerKey)
+  local card = TP.Atlas and TP.Atlas.Get and TP.Atlas.Get(person)
+  if card and card.alts then
+    for _, alt in ipairs(card.alts) do
+      consider(alt)
+    end
+  end
+  return earliest
 end
 
 function TP.Members.TenureDays(playerKey)
@@ -96,21 +139,26 @@ function TP.Members.TenureDays(playerKey)
 end
 
 function TP.Members.FormatTenure(playerKey)
-  local days = TP.Members.TenureDays(playerKey)
-  local row = rowFor(playerKey)
-  if not row or (not row.joinedAt and not row.firstSeen) then
-    return "tenure unknown"
+  local joined = TP.Members.JoinedAt(playerKey)
+  if not joined then
+    return "tracking…"
   end
+  local days = math.floor((TP.Now() - joined) / 86400)
+  if days < 0 then
+    days = 0
+  end
+  local row = rowFor(playerKey)
+  local overridden = row and row.joinedAt and true or false
   if days < 1 then
-    return "joined today"
+    return overridden and "joined today" or "tracked today"
   end
   if days < 14 then
-    return days .. "d in guild"
+    return days .. "d tracked"
   end
   if days < 60 then
-    return string.format("%dw in guild", math.floor(days / 7))
+    return string.format("%dw tracked", math.floor(days / 7))
   end
-  return string.format("%d mo in guild", math.floor(days / 30))
+  return string.format("%d mo tracked", math.floor(days / 30))
 end
 
 --- Seconds since last online (0 if online / unknown).
@@ -159,15 +207,19 @@ function TP.Members.IngestRosterRow(info)
   if not info or not info.key then
     return
   end
-  local row, key = rowFor(info.key)
+  local key = TP.NormalizeKey(info.key) or info.key
+  local row
+  row, key = rowFor(key)
   if not row then
     return
   end
   local now = TP.Now()
+  local isNew = false
   if not row.firstSeen then
     row.firstSeen = now
+    isNew = true
   end
-  row.short = info.short or row.short
+  row.short = info.short or row.short or TP.ShortName(key)
   row.level = info.level or row.level
   row.class = info.class or row.class
   row.rankName = info.rankName or row.rankName
@@ -191,6 +243,75 @@ function TP.Members.IngestRosterRow(info)
     end
   end
   row.updated = now
+  -- Share earliest firstSeen so the guild converges on real tracked tenure
+  if isNew and TP.Comm and TP.Comm.BroadcastMemberMeta then
+    TP.Comm.BroadcastMemberMeta(key, row)
+  end
+end
+
+--- Officers: toast when someone becomes eligible for the next rank (tenure / life / Discord).
+function TP.Members.ScanThresholdAlerts()
+  if not TP.IsOfficer or not TP.IsOfficer() then
+    return
+  end
+  if not TP.Ranks or not TP.Ranks.Progress then
+    return
+  end
+  TP.EnsureDB()
+  TP.db.rankMeta = TP.db.rankMeta or {}
+  local now = TP.Now()
+  if TP._thresholdScanAt and (now - TP._thresholdScanAt) < 20 then
+    return
+  end
+  TP._thresholdScanAt = now
+
+  local seen = {}
+  local members = (TP.Roster and TP.Roster.Members and TP.Roster.Members({})) or {}
+  for _, m in ipairs(members) do
+    local pk = TP.PersonKeyForPlayer(m.key) or m.key
+    local short = (TP.ShortName(pk) or ""):lower()
+    if short ~= "" and not seen[short] then
+      seen[short] = true
+      local prog = TP.Ranks.Progress(pk)
+      if prog and prog.next then
+        local meta = TP.db.rankMeta[pk] or {}
+        local nextId = prog.next.id
+        local ok = select(1, TP.Ranks.MeetsRequirements(pk, prog.next))
+        if ok and meta.readyAlertId ~= nextId then
+          meta.readyAlertId = nextId
+          TP.db.rankMeta[pk] = meta
+          TP.Print(
+            string.format(
+              "%s is ready for |cffffd100%s|r (%dd tracked · %d life). /pact promote %s",
+              TP.ShortName(pk),
+              prog.next.name,
+              prog.tenureDays or 0,
+              prog.score or 0,
+              TP.ShortName(pk)
+            )
+          )
+          if TP.UI and TP.UI.Toast then
+            TP.UI.Toast(TP.ShortName(pk) .. " ready for " .. prog.next.name, 4.5)
+          end
+        elseif not ok then
+          local needDays = tonumber(prog.next.minDays) or 0
+          if needDays > 0 and (prog.tenureDays or 0) >= needDays and meta.dayAlertId ~= nextId then
+            meta.dayAlertId = nextId
+            TP.db.rankMeta[pk] = meta
+            TP.Print(
+              string.format(
+                "%s hit |cffffd100%dd|r for %s — still needs contribution/Discord. /pact who %s",
+                TP.ShortName(pk),
+                needDays,
+                prog.next.name,
+                TP.ShortName(pk)
+              )
+            )
+          end
+        end
+      end
+    end
+  end
 end
 
 function TP.Members.ApplyRemote(personKey, joinedAt, firstSeen)

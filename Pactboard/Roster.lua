@@ -174,6 +174,9 @@ function TP.Roster.Init()
   f:SetScript("OnEvent", function(_, event)
     if event == "GUILD_ROSTER_UPDATE" then
       rebuildCache()
+      if TP.Members and TP.Members.ScanThresholdAlerts then
+        TP.Members.ScanThresholdAlerts()
+      end
       -- Soft UI refresh — scroll position is preserved in TP.UI.Refresh.
       -- Throttle so Forever roster spam doesn't thrash the panel mid-scroll.
       local now = (TP.Now and TP.Now()) or time()

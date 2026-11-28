@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.7.2
+- Atlas lists the **full guild roster** (online first); dedupes duplicate character cards (e.g. two Balds)
+- Tenure tracks automatically from first roster sighting (shared across the guild); Lead override is optional only
+- Officers get chat/toast alerts when members hit next-rank day or contribution thresholds
+
 ## 3.7.1
 - First Steps checklist uses ASCII `[x]` / `[ ]` (Forever was blanking Unicode into boxes)
 - UI keeps scroll position when roster/comm refreshes (no more jump-to-top while reading)
