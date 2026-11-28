@@ -5476,29 +5476,40 @@ function TP.UI.Init()
     mini:SetScript("OnDragStop", function(self)
       self:SetScript("OnUpdate", nil)
     end)
+    -- Forever rejects SetNormalTexture(nil) - build a circular button with textures only.
     local bg = mini:CreateTexture(nil, "BACKGROUND")
     bg:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
     bg:SetSize(20, 20)
     bg:SetPoint("CENTER")
-    local icon = mini:CreateTexture(nil, "ARTWORK")
-    icon:SetTexture("Interface\\AddOns\\Pactboard\\Media\\Spade")
-    icon:SetSize(18, 18)
-    icon:SetPoint("CENTER")
-    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    mini.icon = icon
+    mini:SetNormalTexture("Interface\\AddOns\\Pactboard\\Media\\Spade")
+    local nt = mini:GetNormalTexture()
+    if nt then
+      nt:ClearAllPoints()
+      nt:SetPoint("CENTER")
+      nt:SetSize(18, 18)
+      nt:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    end
+    mini:SetPushedTexture("Interface\\AddOns\\Pactboard\\Media\\Spade")
+    local pt = mini:GetPushedTexture()
+    if pt then
+      pt:ClearAllPoints()
+      pt:SetPoint("CENTER")
+      pt:SetSize(16, 16)
+      pt:SetTexCoord(0.1, 0.9, 0.1, 0.9)
+    end
     local border = mini:CreateTexture(nil, "OVERLAY")
     border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
     border:SetSize(53, 53)
     border:SetPoint("TOPLEFT", -10, 10)
     mini.border = border
-    local hilite = mini:CreateTexture(nil, "HIGHLIGHT")
-    hilite:SetTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
-    hilite:SetBlendMode("ADD")
-    hilite:SetAllPoints(mini)
-    -- Clear default square button textures if the template left any
-    mini:SetNormalTexture(nil)
-    mini:SetPushedTexture(nil)
-    mini:SetHighlightTexture(nil)
+    pcall(function()
+      mini:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+      local ht = mini:GetHighlightTexture()
+      if ht then
+        ht:SetBlendMode("ADD")
+        ht:SetAllPoints(mini)
+      end
+    end)
     mini:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     mini:SetScript("OnClick", function(_, button)
       if miniDragged then

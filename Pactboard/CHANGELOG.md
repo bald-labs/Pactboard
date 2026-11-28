@@ -1,5 +1,8 @@
 # Changelog
 
+## 3.22.1
+- Fix: minimap button crash (`SetNormalTexture(nil)` on Forever) - circular button builds again
+
 ## 3.22.0
 - Performance: stop full UI rebuilds on login/logout; cheaper presence diffs; soft GuildRoster on open
 - Atlas: full roster again with 20-per-page pager (no folded empties); lighter cards
