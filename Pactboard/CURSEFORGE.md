@@ -1,111 +1,106 @@
 # CurseForge / WowUp listing
 
-Logo asset for the store thumbnail: `docs/curseforge-logo.png`  
-Transparent logo: `docs/logo.png`
+Assets:
+- Thumbnail / logo: `docs/curseforge-logo.png`
+- Transparent logo: `docs/logo.png`
 
-Paste the short / long descriptions below into the CurseForge project page. Interface version: **16001** (WoW Forever).
-
----
-
-## Short description
-
-```
-Guild desk for WoW Forever — alts, crafts, trades, groups, layers, ranks, Discord. Type /pact
-```
+Interface: **16001** (WoW Forever)
 
 ---
 
-## Long description (Markdown / HTML-friendly)
-
-```markdown
-# Pactboard
-
-In-game guild HQ for **WoW Forever** (`Interface: 16001`). Built for Mercenary Pact — black and gold, made for Forever.
-
-Type **`/pact`** (also `/pactboard`).
-
-## What you get
-
-| Tab | Purpose |
-|---|---|
-| **Home** | Board glance, checklist, **Needs you** attention |
-| **Atlas** | Main/alt links, specialties, tenure, alt invites |
-| **Craft** | Enchant / craft queue — claim, release, pin |
-| **Trade** | BoE / mats board — Mail / Meet / COD |
-| **Group** | LFM/LFG with Tank/Heal/DPS caps |
-| **Layer** | Guild layer hop — Ask / Host Invite / auto-leave |
-| **Recruit** | Zone-themed recruitment lines ready to paste |
-| **Ranks** | Weekly contribution ladder |
-| **Prefs** | Minimap, alerts, Discord companion doctor |
-| **Lead** | Officers: ranks, tenure, policies, inbox |
-
-## Install (WowUp Forever — recommended)
-
-1. WowUp → **Install from URL** → `https://github.com/bald-labs/Pactboard`
-2. Choose the **Forever** flavor (`Interface: 16001`)
-3. Fully **restart** the Forever client after first install
-4. In game: `/pact version` should match the latest [GitHub release](https://github.com/bald-labs/Pactboard/releases)
-
-## Manual zip
-
-1. Download `Pactboard-<ver>-forever.zip` from [Releases](https://github.com/bald-labs/Pactboard/releases)
-2. Extract to:
+## Title
 
 ```
-World of Warcraft\_forever_\Interface\AddOns\Pactboard
+Pactboard
 ```
 
-3. Restart the client (not only `/reload` on first install)
+## Summary (short description — paste into Summary)
 
-## Discord companion (optional)
-
-Forever addons cannot call Discord APIs. The optional Node companion posts verify / invite / board mirrors via webhook. See `companion/README.md` in the repo.
-
-## Not for
-
-Retail · Cataclysm Classic · Era flavors that are not Interface **16001**.
-
-## Support
-
-Guild Discord (invite configured in Lead / `PactboardProfile.lua`).  
-Issues: [GitHub](https://github.com/bald-labs/Pactboard/issues)
 ```
-
----
+Guild HQ for WoW Forever: alts, crafts, trades, groups, layers, ranks, and Discord. Type /pact
+```
 
 ## Categories
 
 - Guild
-- Auction & Economy (craft/trade boards)
-- Chat & Communication (optional — recruit pastes / Discord)
+- Auction & Economy
+- Chat & Communication
 
-## Forever install checklist (for reviewers)
+## Game versions
 
-- [ ] Folder name is exactly `Pactboard`
-- [ ] TOC `## Interface: 16001`
-- [ ] `/pact` opens the desk
-- [ ] Minimap button is circular with attention badge
-- [ ] Atlas shows guild roster pages
-- [ ] First install requires full client restart
+- WoW Forever / Interface **16001**
+- Do **not** mark Retail, Cata Classic, or Era unless you ship a matching TOC
 
-## CurseForge project setup
+---
 
-1. Create a project for **WoW Forever** (or Custom / Unsupported if Forever isn’t listed). Interface: **16001**.
-2. Upload `docs/curseforge-logo.png` as the project logo / thumbnail.
+## Description (paste into Description — HTML)
+
+CurseForge’s editor accepts HTML. Copy everything inside the fence below:
+
+```html
+<p><img src="https://raw.githubusercontent.com/bald-labs/Pactboard/main/docs/logo.png" alt="Pactboard" width="128" height="128" /></p>
+
+<p><b>Pactboard</b> is the in-game guild desk for <b>WoW Forever</b> (<code>Interface: 16001</code>). Black-and-gold board for Mercenary Pact — alts, crafts, trades, groups, layer hops, ranks, and officer tools.</p>
+
+<p>Open with <b><code>/pact</code></b> (also <code>/pactboard</code>).</p>
+
+<h3>Features</h3>
+<ul>
+  <li><b>Home</b> — board glance, checklist, Needs you attention</li>
+  <li><b>Atlas</b> — main/alt links, specialties, tenure, alt invites</li>
+  <li><b>Craft</b> — enchant/craft queue with claim, release, and pin</li>
+  <li><b>Trade</b> — BoE / mats board (Mail / Meet / COD)</li>
+  <li><b>Group</b> — LFM/LFG with Tank / Heal / DPS caps</li>
+  <li><b>Layer</b> — guild layer hop (Ask / Host Invite / auto-leave)</li>
+  <li><b>Recruit</b> — zone-themed recruitment lines ready to paste</li>
+  <li><b>Ranks</b> — weekly contribution ladder</li>
+  <li><b>Prefs</b> — minimap, alerts, Discord companion doctor</li>
+  <li><b>Lead</b> — officers: ranks, tenure, policies, inbox</li>
+</ul>
+
+<h3>Install (WowUp Forever — recommended)</h3>
+<ol>
+  <li>WowUp → <b>Install from URL</b> → <code>https://github.com/bald-labs/Pactboard</code></li>
+  <li>Choose the <b>Forever</b> flavor (<code>Interface: 16001</code>)</li>
+  <li>Fully <b>restart</b> the Forever client after the first install</li>
+  <li>In game: <code>/pact version</code> should match the latest GitHub release</li>
+</ol>
+
+<h3>Manual install</h3>
+<ol>
+  <li>Download <code>Pactboard-&lt;ver&gt;-forever.zip</code> from
+    <a href="https://github.com/bald-labs/Pactboard/releases">GitHub Releases</a></li>
+  <li>Extract to <code>World of Warcraft\_forever_\Interface\AddOns\Pactboard</code></li>
+  <li>Restart the client (not only <code>/reload</code> on first install)</li>
+</ol>
+
+<h3>Discord companion (optional)</h3>
+<p>Forever addons cannot call Discord APIs. An optional Node companion posts verify / invite / board mirrors via webhook. See <code>companion/README.md</code> in the repo.</p>
+
+<h3>Not for</h3>
+<p>Retail · Cataclysm Classic · Era clients that are not Interface <b>16001</b>.</p>
+
+<h3>Support</h3>
+<p>Guild Discord (invite set in Lead / <code>PactboardProfile.lua</code>).<br />
+Issues: <a href="https://github.com/bald-labs/Pactboard/issues">GitHub Issues</a></p>
+```
+
+---
+
+## After you create the CurseForge project
+
+1. Upload `docs/curseforge-logo.png` as the project logo / avatar.
+2. Paste **Summary** and **Description** above.
 3. Put the numeric project ID into every TOC:
 
 ```
 ## X-Curse-Project-ID: <id>
 ```
 
-4. Add repository secret `CF_API_KEY` if you wire a packager workflow later.
-5. Upload `dist/Pactboard-<ver>.zip` (or the `-forever.zip`) from `./scripts/package-pactboard.sh`.
+4. Upload `Pactboard-<ver>.zip` from the [latest release](https://github.com/bald-labs/Pactboard/releases) (or build with `./scripts/package-pactboard.sh`).
 
-## WowUp Forever notes
+## WowUp Forever
 
-Releases include:
-
-- `Pactboard-<ver>-forever.zip`
-- `release.json` (flavor map for WowUp Forever)
+Releases ship `Pactboard-<ver>-forever.zip` + `release.json`.
 
 Install from URL: `https://github.com/bald-labs/Pactboard`
