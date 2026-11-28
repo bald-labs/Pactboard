@@ -1756,7 +1756,7 @@ local function renderAtlas()
   end
 
   addSection("Roster")
-  local tagFilter = getPick("atlasTagFilter", 140, "All specialties")
+  local tagFilter = getPick("atlasTagFilter", 130, "All specialties")
   local curTag = filters.atlasTag or "all"
   setPick(
     "atlasTagFilter",
@@ -1788,7 +1788,7 @@ local function renderAtlas()
   end)
   tagFilter:Show()
 
-  local onlineFilter = getPick("atlasOnlineFilter", 110, "All")
+  local onlineFilter = getPick("atlasOnlineFilter", 90, "All")
   local curOnline = filters.atlasOnline or "all"
   setPick(
     "atlasOnlineFilter",
@@ -1809,6 +1809,22 @@ local function renderAtlas()
     end)
   end)
   onlineFilter:Show()
+
+  local atlasRefresh = btn("atlasRefresh", "Refresh", 80)
+  atlasRefresh:ClearAllPoints()
+  atlasRefresh:SetPoint("LEFT", onlineFilter, "RIGHT", 8, 0)
+  atlasRefresh:SetScript("OnClick", function()
+    if TP.Roster and TP.Roster.Request then
+      TP.Roster.Request(true)
+    end
+    TP.Print("Refreshing guild roster...")
+    TP.After(0.8, function()
+      if TP.UI and TP.UI.Refresh then
+        TP.UI.Refresh()
+      end
+    end)
+  end)
+  atlasRefresh:Show()
   bump(30)
 
   local atlasSearch = getEdit("search_atlas", 220)
@@ -1887,37 +1903,52 @@ local function renderAtlas()
           if q == "" or hay:find(q, 1, true) then
             shown = shown + 1
             local prog = TP.Ranks.Progress(row.main)
-            local bits = {}
-            for _, a in ipairs(row.alts) do
-              local altDot = (TP.Roster and TP.Roster.OnlineDot and TP.Roster.OnlineDot(a.key, onlineMap)) or ""
-              table.insert(bits, altDot .. TP.ShortName(a.key) .. (a.verified and " ok" or " ?"))
-            end
-            local body = (row.tags and row.tags ~= "" and ("Specialty: " .. row.tags .. "\n") or "")
-              .. (row.publicNote ~= "" and row.publicNote .. "\n" or "")
-              .. (#bits > 0 and table.concat(bits, " · ") or "No alts")
-            if TP.CanManagePact and TP.CanManagePact() and row.officerNote ~= "" then
-              body = body .. "\nOfficer: " .. row.officerNote
-            end
+            local myKey = TP.PlayerKey()
+            local myPerson = TP.PersonKeyForPlayer(myKey)
+            local isYou = (myPerson and myPerson == row.main)
+              or (myKey and myKey == row.main)
+              or (myKey and TP.ShortName(myKey):lower() == TP.ShortName(row.main):lower())
+            local altBits = {}
             local allVerified = true
             for _, a in ipairs(row.alts) do
+              table.insert(altBits, TP.ShortName(a.key) .. (a.verified and "" or "?"))
               if not a.verified then
                 allVerified = false
-                break
               end
             end
-            local badge = isOnline and "ONLINE" or ((#row.alts == 0 and "MAIN") or (allVerified and "OK" or "CHECK"))
-            local badgeColor = isOnline and GOOD or (allVerified and MUTED or WARN)
-            local mainDot = (TP.Roster and TP.Roster.OnlineDot and TP.Roster.OnlineDot(row.main, onlineMap)) or ""
+            local rosterRow = TP.Roster and TP.Roster.Lookup and TP.Roster.Lookup(row.main)
+            local zone = rosterRow and rosterRow.zone
+            if zone and tostring(zone):lower():find("offline", 1, true) then
+              zone = nil
+            end
+            local bodyLines = {}
+            if row.tags and row.tags ~= "" then
+              table.insert(bodyLines, row.tags)
+            end
+            if row.publicNote and row.publicNote ~= "" then
+              table.insert(bodyLines, row.publicNote)
+            end
+            if #altBits > 0 then
+              table.insert(bodyLines, "Alts: " .. table.concat(altBits, ", "))
+            end
+            if zone and isOnline then
+              table.insert(bodyLines, zone)
+            end
+            if TP.CanManagePact and TP.CanManagePact() and row.officerNote ~= "" then
+              table.insert(bodyLines, "Officer: " .. row.officerNote)
+            end
+            local body = #bodyLines > 0 and table.concat(bodyLines, "\n") or "No specialty or note yet"
+            local badge = isYou and "YOU"
+              or (isOnline and "ON")
+              or ((#row.alts > 0 and not allVerified) and "ALT?" or "OFF")
+            local badgeColor = isYou and GOLD or (isOnline and GOOD or MUTED)
             local mainName = (TP.Roster and TP.Roster.Colored and TP.Roster.Colored(row.main))
               or TP.ShortName(row.main)
             local guildRank = TP.Roster and TP.Roster.GuildRank and select(1, TP.Roster.GuildRank(row.main))
             local pactRank = prog.current and prog.current.name or nil
             local titleRank = guildRank or pactRank or "?"
-            local myKey = TP.PlayerKey()
-            local myPerson = TP.PersonKeyForPlayer(myKey)
             local canManageCard = (TP.CanManagePact and TP.CanManagePact())
-              or (myPerson and myPerson == row.main)
-              or (myKey and myKey == row.main)
+              or isYou
             local nextHint = ""
             if prog.next then
               nextHint = string.format(
@@ -1932,16 +1963,22 @@ local function renderAtlas()
               end
             end
             local discLinked = TP.Discord and TP.Discord.IsLinked and TP.Discord.IsLinked(row.main)
+            local metaBits = {}
+            if pactRank then
+              table.insert(metaBits, pactRank)
+            end
+            table.insert(metaBits, (prog.score or 0) .. " life")
+            local tenure = TP.Members and TP.Members.FormatTenure and TP.Members.FormatTenure(row.main)
+            if tenure then
+              table.insert(metaBits, tenure)
+            end
+            if discLinked then
+              table.insert(metaBits, "Discord")
+            end
             local cardOpts = {
-              title = mainDot .. mainName .. " · " .. titleRank,
+              title = mainName .. " · " .. titleRank,
               body = body,
-              meta = (pactRank and ("Pact " .. pactRank .. " · ") or "")
-                .. (prog.score or 0)
-                .. " life · "
-                .. ((TP.Members and TP.Members.FormatTenure and TP.Members.FormatTenure(row.main)) or "?")
-                .. " · "
-                .. (discLinked and "Discord OK · " or "")
-                .. (isOnline and "online" or ((TP.Members and TP.Members.FormatOffline and TP.Members.FormatOffline(row.main)) or "offline")),
+              meta = table.concat(metaBits, " · "),
               badge = badge,
               badgeColor = badgeColor,
               tipTitle = TP.ShortName(row.main),
@@ -2028,6 +2065,7 @@ local function renderCraft()
   end
   addRule()
 
+  addSection("Request")
   local craftPick = getPick("craftItem", 220, "Pick craft...")
   if not craftPick.value then
     setPick("craftItem", nil, "Pick craft...")
@@ -2183,15 +2221,15 @@ local function renderCraft()
         end)
       end
       local shown = (TP.Util and TP.Util.PlainItemName(c.item)) or c.item
-      local whoDot = (TP.Roster and TP.Roster.OnlineDot and TP.Roster.OnlineDot(c.requester, onlineMap)) or ""
-      local who = whoDot
-        .. ((TP.Roster and TP.Roster.Colored and TP.Roster.Colored(c.requester)) or TP.ShortName(c.requester))
+      local reqOn = TP.Roster and TP.Roster.MapOnline and TP.Roster.MapOnline(onlineMap, c.requester)
+      local who = ((TP.Roster and TP.Roster.Colored and TP.Roster.Colored(c.requester)) or TP.ShortName(c.requester))
+        .. (reqOn and " (on)" or "")
       if c.crafter then
-        local cDot = (TP.Roster and TP.Roster.OnlineDot and TP.Roster.OnlineDot(c.crafter, onlineMap)) or ""
+        local cOn = TP.Roster and TP.Roster.MapOnline and TP.Roster.MapOnline(onlineMap, c.crafter)
         who = who
           .. " > "
-          .. cDot
           .. ((TP.Roster and TP.Roster.Colored and TP.Roster.Colored(c.crafter)) or TP.ShortName(c.crafter))
+          .. (cOn and " (on)" or "")
       end
       if c.note and c.note ~= "" then
         who = who .. "\n" .. c.note
@@ -2230,9 +2268,16 @@ local function renderCraft()
     end
   end
   if not any then
+    local openN = 0
+    for _, c in ipairs((TP.Craft and TP.Craft.List and TP.Craft.List()) or {}) do
+      if c.status == "open" then
+        openN = openN + 1
+      end
+    end
     addCard({
-      title = "Board is quiet",
-      body = "No crafts match this filter. Request one above, or clear filters.",
+      title = openN == 0 and "No open crafts" or "No matches",
+      body = openN == 0 and "Request a craft above - guild crafters will see it here."
+        or "Nothing matches this filter. Try Open or clear search.",
       btn = "Show Open",
       onClick = function()
         filters.craft = "open"
@@ -2260,6 +2305,7 @@ local function renderTrade()
   end
   addRule()
 
+  addSection("List")
   local itemPick = getPick("tradeItem", 180, "Pick item...")
   if not itemPick.value then
     setPick("tradeItem", nil, "Pick item...")
@@ -2426,15 +2472,15 @@ local function renderTrade()
         end)
       end
       local shown = (TP.Util and TP.Util.PlainItemName(t.item)) or t.item
-      local whoDot = (TP.Roster and TP.Roster.OnlineDot and TP.Roster.OnlineDot(t.seller, onlineMap)) or ""
-      local who = whoDot
-        .. ((TP.Roster and TP.Roster.Colored and TP.Roster.Colored(t.seller)) or TP.ShortName(t.seller))
+      local sellOn = TP.Roster and TP.Roster.MapOnline and TP.Roster.MapOnline(onlineMap, t.seller)
+      local who = ((TP.Roster and TP.Roster.Colored and TP.Roster.Colored(t.seller)) or TP.ShortName(t.seller))
+        .. (sellOn and " (on)" or "")
       if t.buyer then
-        local bDot = (TP.Roster and TP.Roster.OnlineDot and TP.Roster.OnlineDot(t.buyer, onlineMap)) or ""
+        local bOn = TP.Roster and TP.Roster.MapOnline and TP.Roster.MapOnline(onlineMap, t.buyer)
         who = who
           .. " > "
-          .. bDot
           .. ((TP.Roster and TP.Roster.Colored and TP.Roster.Colored(t.buyer)) or TP.ShortName(t.buyer))
+          .. (bOn and " (on)" or "")
       end
       local delivery = (TP.Trade and TP.Trade.NormalizeDelivery and TP.Trade.NormalizeDelivery(t.delivery))
         or t.delivery
@@ -2487,18 +2533,25 @@ local function renderTrade()
     end
   end
   if not any then
+    local openN = 0
+    for _, t in ipairs((TP.Trade and TP.Trade.List and TP.Trade.List()) or {}) do
+      if t.status == "open" then
+        openN = openN + 1
+      end
+    end
     addCard({
-      title = "Board is quiet",
-      body = "No listings match this filter. List something above, or clear filters.",
+      title = openN == 0 and "No open trades" or "No matches",
+      body = openN == 0 and "List a BoE or mats above - Free to guild is always welcome."
+        or "Nothing matches this filter. Try Open or Free.",
       btn = "Show Open",
       onClick = function()
         filters.trade = "open"
         filters.tradeQuery = ""
         TP.UI.Refresh()
       end,
-      btn2 = "All",
+      btn2 = "Free",
       onClick2 = function()
-        filters.trade = "all"
+        filters.trade = "free"
         filters.tradeQuery = ""
         TP.UI.Refresh()
       end,
@@ -2603,9 +2656,10 @@ local function renderWeek()
       addCard({
         title = string.format("#%d  %s · %s", rank, name, row.rankName or "?"),
         body = string.format(
-          "Week %d · Life %d · %s",
+          "Week %d · Life %d · %s · %s",
           row.week,
           row.life,
+          (TP.Members and TP.Members.FormatTenure and TP.Members.FormatTenure(row.person)) or "?",
           isOn and "online" or ((TP.Members and TP.Members.FormatOffline and TP.Members.FormatOffline(row.person)) or "offline")
         ),
         pct = row.pct,
@@ -2772,18 +2826,20 @@ local function renderLead()
   field("Craft policy", "craftPolicy", 380)
   field("Trade policy", "tradePolicy", 380)
 
-  addText("Discord bridge", "GameFontNormal", GOLD)
+  addSection("Discord bridge")
   addText("Webhook and mirror toggles are on the Settings tab.", "GameFontDisableSmall", MUTED)
-  local openBridge = btn("leadOpenSettings", "Open Settings", 120)
-  openBridge:ClearAllPoints()
-  openBridge:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
-  openBridge:SetScript("OnClick", function()
-    TP.UI.ShowTab("settings")
-  end)
-  openBridge:Show()
-  bump(32)
+  addButtonRow({
+    {
+      key = "leadOpenSettings",
+      label = "Open Settings",
+      w = 120,
+      onClick = function()
+        TP.UI.ShowTab("settings")
+      end,
+    },
+  })
 
-  addText("Weights", "GameFontNormal", GOLD)
+  addSection("Weights")
   local weights = p.weekWeights or {}
   for _, key in ipairs({ "craftFulfilled", "tradeFreeCompleted", "tradePricedCompleted" }) do
     local e = getEdit("w_" .. key, 60)
@@ -2801,15 +2857,15 @@ local function renderLead()
     bump(30)
   end
 
-  addText("Discord -> Sworn Blade", "GameFontNormal", GOLD)
+  addSection("Discord -> Sworn Blade")
   addText(
-    "After /pact verified, promote them to Sworn Blade in-game so Discord members are obvious on the roster.",
+    "After /pact verified, promote them so Discord members are obvious on the roster.",
     "GameFontDisableSmall",
     MUTED
   )
   local swornCands = (TP.Ranks and TP.Ranks.DiscordSwornCandidates and TP.Ranks.DiscordSwornCandidates()) or {}
   if #swornCands == 0 then
-    addCard({ title = "Clear", body = "No Discord-verified members waiting on Sworn Blade." })
+    addText("Nobody waiting.", "GameFontDisableSmall", MUTED)
   else
     for _, cand in ipairs(swornCands) do
       local pk = cand.personKey

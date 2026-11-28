@@ -23,7 +23,11 @@ function TP.Manual.Pages()
     },
     {
       title = "Handy commands",
-      body = "/pact · /pact verify · /pact verified · /pact who Name · /pact find Specialty · /pact help · /pact version",
+      body = "/pact · /pact verify · /pact verified · /pact who Name · /pact find Specialty · /pact who online · /pact help · /pact version",
+    },
+    {
+      title = "Updates",
+      body = "WowUp: Install from URL https://github.com/bald-labs/Pactboard (Forever client). Or replace the zip in Interface/AddOns and fully restart. Check /pact version.",
     },
   }
   if officer then

@@ -6,6 +6,10 @@ TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
+  ["3.8.5"] = {
+    "Atlas roster cards cleaned up - YOU/ON/OFF badges, zone when online",
+    "Compact cards default on · clearer Craft/Trade empty boards · Atlas Refresh",
+  },
   ["3.8.4"] = {
     "Cleaner desk: clearer sections, less clutter on Welcome",
     "Week ladder + filters tightened; Craft/Trade search and sort share a row",

@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.8.5
+- Atlas cards cleaned up (YOU/ON/OFF badges, zone, less clutter)
+- Compact cards on by default; Craft/Trade Post sections + clearer empty states
+- Atlas Refresh button; Manual Updates page; Lead empty states quieter
+
 ## 3.8.4
 - Cleaner UI: section hierarchy, tighter cards, less Welcome clutter
 - Week ladder in one card; Craft/Trade filters + sort on one row
