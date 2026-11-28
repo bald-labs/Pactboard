@@ -18,7 +18,9 @@ local DEFAULTS = {
   discordJoined = false,
   layerHost = true, -- offer Invites when guildmates ask to swap layers
   layerAnnounce = true, -- also post ask line to guild chat
-  layerAutoLeave = true, -- leave party ~8s after accepting a layer invite
+  layerAutoLeave = true, -- leave party after accepting a layer invite
+  layerLeaveDelay = 15, -- seconds grouped before auto LeaveParty
+  attentionNudge = true, -- toast when claims/posts go stale
 }
 
 function TP.Settings.All()

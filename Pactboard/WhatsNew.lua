@@ -6,6 +6,9 @@ TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
+  ["3.21.0"] = {
+    "Minimap attention badge + Home Needs you; safer Layer leave; Lead key 0",
+  },
   ["3.20.1"] = {
     "Visibility polish - clearer filters, status badges, empties, and page headers",
   },

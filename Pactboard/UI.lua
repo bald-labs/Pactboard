@@ -1498,6 +1498,22 @@ local function renderWelcome()
   local guild = p.guildName or "Mercenary Pact"
   addPageHeader(guild, "Guild desk - boards, alts, ranks, and Discord in one place.")
 
+  local attnSnap = TP.Attention and TP.Attention.Snapshot and TP.Attention.Snapshot()
+  if attnSnap and attnSnap.total and attnSnap.total > 0 then
+    addCard({
+      title = "Needs you (" .. attnSnap.total .. ")",
+      body = table.concat(attnSnap.lines or {}, "\n"),
+      badge = "ACT",
+      badgeColor = WARN,
+      btn = "Open",
+      onClick = function()
+        TP.UI.ShowTab(attnSnap.tab or "welcome")
+      end,
+      tipTitle = "Attention",
+      tipBody = "Minimap badge counts the same items. Left-click minimap jumps here too.",
+    })
+  end
+
   if not IsInGuild or not IsInGuild() then
     addCard({
       title = "Not in a guild",
@@ -1845,8 +1861,25 @@ local function renderSettings()
   toggleSetting("layerHost", "set_layerhost", "Layer host: ON", "Layer host: OFF", 140)
   toggleSetting("layerAnnounce", "set_layerann", "Layer chat: ON", "Layer chat: OFF", 140)
   toggleSetting("layerAutoLeave", "set_layerleave", "Layer leave: ON", "Layer leave: OFF", 140)
+  local leaveDelay = (TP.Layer and TP.Layer.LeaveDelay and TP.Layer.LeaveDelay()) or 15
+  local delayPref = btn("set_layerdelay", "Leave delay: " .. leaveDelay .. "s", 150)
+  delayPref:ClearAllPoints()
+  delayPref:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
+  delayPref:SetScript("OnClick", function()
+    if TP.Layer and TP.Layer.CycleLeaveDelay then
+      TP.Layer.CycleLeaveDelay()
+    end
+  end)
+  delayPref:Show()
+  bump(26)
   addText(
-    "Layer host: Invite when guildmates ask. Layer chat: post asks to guild. Layer leave: leave party ~8s after you accept.",
+    "Layer host: Invite when asked. Chat: guild announce. Leave: auto Leave Party. Delay: 8/15/20s.",
+    "GameFontDisableSmall",
+    MUTED
+  )
+  toggleSetting("attentionNudge", "set_attnudge", "Nudges: ON", "Nudges: OFF", 120)
+  addText(
+    "Nudges: toast when your claims or posts go stale (about every 45 min).",
     "GameFontDisableSmall",
     MUTED
   )
@@ -2063,7 +2096,7 @@ local function renderSettings()
   addSection("About")
   addCard({
     title = "Pactboard v" .. tostring(TP.VERSION or "?"),
-    body = "WoW Forever - Interface 16001\n/pact manual - /pact help - keys 1-9 (6 = Layer)",
+    body = "WoW Forever - Interface 16001\n/pact manual - keys 1-9 (6=Layer, 0=Lead) - minimap badge",
     badge = "LIVE",
     badgeColor = GOOD,
     btn = "Guide",
@@ -3243,7 +3276,32 @@ local function renderLayer()
 
   local hostOn = not TP.Layer or not TP.Layer.IsHost or TP.Layer.IsHost()
   local autoLeave = not TP.Layer or not TP.Layer.AutoLeaveOn or TP.Layer.AutoLeaveOn()
+  local leaveDelay = (TP.Layer and TP.Layer.LeaveDelay and TP.Layer.LeaveDelay()) or 15
+  local leavePending = TP.Layer and TP.Layer.LeavePending and TP.Layer.LeavePending()
   local myLayer = TP.Layer and TP.Layer.MyOpen and TP.Layer.MyOpen()
+
+  if leavePending then
+    addCard({
+      title = "Leaving party soon",
+      body = "Auto-leave is counting down (~"
+        .. leaveDelay
+        .. "s). Leave now if the swap stuck, or Stay to keep the group.",
+      badge = "LEAVE",
+      badgeColor = WARN,
+      btn = "Leave now",
+      onClick = function()
+        if TP.Layer and TP.Layer.LeaveNow then
+          TP.Layer.LeaveNow()
+        end
+      end,
+      btn2 = "Stay",
+      onClick2 = function()
+        if TP.Layer and TP.Layer.CancelLeave then
+          TP.Layer.CancelLeave()
+        end
+      end,
+    })
+  end
 
   addSection("Your ask")
   if myLayer then
@@ -3253,9 +3311,9 @@ local function renderLayer()
     if myLayer.status == "invited" then
       waitBody = waitBody
         .. "\nInvite marked - "
-        .. (autoLeave and "leaving party ~8s after you join." or "leave the party when ready.")
+        .. (autoLeave and ("leaving party ~" .. leaveDelay .. "s after you join.") or "leave the party when ready.")
     elseif autoLeave then
-      waitBody = waitBody .. "\nAuto-leave is ON (~8s after you accept)."
+      waitBody = waitBody .. "\nAuto-leave is ON (~" .. leaveDelay .. "s after you accept)."
     else
       waitBody = waitBody .. "\nAuto-leave is OFF - leave the party yourself after the swap."
     end
@@ -3264,18 +3322,29 @@ local function renderLayer()
       body = waitBody,
       badge = myLayer.status == "invited" and "JOIN" or "ASK",
       badgeColor = WARN,
-      btn = "Cancel",
+      btn = leavePending and "Leave now" or "Cancel",
       onClick = function()
-        if TP.Layer and TP.Layer.Cancel then
+        if leavePending and TP.Layer and TP.Layer.LeaveNow then
+          TP.Layer.LeaveNow()
+        elseif TP.Layer and TP.Layer.Cancel then
           TP.Layer.Cancel(myLayer.id)
         end
       end,
+      btn2 = leavePending and "Stay" or nil,
+      onClick2 = leavePending and function()
+        if TP.Layer and TP.Layer.CancelLeave then
+          TP.Layer.CancelLeave()
+        end
+      end or nil,
     })
   else
     addCard({
       title = "Need a different layer?",
       body = "Ask the guild. A host Invites you to their party (their layer)."
-        .. (autoLeave and "\nAfter you accept, Pactboard leaves the party in ~8s." or "\nTurn on Layer leave in Prefs to auto-leave after."),
+        .. (
+          autoLeave and ("\nAfter you accept, Pactboard leaves the party in ~" .. leaveDelay .. "s.")
+          or "\nTurn on Layer leave in Prefs to auto-leave after."
+        ),
       badge = "SWAP",
       badgeColor = GOLD,
       btn = "Ask guild",
@@ -3374,6 +3443,15 @@ local function renderLayer()
     end
   end)
   leaveBtn:Show()
+  local delayBtn = btn("layerTabDelay", "Delay: " .. leaveDelay .. "s", 110)
+  delayBtn:ClearAllPoints()
+  delayBtn:SetPoint("LEFT", leaveBtn, "RIGHT", 8, 0)
+  delayBtn:SetScript("OnClick", function()
+    if TP.Layer and TP.Layer.CycleLeaveDelay then
+      TP.Layer.CycleLeaveDelay()
+    end
+  end)
+  delayBtn:Show()
   local chatOn = not TP.Settings or TP.Settings.Get("layerAnnounce") ~= false
   local chatBtn = btn(
     "layerTabChat",
@@ -3381,7 +3459,7 @@ local function renderLayer()
     110
   )
   chatBtn:ClearAllPoints()
-  chatBtn:SetPoint("LEFT", leaveBtn, "RIGHT", 8, 0)
+  chatBtn:SetPoint("LEFT", delayBtn, "RIGHT", 8, 0)
   chatBtn:SetScript("OnClick", function()
     if TP.Settings then
       TP.Settings.Toggle("layerAnnounce")
@@ -3390,7 +3468,7 @@ local function renderLayer()
   chatBtn:Show()
   bump(28)
   addText(
-    "Host = offer Invites. Leave = auto Leave Party ~8s after you accept. Chat = guild announce on ask.",
+    "Host = Invites. Leave = auto Leave Party after accept. Delay = 8/15/20s. Chat = guild announce.",
     "GameFontDisableSmall",
     MUTED
   )
@@ -4969,10 +5047,16 @@ local function setTab(tab)
   if renderers[tab] then
     safe(renderers[tab])
   end
+  if TP.UI.UpdateAttentionBadge then
+    TP.UI.UpdateAttentionBadge()
+  end
 end
 
 function TP.UI.Refresh()
   if not frame or not frame:IsShown() then
+    if TP.UI.UpdateAttentionBadge then
+      TP.UI.UpdateAttentionBadge()
+    end
     return
   end
   if scroll and scroll.GetVerticalScroll then
@@ -4981,6 +5065,9 @@ function TP.UI.Refresh()
   paintHeader()
   if activeTab and renderers[activeTab] then
     safe(renderers[activeTab])
+  end
+  if TP.UI.UpdateAttentionBadge then
+    TP.UI.UpdateAttentionBadge()
   end
 end
 
@@ -5137,6 +5224,35 @@ function TP.UI.Ding(msg)
   end
 end
 
+function TP.UI.UpdateAttentionBadge()
+  local mini = _G.PactboardMinimapButton
+  if not mini then
+    return
+  end
+  if not mini.attnBadge then
+    mini.attnBadge = mini:CreateTexture(nil, "OVERLAY")
+    mini.attnBadge:SetTexture("Interface\\Buttons\\WHITE8X8")
+    mini.attnBadge:SetVertexColor(0.85, 0.2, 0.15, 0.95)
+    mini.attnBadge:SetSize(16, 16)
+    mini.attnBadge:SetPoint("TOPRIGHT", 2, 2)
+    mini.attnCount = mini:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    mini.attnCount:SetPoint("CENTER", mini.attnBadge, "CENTER", 0, 0)
+    mini.attnCount:SetTextColor(1, 0.95, 0.85)
+  end
+  local snap = TP.Attention and TP.Attention.Snapshot and TP.Attention.Snapshot()
+  local n = snap and snap.total or 0
+  if n > 0 and (not TP.Settings or TP.Settings.Get("showMinimap") ~= false) then
+    mini.attnBadge:Show()
+    mini.attnCount:SetText(n > 9 and "9+" or tostring(n))
+    mini.attnCount:Show()
+  else
+    mini.attnBadge:Hide()
+    if mini.attnCount then
+      mini.attnCount:Hide()
+    end
+  end
+end
+
 function TP.UI.ApplyMinimap()
   local mini = _G.PactboardMinimapButton
   if not mini then
@@ -5147,6 +5263,7 @@ function TP.UI.ApplyMinimap()
   else
     mini:Show()
   end
+  TP.UI.UpdateAttentionBadge()
 end
 
 function TP.UI.Init()
@@ -5191,8 +5308,12 @@ function TP.UI.Init()
         ["7"] = "recruit",
         ["8"] = "week",
         ["9"] = "settings",
+        ["0"] = "lead",
       }
       local tab = map[key]
+      if tab == "lead" and not (TP.CanManagePact and TP.CanManagePact()) then
+        tab = nil
+      end
       if tab then
         if self.SetPropagateKeyboardInput then
           self:SetPropagateKeyboardInput(false)
@@ -5395,6 +5516,11 @@ function TP.UI.Init()
       end
       if button == "RightButton" then
         TP.UI.ShowTab("welcome")
+        return
+      end
+      local snap = TP.Attention and TP.Attention.Snapshot and TP.Attention.Snapshot()
+      if snap and snap.total and snap.total > 0 and snap.tab then
+        TP.UI.ShowTab(snap.tab)
       else
         TP.UI.Toggle()
       end
@@ -5417,7 +5543,18 @@ function TP.UI.Init()
       if glance.myClaimed > 0 then
         GameTooltip:AddLine(string.format("%d claims involving you", glance.myClaimed), 0.95, 0.70, 0.25)
       end
-      GameTooltip:AddLine("Drag to move - Left /pact - Right Welcome", 0.8, 0.8, 0.8)
+      local snap = TP.Attention and TP.Attention.Snapshot and TP.Attention.Snapshot()
+      if snap and snap.total and snap.total > 0 then
+        GameTooltip:AddLine("Needs you:", 0.98, 0.74, 0.28)
+        for i, line in ipairs(snap.lines or {}) do
+          if i <= 5 then
+            GameTooltip:AddLine("  " .. line, 0.93, 0.90, 0.84)
+          end
+        end
+        GameTooltip:AddLine("Left-click opens that tab", 0.70, 0.66, 0.58)
+      else
+        GameTooltip:AddLine("Drag to move - Left toggle - Right Home", 0.70, 0.66, 0.58)
+      end
       GameTooltip:Show()
     end)
     mini:SetScript("OnLeave", function()

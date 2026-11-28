@@ -1,6 +1,6 @@
 # Pactboard
 
-Guild desk for **Mercenary Pact** on **WoW Forever** (`Interface: 16001`). Version **3.20.1**.
+Guild desk for **Mercenary Pact** on **WoW Forever** (`Interface: 16001`). Version **3.21.0**.
 
 A focused in-game HQ: verified alts, craft queue, trade board, weekly contribution ranks, and officer tools — black and gold, built for Forever.
 
@@ -37,7 +37,7 @@ Build a release zip:
 
 ```bash
 ./scripts/package-pactboard.sh
-# → dist/Pactboard-3.20.1.zip (+ -forever.zip)
+# → dist/Pactboard-3.21.0.zip (+ -forever.zip)
 ```
 
 ## Features
@@ -49,6 +49,7 @@ Build a release zip:
 | **Craft** | Request queue, claim / release, pin, specialty hints |
 | **Trade** | BoE / mats board with Mail / Meet / COD; claim / release |
 | **Group** | LFM/LFG with roles; Join pings Invite+ |
+| **Home** | Desk + Needs you attention card |
 | **Layer** | Guild layer swap - Ask / Host Invite / auto-leave |
 | **Recruit** | Zone-themed guild recruitment lines for chat paste |
 | **Ranks** | Contribution ladder, digests, copy/export |

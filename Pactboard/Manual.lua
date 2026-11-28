@@ -11,7 +11,9 @@ function TP.Manual.Pages()
       title = "Open Pactboard",
       body = "Type /pact. Tabs: Home - Atlas - Craft - Trade - Group - Layer - Recruit - Ranks - Prefs"
         .. (officer and " - Lead" or "")
-        .. ". Keys 1-9 switch tabs (6 = Layer).",
+        .. ". Keys 1-9 switch tabs (6 = Layer"
+        .. (officer and ", 0 = Lead" or "")
+        .. "). Minimap badge = needs you.",
     },
     {
       title = "First steps",
@@ -23,7 +25,7 @@ function TP.Manual.Pages()
     },
     {
       title = "Layer swap",
-      body = "Layer tab (or /pact layer / key 6). Forever hides layer IDs - swaps use party invites. Ask guild; hosts Invite. With Layer leave ON, you leave the party ~8s after accepting. /pact layer cancel stops your ask. Host / Leave / Chat toggles live on the tab and in Prefs.",
+      body = "Layer tab (or /pact layer / key 6). Forever hides layer IDs - swaps use party invites. Ask guild; hosts Invite. With Layer leave ON, auto Leave Party after a delay (8/15/20s - Delay button). Leave now / Stay while counting down. /pact layer cancel stops your ask.",
     }
     {
       title = "Recruit",

@@ -2,7 +2,7 @@ Pactboard = Pactboard or {}
 local TP = Pactboard
 
 TP.ADDON_NAME = "Pactboard"
-TP.VERSION = "3.20.1"
+TP.VERSION = "3.21.0"
 
 BINDING_HEADER_PACTBOARD = "Pactboard"
 BINDING_NAME_PACTBOARD_TOGGLE = "Toggle Pactboard"
@@ -418,6 +418,9 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     if TP.UI then
       TP.UI.Init()
     end
+    if TP.Attention and TP.Attention.Init then
+      TP.Attention.Init()
+    end
     if TP.Discord and TP.Discord.Init then
       TP.Discord.Init()
     end
@@ -745,7 +748,8 @@ local function handleSlash(msg)
     if sub == "leave" or sub == "leave on" then
       if TP.Settings then
         TP.Settings.Set("layerAutoLeave", true)
-        TP.Print("Layer auto-leave ON (~8s after you accept).")
+        local d = TP.Layer and TP.Layer.LeaveDelay and TP.Layer.LeaveDelay() or 15
+        TP.Print("Layer auto-leave ON (~" .. d .. "s after you accept).")
       end
       return
     end
@@ -753,6 +757,24 @@ local function handleSlash(msg)
       if TP.Settings then
         TP.Settings.Set("layerAutoLeave", false)
         TP.Print("Layer auto-leave OFF.")
+      end
+      return
+    end
+    if sub == "leave now" or sub == "now" then
+      if TP.Layer and TP.Layer.LeaveNow then
+        TP.Layer.LeaveNow()
+      end
+      return
+    end
+    if sub == "stay" then
+      if TP.Layer and TP.Layer.CancelLeave then
+        TP.Layer.CancelLeave()
+      end
+      return
+    end
+    if sub == "delay" or sub:find("^delay") then
+      if TP.Layer and TP.Layer.CycleLeaveDelay then
+        TP.Layer.CycleLeaveDelay()
       end
       return
     end
@@ -771,7 +793,7 @@ local function handleSlash(msg)
       end
       return
     end
-    TP.Print("Usage: /pact layer | ask | cancel | host | host off | leave | leave off")
+    TP.Print("Usage: /pact layer | ask | cancel | host | leave | leave now | stay | delay")
     return
   end
   if cmd == "options" or cmd == "config" then

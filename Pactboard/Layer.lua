@@ -17,7 +17,8 @@ TP.Layer = {}
 local EXPIRE_SEC = 10 * 60
 local INVITED_KEEP_SEC = 3 * 60
 local ASK_COOLDOWN = 45
-local LEAVE_DELAY = 8 -- seconds grouped before LeaveParty (layer needs a moment)
+local LEAVE_DELAY = 15 -- safer default; Forever may need a moment to stick
+local LEAVE_CHOICES = { 8, 15, 20 }
 
 local leaveState = {
   pending = false,
@@ -125,6 +126,88 @@ local function finishAsk(reqId)
   end
 end
 
+function TP.Layer.LeaveDelay()
+  local delay = LEAVE_DELAY
+  if TP.Settings and TP.Settings.Get("layerLeaveDelay") then
+    delay = tonumber(TP.Settings.Get("layerLeaveDelay")) or LEAVE_DELAY
+  end
+  return math.max(3, math.min(30, delay))
+end
+
+function TP.Layer.CycleLeaveDelay()
+  local cur = TP.Layer.LeaveDelay()
+  local next = LEAVE_CHOICES[1]
+  for i, v in ipairs(LEAVE_CHOICES) do
+    if v == cur and LEAVE_CHOICES[i + 1] then
+      next = LEAVE_CHOICES[i + 1]
+      break
+    elseif v == cur then
+      next = LEAVE_CHOICES[1]
+      break
+    end
+  end
+  if TP.Settings then
+    TP.Settings.Set("layerLeaveDelay", next)
+  end
+  TP.Print("Layer auto-leave delay: " .. next .. "s")
+  return next
+end
+
+function TP.Layer.LeavePending()
+  return leaveState.pending and true or false
+end
+
+function TP.Layer.CancelLeave()
+  if not leaveState.pending then
+    return false
+  end
+  clearLeave()
+  TP.Print("Auto-leave cancelled - leave the party yourself when ready.")
+  if TP.UI and TP.UI.Toast then
+    TP.UI.Toast("Staying grouped", 3)
+  end
+  return true
+end
+
+local function performLeave(reqId)
+  if UnitAffectingCombat and UnitAffectingCombat("player") then
+    TP.Print("Still in combat - leave the party manually when safe.")
+    return false
+  end
+  if not inGroup() then
+    finishAsk(reqId)
+    return true
+  end
+  if doLeaveParty() then
+    TP.Print("Left party after layer swap.")
+    if TP.UI and TP.UI.Toast then
+      TP.UI.Toast("Left party - layer swap done", 3)
+    end
+    finishAsk(reqId)
+    return true
+  end
+  TP.Print("Could not leave party - use Leave Party.")
+  return false
+end
+
+function TP.Layer.LeaveNow()
+  local id = leaveState.reqId
+  if not id and TP.Layer.MyOpen then
+    local row = TP.Layer.MyOpen()
+    id = row and row.id
+  end
+  clearLeave()
+  if not id then
+    if inGroup() and doLeaveParty() then
+      TP.Print("Left party.")
+      return true
+    end
+    TP.Print("No layer leave pending.")
+    return false
+  end
+  return performLeave(id)
+end
+
 local function scheduleAutoLeave(reqId)
   if leaveState.pending then
     return
@@ -134,40 +217,35 @@ local function scheduleAutoLeave(reqId)
   end
   leaveState.pending = true
   leaveState.reqId = reqId
-  leaveState.at = GetTime and GetTime() or 0
-  local delay = LEAVE_DELAY
-  if TP.Settings and TP.Settings.Get("layerLeaveDelay") then
-    delay = tonumber(TP.Settings.Get("layerLeaveDelay")) or LEAVE_DELAY
-  end
-  delay = math.max(3, math.min(30, delay))
+  leaveState.at = 0
+  leaveState.started = GetTime and GetTime() or nil
+  local delay = TP.Layer.LeaveDelay()
   TP.Print(
     string.format(
-      "Layer group joined - leaving party in %ds (Prefs: Layer leave).",
+      "Layer group joined - leaving party in %ds (Leave now / Stay on Layer tab).",
       delay
     )
   )
   if TP.UI and TP.UI.Toast then
-    TP.UI.Toast("Leaving party in " .. delay .. "s...", delay)
+    TP.UI.Toast("Leaving in " .. delay .. "s - Layer tab: Leave / Stay", math.min(delay, 6))
+  end
+  if TP.UI and TP.UI.Refresh then
+    TP.UI.Refresh()
   end
   if not leaveState.ticker then
     leaveState.ticker = CreateFrame("Frame")
   end
-  leaveState.ticker:SetScript("OnUpdate", function(self, elapsed)
+  leaveState.ticker:SetScript("OnUpdate", function(self)
     if not leaveState.pending then
       self:SetScript("OnUpdate", nil)
       return
     end
-    leaveState.at = leaveState.at + (elapsed or 0)
-    -- GetTime-based when available
-    local waited
-    if GetTime then
-      waited = GetTime() - (leaveState.started or GetTime())
+    local waited = 0
+    if GetTime and leaveState.started then
+      waited = GetTime() - leaveState.started
     else
+      leaveState.at = (leaveState.at or 0) + 0.05
       waited = leaveState.at
-    end
-    if not leaveState.started and GetTime then
-      leaveState.started = GetTime()
-      waited = 0
     end
     if waited < delay then
       return
@@ -175,27 +253,8 @@ local function scheduleAutoLeave(reqId)
     self:SetScript("OnUpdate", nil)
     local id = leaveState.reqId
     clearLeave()
-    if UnitAffectingCombat and UnitAffectingCombat("player") then
-      TP.Print("Still in combat - leave the party manually when safe.")
-      finishAsk(id)
-      return
-    end
-    if not inGroup() then
-      finishAsk(id)
-      return
-    end
-    if doLeaveParty() then
-      TP.Print("Left party after layer swap.")
-      if TP.UI and TP.UI.Toast then
-        TP.UI.Toast("Left party - layer swap done", 3)
-      end
-    else
-      TP.Print("Could not leave party - use Leave Party.")
-    end
-    finishAsk(id)
+    performLeave(id)
   end)
-  leaveState.started = GetTime and GetTime() or nil
-  leaveState.at = 0
 end
 
 local function myPendingAsk()
@@ -217,8 +276,6 @@ local function onGroupChanged()
   if not inGroup() then
     return
   end
-  -- Only auto-leave after we were marked invited (host sent invite), or any
-  -- ask if we somehow joined without LAYEROK (manual invite).
   scheduleAutoLeave(row.id)
 end
 
@@ -307,7 +364,9 @@ function TP.Layer.Ask(note)
   }
   table.insert(ensure(), 1, entry)
   TP._layerAskAt = now
-  local leaveHint = TP.Layer.AutoLeaveOn() and " Auto-leave after accept." or ""
+  local leaveHint = TP.Layer.AutoLeaveOn()
+      and (" Auto-leave ~" .. TP.Layer.LeaveDelay() .. "s after accept.")
+    or ""
   TP.Print(
     "Asked guild for a layer swap from |cffffd100"
       .. entry.zone
@@ -471,7 +530,7 @@ function TP.Layer.ApplyOk(id, host)
       row.invitedAt = TP.Now()
       if samePlayer(row.requester, me) then
         local leaveHint = TP.Layer.AutoLeaveOn()
-            and (" Auto-leave ~" .. LEAVE_DELAY .. "s after you accept.")
+            and (" Auto-leave ~" .. TP.Layer.LeaveDelay() .. "s after you accept.")
           or " Stay grouped or leave when ready."
         TP.Print(
           "Layer invite coming from |cffffd100"

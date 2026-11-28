@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.21.0
+- Attention badge on minimap + Home "Needs you" card (claims, alts, layers, Lead)
+- Layer leave safety: default 15s, Delay 8/15/20, Leave now / Stay
+- Lead hotkey `0` for officers; Prefs nudge toggle for stale claims/posts
+
 ## 3.20.1
 - Visibility polish: brighter muted text, status-colored card accents/badges, clearer active filters `[Open]`
 - Shared page headers, empty states, wider desk, stronger active tab underline + toasts
