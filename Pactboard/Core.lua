@@ -2,7 +2,7 @@ Pactboard = Pactboard or {}
 local TP = Pactboard
 
 TP.ADDON_NAME = "Pactboard"
-TP.VERSION = "3.11.0"
+TP.VERSION = "3.12.0"
 
 BINDING_HEADER_PACTBOARD = "Pactboard"
 BINDING_NAME_PACTBOARD_TOGGLE = "Toggle Pactboard"

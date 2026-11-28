@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.12.0
+- Craft/Trade: claimed work stays on the board (Open includes yours; Claimed filter; YOURS badge); Claim keeps you on the tab
+- Welcome decluttered: Board + live pass; checklist/guides live in Manual
+- Settings companion doctor: secret mismatch and restart-bridge fix copy
+- WowUp Forever / CurseForge install path clarified (README + CURSEFORGE.md + Manual)
+
 ## 3.11.0
 - Live guild pass on Welcome (`/pact live`): Groups Join/Invite+, Discord verify, Lead promote
 - Lead dismiss sticks across `/reload` with Undo (`/pact undo`)

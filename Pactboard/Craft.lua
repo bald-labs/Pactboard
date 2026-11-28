@@ -113,7 +113,9 @@ function TP.Craft.Claim(id)
       if TP.Comm then
         TP.Comm.BroadcastCraft(c)
       end
-      if TP.UI then
+      if TP.UI and TP.UI.FocusBoard then
+        TP.UI.FocusBoard("craft", "open")
+      elseif TP.UI and TP.UI.Refresh then
         TP.UI.Refresh()
       end
       return

@@ -34,8 +34,12 @@ function TP.Manual.Pages()
       body = "Welcome shows a 3-step check: Groups Join or Invite+, Discord verify, Lead promote. /pact live lists progress; actions mark steps done. /pact live reset clears it.",
     },
     {
-      title = "Updates",
-      body = "WowUp: Install from URL https://github.com/bald-labs/Pactboard (Forever client). Or replace the zip in Interface/AddOns and fully restart. Check /pact version.",
+      title = "Updates (WowUp Forever)",
+      body = "1) WowUp → Install from URL → https://github.com/bald-labs/Pactboard\n2) Flavor: Forever (Interface 16001).\n3) Update when WowUp shows a new release; fully restart the client (not only /reload) after a first install.\n4) Check /pact version matches GitHub latest.\nManual zip: extract Pactboard-*-forever.zip into Interface/AddOns (folder must be named Pactboard).",
+    },
+    {
+      title = "Craft / Trade claims",
+      body = "Claim stays on the Craft or Trade tab. Open filter shows open posts plus your claimed work (YOURS). Claimed filter = only yours in progress. Done marks it complete and awards life points.",
     },
   }
   if officer then

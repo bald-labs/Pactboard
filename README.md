@@ -1,6 +1,6 @@
 # Pactboard
 
-Guild desk for **Mercenary Pact** on **WoW Forever** (`Interface: 16001`). Version **3.11.0**.
+Guild desk for **Mercenary Pact** on **WoW Forever** (`Interface: 16001`). Version **3.12.0**.
 
 A focused in-game HQ: verified alts, craft queue, trade board, weekly contribution ranks, and officer tools — black and gold, built for Forever.
 
@@ -8,17 +8,26 @@ A focused in-game HQ: verified alts, craft queue, trade board, weekly contributi
 
 ## Install
 
-### From zip (CurseForge / GitHub release)
+### WowUp (Forever) — recommended
 
-1. Download `Pactboard-<version>.zip`
+1. WowUp → **Install from URL** → `https://github.com/bald-labs/Pactboard`
+2. Choose the **Forever** flavor (`Interface: 16001`)
+3. Fully **restart** the Forever client after the first install
+4. In game: `/pact version` should match the latest GitHub release
+
+### Manual zip
+
+1. Download `Pactboard-<version>-forever.zip` from [Releases](https://github.com/bald-labs/Pactboard/releases)
 2. Extract so the folder is exactly:
 
 ```
 World of Warcraft\_forever_\Interface\AddOns\Pactboard
 ```
 
-3. Restart the client (or `/reload`)
+3. Restart the client (not only `/reload` on first install)
 4. Type `/pact` (also `/pactboard` or legacy `/haven`)
+
+See `CURSEFORGE.md` for CurseForge project notes.
 
 ### From this repo
 
@@ -28,19 +37,19 @@ Build a release zip:
 
 ```bash
 ./scripts/package-pactboard.sh
-# → dist/Pactboard-3.11.0.zip
+# → dist/Pactboard-3.12.0.zip (+ -forever.zip)
 ```
 
 ## Features
 
 | Tab | What it does |
 |---|---|
-| **Welcome** | Guild intro, Your Desk, First Steps checklist |
+| **Welcome** | Board glance, live guild pass, Discord / Manual |
 | **Atlas** | Main/alt linking, specialties, online dots, officer verify — **syncs to the guild** |
-| **Craft** | Request queue, claim, pin, specialty hints |
-| **Trade** | BoE / mats board with Mail / Meet / COD |
+| **Craft** | Request queue, claim (stays on tab), pin, specialty hints |
+| **Trade** | BoE / mats board with Mail / Meet / COD; claimed stays visible |
 | **Week** | Contribution ladder, digests, copy/export |
-| **Settings** | Minimap, alerts, stale days, Discord companion bridge |
+| **Settings** | Minimap, alerts, stale days, Discord companion doctor |
 | **Lead** | Officers: ranks, policies, pending alts, purge |
 
 ## Quick start for a new member

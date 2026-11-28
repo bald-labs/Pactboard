@@ -1130,6 +1130,28 @@ local function addFilterRow(key, labels)
   bump(30)
 end
 
+local function samePlayer(a, b)
+  if not a or not b or a == "" or b == "" then
+    return false
+  end
+  if a == b then
+    return true
+  end
+  local sa = (TP.ShortName and TP.ShortName(a) or tostring(a)):lower()
+  local sb = (TP.ShortName and TP.ShortName(b) or tostring(b)):lower()
+  return sa ~= "?" and sa == sb
+end
+
+local function involvesMe(kind, entry, me)
+  if not me or not entry then
+    return false
+  end
+  if kind == "craft" then
+    return samePlayer(entry.requester, me) or samePlayer(entry.crafter, me)
+  end
+  return samePlayer(entry.seller, me) or samePlayer(entry.buyer, me)
+end
+
 local function sortedBoard(kind, list, me)
   local rows = {}
   for _, e in ipairs(list or {}) do
@@ -1143,15 +1165,16 @@ local function sortedBoard(kind, list, me)
       if ap ~= bp then
         return ap > bp
       end
+      -- Your claimed work stays near the top so Claim doesn't "lose" the card
+      local ac = (a.status == "claimed" and involvesMe(kind, a, me)) and 0 or 1
+      local bc = (b.status == "claimed" and involvesMe(kind, b, me)) and 0 or 1
+      if ac ~= bc then
+        return ac < bc
+      end
     end
     if mode == "mine" then
-      local function mineScore(e)
-        if kind == "craft" then
-          return (e.requester == me or e.crafter == me) and 0 or 1
-        end
-        return (e.seller == me or e.buyer == me) and 0 or 1
-      end
-      local am, bm = mineScore(a), mineScore(b)
+      local am = involvesMe(kind, a, me) and 0 or 1
+      local bm = involvesMe(kind, b, me) and 0 or 1
       if am ~= bm then
         return am < bm
       end
@@ -1182,13 +1205,18 @@ local function passesFilter(kind, entry, me)
   if f == "all" then
     ok = entry.status ~= "done" or (entry.doneAt and (TP.Now() - entry.doneAt) < 86400)
   elseif f == "open" then
-    ok = entry.status == "open"
-  elseif f == "mine" then
-    if kind == "craft" then
-      ok = entry.requester == me or entry.crafter == me
+    -- Open board + your claimed items (claiming must not hide the card)
+    if entry.status == "open" then
+      ok = true
+    elseif entry.status == "claimed" then
+      ok = involvesMe(kind, entry, me)
     else
-      ok = entry.seller == me or entry.buyer == me
+      ok = false
     end
+  elseif f == "claimed" then
+    ok = entry.status == "claimed" and involvesMe(kind, entry, me)
+  elseif f == "mine" then
+    ok = involvesMe(kind, entry, me) and entry.status ~= "done"
   elseif f == "active" then
     ok = entry.status == "open" or entry.status == "claimed"
   elseif f == "stale" then
@@ -1210,6 +1238,18 @@ local function passesFilter(kind, entry, me)
     end
   end
   return true
+end
+
+--- After Claim: stay on the board tab with your claimed card visible.
+function TP.UI.FocusBoard(kind, filter)
+  kind = kind or "craft"
+  filters[kind] = filter or "open"
+  filters[kind .. "Sort"] = "mine"
+  if TP.UI.ShowTab then
+    TP.UI.ShowTab(kind)
+  elseif TP.UI.Refresh then
+    TP.UI.Refresh()
+  end
 end
 
 local function renderWelcome()
@@ -1314,21 +1354,7 @@ local function renderWelcome()
     end
   end
 
-  addSection("Start here")
-  local vStatus = TP.Discord and TP.Discord.VerifyStatus and select(1, TP.Discord.VerifyStatus()) or "none"
-  local verifyLabel = vStatus == "verified" and "Verified"
-    or (vStatus == "pending" and "Code pending" or "Verify Discord")
   addButtonRow({
-    {
-      key = "welcomeVerify",
-      label = verifyLabel,
-      w = 120,
-      onClick = function()
-        if TP.Discord and TP.Discord.StartVerify then
-          TP.Discord.StartVerify()
-        end
-      end,
-    },
     {
       key = "discordCta",
       label = p.discordLabel or "Discord",
@@ -1338,85 +1364,27 @@ local function renderWelcome()
     {
       key = "welcomeManual",
       label = "Manual",
-      w = 80,
+      w = 90,
       onClick = function()
         TP.UI.ShowTab("manual")
       end,
     },
-  })
-  if vStatus ~= "verified" then
-    addText(
-      "/pact verify  ->  paste in #get-verified  ->  /pact verified",
-      "GameFontDisableSmall",
-      MUTED
-    )
-  end
-
-  addSection("First steps")
-  local statusItems = (TP.Welcome.StatusItems and TP.Welcome.StatusItems()) or {}
-  if #statusItems > 0 then
-    local doneN = 0
-    for _, item in ipairs(statusItems) do
-      if item.done then
-        doneN = doneN + 1
-      end
-      local mark = item.done and "|cff55d46a[x]|r" or "|cff888888[ ]|r"
-      addText("  " .. mark .. "  " .. item.label, "GameFontHighlightSmall", item.done and GOOD or CREAM)
-    end
-    addText(string.format("%d / %d done", doneN, #statusItems), "GameFontDisableSmall", MUTED)
-  else
-    for _, item in ipairs(TP.Welcome.Checklist()) do
-      addText("  ·  " .. item, "GameFontHighlightSmall", CREAM)
-    end
-  end
-
-  local pages = TP.Welcome.Pages() or {}
-  if #pages > 0 then
-    addSection("Guide")
-    -- One card with the essentials; Manual tab has the full write-up.
-    local guideBits = {}
-    for i, page in ipairs(pages) do
-      if i > 3 then
-        break
-      end
-      table.insert(guideBits, (page.title or "Note") .. ": " .. tostring(page.body or ""))
-    end
-    addCard({
-      title = "How it works",
-      body = table.concat(guideBits, "\n\n"),
-      btn = "Full manual",
+    {
+      key = "welcomeVerify",
+      label = (TP.Discord and TP.Discord.VerifyStatus and select(1, TP.Discord.VerifyStatus()) == "verified")
+          and "Verified"
+        or "Verify",
+      w = 90,
       onClick = function()
-        TP.UI.ShowTab("manual")
+        if TP.Discord and TP.Discord.StartVerify then
+          TP.Discord.StartVerify()
+        end
       end,
-    })
-  end
-
-  local events = TP.Week.Events()
-  if #events > 0 then
-    addSection("Recent")
-    for i, ev in ipairs(events) do
-      if i > 3 then
-        break
-      end
-      addText(
-        string.format("  %+d  %s · %s", ev.points or 0, TP.ShortName(ev.person), tostring(ev.reason or "")),
-        "GameFontHighlightSmall",
-        CREAM
-      )
-    end
-  end
+    },
+  })
 
   if TP.IsOfficer() or (TP.CanManagePact and TP.CanManagePact()) then
-    addSection("Officers")
-    local specs = {
-      {
-        key = "welcomeDigest",
-        label = "Post digest",
-        w = 110,
-        onClick = function()
-          TP.Week.Digest()
-        end,
-      },
+    local officerBtns = {
       {
         key = "welcomeLead",
         label = "Lead",
@@ -1425,9 +1393,17 @@ local function renderWelcome()
           TP.UI.ShowTab("lead")
         end,
       },
+      {
+        key = "welcomeDigest",
+        label = "Digest",
+        w = 80,
+        onClick = function()
+          TP.Week.Digest()
+        end,
+      },
     }
     if g.staleN > 0 then
-      table.insert(specs, 2, {
+      table.insert(officerBtns, {
         key = "welcomePurgeHint",
         label = "Stale (" .. g.staleN .. ")",
         w = 100,
@@ -1437,8 +1413,10 @@ local function renderWelcome()
         end,
       })
     end
-    addButtonRow(specs)
+    addButtonRow(officerBtns)
   end
+
+  addText("Full checklist and guides live in Manual (/pact manual).", "GameFontDisableSmall", MUTED)
 
   TP.Welcome.MarkSeen()
   finish()
@@ -1491,7 +1469,7 @@ local function renderSettings()
     local cstat = TP.Discord.CompanionStatus and TP.Discord.CompanionStatus()
     if cstat then
       addCard({
-        title = "Companion status",
+        title = "Companion doctor",
         body = cstat.body,
         badge = cstat.badge,
         badgeColor = cstat.ok and GOOD or WARN,
@@ -1499,8 +1477,20 @@ local function renderSettings()
         onClick = function()
           TP.Discord.Test()
         end,
-        btn2 = "Doctor",
+        btn2 = "How to fix",
         onClick2 = function()
+          if cstat.needsRestart then
+            TP.Print("|cffffd100Restart bridge:|r cd companion → node pactboard-bridge.mjs → leave running → /reload")
+            if cstat.badge == "SECRET" then
+              TP.Print(
+                "Lead verify secret must match companion/config.json verifySecret (fingerprint "
+                  .. tostring(cstat.fingerprint)
+                  .. ")."
+              )
+            end
+          else
+            TP.Print("Companion looks OK. Queue flush: /pact bridge test then /reload.")
+          end
           if TP.Doctor and TP.Doctor.Print then
             TP.Doctor.Print()
           end
@@ -1509,7 +1499,7 @@ local function renderSettings()
     end
     addCard({
       title = TP.Discord.StatusLine(),
-      body = "Run companion/pactboard-bridge.mjs · /pact bridge test · /reload to flush.\nIf Forever already links guild<->Discord, chat/craft lines appear there too.",
+      body = "Enable mirrors below. Forever guild↔Discord chat still works without the companion.",
       badge = TP.Discord.Config().enabled and "ON" or "OFF",
       badgeColor = TP.Discord.Config().enabled and GOOD or MUTED,
       btn = TP.Discord.Config().enabled and "Disable" or "Enable",
@@ -2278,11 +2268,15 @@ local function renderCraft()
   addText("Tip: shift-click an item into Other...", "GameFontDisableSmall", MUTED)
 
   addSection("Board")
+  addText(
+    "Open shows open posts plus crafts you claimed. Claimed = only yours in progress.",
+    "GameFontDisableSmall",
+    MUTED
+  )
   addFilterRow("craft", {
     { "open", "Open" },
-    { "active", "Active" },
+    { "claimed", "Claimed" },
     { "mine", "Mine" },
-    { "pinned", "Pinned" },
     { "stale", "Stale" },
     { "all", "All" },
   })
@@ -2290,24 +2284,38 @@ local function renderCraft()
   local me = TP.PlayerKey()
   local onlineMap = (TP.Roster and TP.Roster.OnlineMap and TP.Roster.OnlineMap()) or {}
   local any = false
+  local myClaimedN = 0
+  for _, c in ipairs((TP.Craft and TP.Craft.List and TP.Craft.List()) or {}) do
+    if c.status == "claimed" and involvesMe("craft", c, me) then
+      myClaimedN = myClaimedN + 1
+    end
+  end
+  if myClaimedN > 0 and (filters.craft or "open") == "open" then
+    addText(
+      myClaimedN .. " claimed by you — finish with Done (sorted to the top).",
+      "GameFontHighlightSmall",
+      WARN
+    )
+  end
   for _, c in ipairs(sortedBoard("craft", TP.Craft.List(), me)) do
     if passesFilter("craft", c, me) then
       any = true
       local slots = {}
+      local mine = involvesMe("craft", c, me)
       if c.status == "open" then
-        if c.requester ~= me then
+        if not samePlayer(c.requester, me) then
           assignAction(slots, "Claim", function()
             TP.Craft.Claim(c.id)
           end)
         end
-        if c.requester == me or TP.IsOfficer() then
+        if samePlayer(c.requester, me) or TP.IsOfficer() then
           assignAction(slots, "Cancel", function()
             TP.Util.Confirm("Cancel this craft request?", function()
               TP.Craft.Cancel(c.id)
             end)
           end)
         end
-        if c.requester == me then
+        if samePlayer(c.requester, me) then
           assignAction(slots, "Say", function()
             local shown = (TP.Util and TP.Util.PlainItemName(c.item)) or c.item
             TP.Roster.Announce(string.format("[Pactboard] Still need craft: %s - /pact craft", shown))
@@ -2324,8 +2332,8 @@ local function renderCraft()
         end)
       end
       local whisperTarget = c.status == "claimed" and c.requester or (c.crafter or c.requester)
-      if whisperTarget == me then
-        whisperTarget = c.requester ~= me and c.requester or c.crafter
+      if samePlayer(whisperTarget, me) then
+        whisperTarget = not samePlayer(c.requester, me) and c.requester or c.crafter
       end
       if whisperTarget then
         assignAction(slots, "Whisper", function()
@@ -2351,7 +2359,11 @@ local function renderCraft()
       local meta = (c.matsReady and "Mats ready" or "Mats TBD")
         .. (c.pinned and " · pinned" or "")
         .. (ago ~= "" and (" · " .. ago) or "")
-      local badge = c.pinned and "PIN" or (stale and "STALE" or string.upper(c.status))
+      local badge = c.pinned and "PIN"
+        or (stale and "STALE")
+        or (c.status == "claimed" and mine and (samePlayer(c.crafter, me) and "YOURS" or "CLAIMED"))
+        or (c.status == "open" and mine and "YOURS")
+        or string.upper(c.status or "?")
       local badgeColor = c.pinned and GOLD
         or (stale and WARN or (c.status == "open" and GOOD or (c.status == "claimed" and WARN or MUTED)))
       addCard({
@@ -2382,23 +2394,23 @@ local function renderCraft()
   if not any then
     local openN = 0
     for _, c in ipairs((TP.Craft and TP.Craft.List and TP.Craft.List()) or {}) do
-      if c.status == "open" then
+      if c.status == "open" or (c.status == "claimed" and involvesMe("craft", c, me)) then
         openN = openN + 1
       end
     end
     addCard({
-      title = openN == 0 and "No open crafts" or "No matches",
+      title = openN == 0 and "No crafts on your board" or "No matches",
       body = openN == 0 and "Request a craft above - guild crafters will see it here."
-        or "Nothing matches this filter. Try Open or clear search.",
+        or "Nothing matches this filter. Try Open or Claimed.",
       btn = "Show Open",
       onClick = function()
         filters.craft = "open"
         filters.craftQuery = ""
         TP.UI.Refresh()
       end,
-      btn2 = "All",
+      btn2 = "Claimed",
       onClick2 = function()
-        filters.craft = "all"
+        filters.craft = "claimed"
         filters.craftQuery = ""
         TP.UI.Refresh()
       end,
@@ -2521,12 +2533,16 @@ local function renderTrade()
   addText("Delivery: Meet in world · Mail · COD", "GameFontDisableSmall", MUTED)
 
   addSection("Board")
+  addText(
+    "Open shows open listings plus trades you claimed. Claimed = only yours in progress.",
+    "GameFontDisableSmall",
+    MUTED
+  )
   addFilterRow("trade", {
     { "open", "Open" },
+    { "claimed", "Claimed" },
     { "free", "Free" },
-    { "active", "Active" },
     { "mine", "Mine" },
-    { "pinned", "Pinned" },
     { "stale", "Stale" },
     { "all", "All" },
   })
@@ -2534,24 +2550,38 @@ local function renderTrade()
   local me = TP.PlayerKey()
   local onlineMap = (TP.Roster and TP.Roster.OnlineMap and TP.Roster.OnlineMap()) or {}
   local any = false
+  local myClaimedN = 0
+  for _, t in ipairs((TP.Trade and TP.Trade.List and TP.Trade.List()) or {}) do
+    if t.status == "claimed" and involvesMe("trade", t, me) then
+      myClaimedN = myClaimedN + 1
+    end
+  end
+  if myClaimedN > 0 and (filters.trade or "open") == "open" then
+    addText(
+      myClaimedN .. " claimed by you — finish with Done (sorted to the top).",
+      "GameFontHighlightSmall",
+      WARN
+    )
+  end
   for _, t in ipairs(sortedBoard("trade", TP.Trade.List(), me)) do
     if passesFilter("trade", t, me) then
       any = true
       local slots = {}
+      local mine = involvesMe("trade", t, me)
       if t.status == "open" then
-        if t.seller ~= me then
+        if not samePlayer(t.seller, me) then
           assignAction(slots, "Claim", function()
             TP.Trade.Claim(t.id)
           end)
         end
-        if t.seller == me or TP.IsOfficer() then
+        if samePlayer(t.seller, me) or TP.IsOfficer() then
           assignAction(slots, "Cancel", function()
             TP.Util.Confirm("Remove this trade listing?", function()
               TP.Trade.Cancel(t.id)
             end)
           end)
         end
-        if t.seller == me then
+        if samePlayer(t.seller, me) then
           assignAction(slots, "Say", function()
             local shown = (TP.Util and TP.Util.PlainItemName(t.item)) or t.item
             local delivery = (TP.Trade and TP.Trade.NormalizeDelivery and TP.Trade.NormalizeDelivery(t.delivery))
@@ -2577,7 +2607,7 @@ local function renderTrade()
           TP.Trade.TogglePin(t.id)
         end)
       end
-      local whisperTarget = t.seller ~= me and t.seller or t.buyer
+      local whisperTarget = not samePlayer(t.seller, me) and t.seller or t.buyer
       if whisperTarget then
         assignAction(slots, "Whisper", function()
           TP.Roster.Whisper(whisperTarget)
@@ -2608,8 +2638,12 @@ local function renderTrade()
       local meta = tostring(t.price or "")
         .. (t.pinned and " · pinned" or "")
         .. (ago ~= "" and (" · " .. ago) or "")
-      local badge = t.pinned and "PIN" or (isFree and t.status == "open" and "FREE")
-        or (stale and "STALE" or string.upper(t.status))
+      local badge = t.pinned and "PIN"
+        or (stale and "STALE")
+        or (t.status == "claimed" and mine and (samePlayer(t.buyer, me) and "YOURS" or "CLAIMED"))
+        or (isFree and t.status == "open" and "FREE")
+        or (t.status == "open" and mine and "YOURS")
+        or string.upper(t.status or "?")
       local badgeColor = t.pinned and GOLD
         or (isFree and t.status == "open" and GOOD)
         or (stale and WARN or (t.status == "open" and GOOD or WARN))
@@ -2647,23 +2681,23 @@ local function renderTrade()
   if not any then
     local openN = 0
     for _, t in ipairs((TP.Trade and TP.Trade.List and TP.Trade.List()) or {}) do
-      if t.status == "open" then
+      if t.status == "open" or (t.status == "claimed" and involvesMe("trade", t, me)) then
         openN = openN + 1
       end
     end
     addCard({
-      title = openN == 0 and "No open trades" or "No matches",
+      title = openN == 0 and "No trades on your board" or "No matches",
       body = openN == 0 and "List a BoE or mats above - Free to guild is always welcome."
-        or "Nothing matches this filter. Try Open or Free.",
+        or "Nothing matches this filter. Try Open or Claimed.",
       btn = "Show Open",
       onClick = function()
         filters.trade = "open"
         filters.tradeQuery = ""
         TP.UI.Refresh()
       end,
-      btn2 = "Free",
+      btn2 = "Claimed",
       onClick2 = function()
-        filters.trade = "free"
+        filters.trade = "claimed"
         filters.tradeQuery = ""
         TP.UI.Refresh()
       end,

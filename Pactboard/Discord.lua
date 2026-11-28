@@ -567,16 +567,22 @@ function TP.Discord.CompanionStatus()
       or (age < 3600 and (math.floor(age / 60) .. "m ago") or (math.floor(age / 3600) .. "h ago"))
     local bot = hb.bot and ("bot " .. (hb.botName ~= "" and hb.botName or "ON")) or "bot OFF"
     table.insert(lines, "Heartbeat: " .. ageTxt .. " · " .. bot)
+    local fix = nil
     if hb.secretFp and tostring(hb.secretFp) ~= fp then
       table.insert(lines, "SECRET MISMATCH vs companion (fp " .. tostring(hb.secretFp) .. ")")
+      fix =
+        "Fix: set Lead verify secret and companion/config.json verifySecret to the same string, then restart the bridge."
       ok = false
       badge = "SECRET"
     elseif age > 900 then
-      table.insert(lines, "Heartbeat stale - is the bridge running?")
+      table.insert(lines, "Heartbeat stale - bridge not writing.")
+      fix =
+        "Fix: in companion folder run `node pactboard-bridge.mjs` (keep it open). Set wowDir so it can write SavedVariables, then /reload."
       ok = false
       badge = "STALE"
     elseif hb.ok == false then
       table.insert(lines, tostring(hb.detail or "Companion reported an issue"))
+      fix = "Fix: check companion console errors, then restart `node pactboard-bridge.mjs`."
       ok = false
       badge = "WARN"
     else
@@ -588,12 +594,22 @@ function TP.Discord.CompanionStatus()
         table.insert(lines, "Last verify poll: " .. math.max(1, math.floor(pollAge / 60)) .. "m ago")
       end
     end
+    if fix then
+      table.insert(lines, fix)
+    end
   else
     table.insert(
       lines,
       "No heartbeat yet - run companion/pactboard-bridge.mjs (writes status when wowDir is set)."
     )
+    table.insert(
+      lines,
+      "Fix: `cd companion` → `node pactboard-bridge.mjs` → leave it running → /reload in-game."
+    )
     badge = queue > 0 and "QUEUE" or "IDLE"
+    if queue > 0 then
+      ok = false
+    end
   end
 
   return {
@@ -603,5 +619,6 @@ function TP.Discord.CompanionStatus()
     ok = ok,
     fingerprint = fp,
     queue = queue,
+    needsRestart = badge == "STALE" or badge == "SECRET" or badge == "WARN",
   }
 end

@@ -131,8 +131,14 @@ function TP.Trade.Claim(id)
       if TP.Discord and TP.Discord.Alert then
         TP.Discord.Alert("trade", shown, t.buyer)
       end
-      if TP.Comm then TP.Comm.BroadcastTrade(t) end
-      if TP.UI then TP.UI.Refresh() end
+      if TP.Comm then
+        TP.Comm.BroadcastTrade(t)
+      end
+      if TP.UI and TP.UI.FocusBoard then
+        TP.UI.FocusBoard("trade", "open")
+      elseif TP.UI and TP.UI.Refresh then
+        TP.UI.Refresh()
+      end
       return
     end
   end

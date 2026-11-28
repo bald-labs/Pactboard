@@ -6,6 +6,10 @@ TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
+  ["3.12.0"] = {
+    "Claimed crafts/trades stay on Craft/Trade tabs (Open + Claimed filters, YOURS badge)",
+    "Welcome cleaned up; Settings companion doctor with restart/mismatch fixes; WowUp Forever install notes",
+  },
   ["3.11.0"] = {
     "Live guild pass on Welcome (/pact live) - Groups, Discord verify, Lead promote",
     "Dismiss sticks + Undo (/pact undo); Week plain-English gates; Atlas Online default",
