@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.22.3
+- Fix: Atlas/Layer empty crash (`addEmpty` called `addCard` before it existed — Lua local scope)
+- Fix: off-center yellow frame — replace WHITE8X8 edgeFile with tooltip border
+- Fix: circular minimap badge (no red square) + header/minimap SpadeMini icon
+
 ## 3.22.2
 - Fix: circular minimap icon — new SpadeMini asset with transparent corners + LibDBIcon layout (no dark square)
 

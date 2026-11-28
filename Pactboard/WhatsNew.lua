@@ -6,6 +6,10 @@ TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
+  ["3.22.3"] = {
+    "Atlas roster back (empty-card crash fixed)",
+    "Frame border + minimap badge cleaned up",
+  },
   ["3.22.2"] = {
     "Circular minimap icon fixed (no dark square)",
   },

@@ -111,20 +111,53 @@ local function paint(f, a, ba, edge)
   if not f.SetBackdrop then
     Mixin(f, BackdropTemplateMixin)
   end
+  -- WHITE8X8 as edgeFile draws a thick off-center gold slab on Forever.
+  -- Real tooltip border keeps the window flush and centered.
+  local es = tonumber(edge) or 14
+  if es < 8 then
+    es = 14
+  end
   f:SetBackdrop({
     bgFile = "Interface\\Buttons\\WHITE8X8",
-    edgeFile = "Interface\\Buttons\\WHITE8X8",
-    edgeSize = edge or 1,
-    insets = { left = 1, right = 1, top = 1, bottom = 1 },
+    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+    edgeSize = es,
+    insets = { left = 4, right = 4, top = 4, bottom = 4 },
   })
   f:SetBackdropColor(INK[1], INK[2], INK[3], a or 0.97)
   f:SetBackdropBorderColor(GOLD[1], GOLD[2], GOLD[3], ba or 0.5)
 end
 
 local function paintSoft(f, a)
-  paint(f, a or 0.95, 0.38, 1)
-  -- Lifted charcoal so cards read as panels against the desk
+  if not f.SetBackdrop then
+    Mixin(f, BackdropTemplateMixin)
+  end
+  -- Cards: bg only + hairline textures (no edgeFile slab).
+  f:SetBackdrop({
+    bgFile = "Interface\\Buttons\\WHITE8X8",
+    insets = { left = 0, right = 0, top = 0, bottom = 0 },
+  })
   f:SetBackdropColor(0.09, 0.085, 0.07, a or 0.95)
+  if not f._hair then
+    f._hair = {}
+    for i = 1, 4 do
+      local t = f:CreateTexture(nil, "BORDER")
+      t:SetTexture("Interface\\Buttons\\WHITE8X8")
+      t:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 0.38)
+      f._hair[i] = t
+    end
+    f._hair[1]:SetPoint("TOPLEFT", 0, 0)
+    f._hair[1]:SetPoint("TOPRIGHT", 0, 0)
+    f._hair[1]:SetHeight(1)
+    f._hair[2]:SetPoint("BOTTOMLEFT", 0, 0)
+    f._hair[2]:SetPoint("BOTTOMRIGHT", 0, 0)
+    f._hair[2]:SetHeight(1)
+    f._hair[3]:SetPoint("TOPLEFT", 0, 0)
+    f._hair[3]:SetPoint("BOTTOMLEFT", 0, 0)
+    f._hair[3]:SetWidth(1)
+    f._hair[4]:SetPoint("TOPRIGHT", 0, 0)
+    f._hair[4]:SetPoint("BOTTOMRIGHT", 0, 0)
+    f._hair[4]:SetWidth(1)
+  end
 end
 
 local function hideWidget(w)
@@ -249,8 +282,17 @@ local function getRow(i)
     row.icon:Hide()
 
     row.badgeBg = CreateFrame("Frame", nil, row, "BackdropTemplate")
-    paint(row.badgeBg, 1, 0.55, 1)
+    if not row.badgeBg.SetBackdrop then
+      Mixin(row.badgeBg, BackdropTemplateMixin)
+    end
+    row.badgeBg:SetBackdrop({
+      bgFile = "Interface\\Buttons\\WHITE8X8",
+      edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+      edgeSize = 10,
+      insets = { left = 2, right = 2, top = 2, bottom = 2 },
+    })
     row.badgeBg:SetBackdropColor(0.14, 0.13, 0.10, 1)
+    row.badgeBg:SetBackdropBorderColor(GOLD[1], GOLD[2], GOLD[3], 0.55)
     row.badgeBg:SetHeight(18)
     row.badgeBg:SetPoint("TOPRIGHT", -8, -8)
     row.badge = row.badgeBg:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -848,21 +890,6 @@ local function addSection(title)
   bump(10)
 end
 
---- Consistent empty / quiet board card.
-local function addEmpty(title, body, opts)
-  opts = opts or {}
-  addCard({
-    title = title,
-    body = body,
-    badge = opts.badge or "EMPTY",
-    badgeColor = opts.badgeColor or MUTED,
-    btn = opts.btn,
-    onClick = opts.onClick,
-    btn2 = opts.btn2,
-    onClick2 = opts.onClick2,
-  })
-end
-
 --- Place a horizontal row of chrome buttons; returns the last button.
 local function addButtonRow(specs)
   local rowY = y()
@@ -1018,6 +1045,21 @@ local function addCard(opts)
   armBtn(row.btn3, opts.btn3, opts.onClick3)
   row:Show()
   bump(h + 7)
+end
+
+--- Consistent empty / quiet board card (must stay below addCard — Lua locals).
+local function addEmpty(title, body, opts)
+  opts = opts or {}
+  addCard({
+    title = title,
+    body = body,
+    badge = opts.badge or "EMPTY",
+    badgeColor = opts.badgeColor or MUTED,
+    btn = opts.btn,
+    onClick = opts.onClick,
+    btn2 = opts.btn2,
+    onClick2 = opts.onClick2,
+  })
 end
 
 -- Preserve scroll across roster/comm refreshes; only reset on tab change.
@@ -5208,14 +5250,14 @@ function TP.UI.UpdateAttentionBadge(throttled)
   end
   TP._attnBadgeAt = now
   if not mini.attnBadge then
+    -- Circular red badge (WHITE8X8 looked like a stuck-on square).
     mini.attnBadge = mini:CreateTexture(nil, "OVERLAY")
-    mini.attnBadge:SetTexture("Interface\\Buttons\\WHITE8X8")
-    mini.attnBadge:SetVertexColor(0.85, 0.2, 0.15, 0.95)
-    mini.attnBadge:SetSize(14, 14)
-    mini.attnBadge:SetPoint("TOPRIGHT", -1, -1)
+    mini.attnBadge:SetTexture("Interface\\AddOns\\Pactboard\\Media\\Badge")
+    mini.attnBadge:SetSize(16, 16)
+    mini.attnBadge:SetPoint("TOPRIGHT", 2, -1)
     mini.attnCount = mini:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     mini.attnCount:SetPoint("CENTER", mini.attnBadge, "CENTER", 0, 0)
-    mini.attnCount:SetTextColor(1, 0.95, 0.85)
+    mini.attnCount:SetTextColor(1, 0.97, 0.9)
   end
   local snap = TP.Attention and TP.Attention.Snapshot and TP.Attention.Snapshot()
   local n = snap and snap.total or 0
@@ -5341,10 +5383,9 @@ function TP.UI.Init()
     close:HookScript("OnClick", closePicker)
 
     frame.logo = frame:CreateTexture(nil, "ARTWORK")
-    frame.logo:SetTexture("Interface\\AddOns\\Pactboard\\Media\\Spade")
-    frame.logo:SetSize(36, 36)
-    frame.logo:SetPoint("TOPLEFT", 12, -8)
-    frame.logo:SetTexCoord(0, 1, 0, 1)
+    frame.logo:SetTexture("Interface\\AddOns\\Pactboard\\Media\\SpadeMini")
+    frame.logo:SetSize(32, 32)
+    frame.logo:SetPoint("TOPLEFT", 14, -10)
 
     frame.brand = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     frame.brand:SetPoint("LEFT", frame.logo, "RIGHT", 8, 4)
@@ -5476,21 +5517,20 @@ function TP.UI.Init()
     mini:SetScript("OnDragStop", function(self)
       self:SetScript("OnUpdate", nil)
     end)
-    -- LibDBIcon-style circular minimap button (Forever-safe: no nil textures).
-    -- SpadeMini is a circular TGA with transparent corners so no dark square leaks.
+    -- LibDBIcon-exact layout so the gold ring centers like other Forever buttons.
     local bg = mini:CreateTexture(nil, "BACKGROUND")
     bg:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
     bg:SetSize(20, 20)
-    bg:SetPoint("TOPLEFT", mini, "TOPLEFT", 7, -5)
+    bg:SetPoint("TOPLEFT", 7, -5)
     local icon = mini:CreateTexture(nil, "ARTWORK")
     icon:SetTexture("Interface\\AddOns\\Pactboard\\Media\\SpadeMini")
-    icon:SetSize(17, 17)
-    icon:SetPoint("TOPLEFT", mini, "TOPLEFT", 7, -6)
+    icon:SetSize(18, 18)
+    icon:SetPoint("TOPLEFT", 7, -5)
     mini.icon = icon
     local border = mini:CreateTexture(nil, "OVERLAY")
     border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
     border:SetSize(53, 53)
-    border:SetPoint("TOPLEFT")
+    border:SetPoint("TOPLEFT", -1, 1)
     mini.border = border
     pcall(function()
       mini:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")

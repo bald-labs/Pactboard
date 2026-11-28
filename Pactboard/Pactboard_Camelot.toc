@@ -2,7 +2,7 @@
 ## Title: |cffffd100Pactboard|r
 ## Notes: Mercenary Pact guild desk for WoW Forever - alts, crafts, trades, groups, layers, ranks. Type /pact
 ## Author: Mercenary Pact
-## Version: 3.22.2
+## Version: 3.22.3
 ## SavedVariables: PactboardDB
 ## DefaultState: enabled
 ## Category: Guild
