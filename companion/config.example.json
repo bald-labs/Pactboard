@@ -9,6 +9,8 @@
   "botToken": "",
   "guildId": "",
   "verifyChannelId": "",
+  "inviteChannelId": "",
+  "invitePingRoleId": "",
   "memberRoleId": "",
   "pendingRoleId": "",
   "verifyPrefix": "!pact",

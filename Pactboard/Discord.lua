@@ -185,6 +185,32 @@ function TP.Discord.Trade(entry)
   })
 end
 
+function TP.Discord.AltInvite(entry)
+  if not entry or not entry.altName then
+    return
+  end
+  local who = TP.ShortName(entry.requester) or "?"
+  local alt = tostring(entry.altName)
+  local note = entry.note and entry.note ~= "" and ("\n" .. TP.Discord.Strip(entry.note)) or ""
+  local line = string.format(
+    "**Guild invite needed** for **%s** (from **%s**)%s\nIn game: Atlas → Invite · or `/ginvite %s`\nOr Discord: `!pact invite %s`",
+    alt,
+    who,
+    note,
+    alt,
+    alt
+  )
+  enqueue("altinvite", line, {
+    title = "Guild invite needed",
+    description = string.format("%s — requested by %s%s", alt, who, note),
+    color = 0xe67e22,
+    fields = {
+      { name = "Alt", value = alt, inline = true },
+      { name = "From", value = who, inline = true },
+    },
+  })
+end
+
 function TP.Discord.Alert(kind, item, actor)
   local d = cfg()
   if not d.mirrorAlerts then

@@ -1739,8 +1739,26 @@ local function renderAtlas()
   end
 
   addSection("Guild invite for alts")
+  addCard({
+    title = "Best from Discord (on your alt)",
+    body = "While on the alt (or phone), paste in Discord:\n|cffffff00!pact invite YourAltName|r\nThe bot pings the guild. Online members Invite here or /ginvite.",
+    badge = "DISCORD",
+    badgeColor = GOOD,
+    btn = "Copy cmd",
+    onClick = function()
+      local sample = (TP.AltInvite and TP.AltInvite.DiscordCommand and TP.AltInvite.DiscordCommand("YourAltName"))
+        or "!pact invite YourAltName"
+      if TP.Util and TP.Util.PasteChat then
+        TP.Util.PasteChat(sample)
+      end
+      TP.Print("Paste into Discord: |cffffff00" .. sample .. "|r (replace YourAltName)")
+      if TP.UI and TP.UI.Toast then
+        TP.UI.Toast("Cmd ready — paste in Discord", 3)
+      end
+    end,
+  })
   addText(
-    "Alt not in guild yet? Request an invite — any member can click Invite (needs in-game invite rights).",
+    "Already on your main? Optional in-game request (also posts to Discord):",
     "GameFontDisableSmall",
     MUTED
   )

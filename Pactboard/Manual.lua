@@ -15,7 +15,7 @@ function TP.Manual.Pages()
     },
     {
       title = "First steps",
-      body = "1) Atlas - link alts and set your craft specialty.\n2) Need an alt invited to the guild? Atlas → Guild invite for alts (or /pact invite AltName) — anyone can Invite.\n3) Craft / Trade - post or claim jobs.\n4) Groups - LFM/LFG.\n5) Join Discord from Welcome.\n6) /pact verify → paste in #get-verified → Got role.",
+      body = "1) Atlas - link alts and set your craft specialty.\n2) Need an alt invited? On the alt, Discord: !pact invite AltName — guild mates Invite from Atlas or /ginvite.\n3) Craft / Trade - post or claim jobs.\n4) Groups - LFM/LFG.\n5) Join Discord from Welcome.\n6) /pact verify → paste in #get-verified → Got role.",
     },
     {
       title = "Groups",

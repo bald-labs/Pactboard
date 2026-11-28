@@ -1,8 +1,12 @@
---[[ Guild invite requests for alts (anyone can post or fulfill).
+--[[ Guild invite requests for alts (anyone can fulfill).
 
-  Your main is in the guild; the alt is not. Post the alt's name so any
-  member with invite rights can GuildInvite them. Not the same as Atlas
-  alt-linking (that requires the alt already in the guild).
+  Primary path: Discord — while on the alt (or phone), paste:
+    !pact invite CharacterName
+  in #get-verified (or inviteChannelId). The companion bot pings the guild;
+  online members Invite from Atlas or /ginvite.
+
+  Optional: from your main in-game, Atlas still accepts a request (mirrors to Discord).
+  Not the same as Atlas alt-linking (that needs the alt already in the guild).
 ]]
 
 Pactboard = Pactboard or {}
@@ -15,6 +19,39 @@ local function ensure()
   TP.EnsureDB()
   TP.db.altInvites = TP.db.altInvites or {}
   return TP.db.altInvites
+end
+
+--- Pull open requests written by the Discord companion into SavedVariables.
+function TP.AltInvite.IngestDiscord()
+  TP.EnsureDB()
+  local incoming = TP.db.discordAltInvites
+  if type(incoming) ~= "table" then
+    return 0
+  end
+  local n = 0
+  for id, row in pairs(incoming) do
+    if type(row) == "table" and (row.status or "open") == "open" and row.altName then
+      local existing = TP.AltInvite.Find(id)
+      if not existing then
+        TP.AltInvite.Upsert({
+          id = tostring(row.id or id),
+          status = "open",
+          requester = row.requester or "Discord",
+          altName = tostring(row.altName),
+          note = tostring(row.note or "via Discord"),
+          created = tonumber(row.created) or TP.Now(),
+          fromDiscord = true,
+        })
+        n = n + 1
+      elseif existing.status == "open" then
+        -- keep freshest note
+        if row.note and row.note ~= "" then
+          existing.note = tostring(row.note)
+        end
+      end
+    end
+  end
+  return n
 end
 
 local function samePlayer(a, b)
@@ -72,6 +109,7 @@ end
 
 function TP.AltInvite.List(opts)
   opts = opts or {}
+  TP.AltInvite.IngestDiscord()
   TP.AltInvite.Sweep()
   local out = {}
   for _, row in ipairs(ensure()) do
@@ -156,20 +194,35 @@ function TP.AltInvite.GuildInvite(name)
   return name
 end
 
+function TP.AltInvite.DiscordCommand(altName)
+  altName = cleanName(altName) or "YourAltName"
+  return "!pact invite " .. altName
+end
+
 function TP.AltInvite.Request(altName, note)
-  if not IsInGuild or not IsInGuild() then
-    TP.Print("Join the guild first, then request an invite for your alt.")
-    return nil
-  end
   altName = cleanName(altName)
   if not altName then
-    TP.Print("Usage: name of the alt to invite (must be online nearby / whisperable).")
+    TP.Print("Usage: /pact invite AltName — or from Discord: !pact invite AltName")
     return nil
   end
   local me = TP.PlayerKey()
   local meShort = TP.ShortName(me)
+  if not IsInGuild or not IsInGuild() then
+    -- On the alt / not in guild: point them at Discord (can't sync from here)
+    local cmd = TP.AltInvite.DiscordCommand(altName)
+    TP.Print("On your alt? Ask in Discord: |cffffff00" .. cmd .. "|r")
+    if TP.Util and TP.Util.PasteChat then
+      -- Paste into chat so they can copy to Discord clipboard manually if needed
+      TP.Print("Copy that line into Discord #get-verified (or your invite channel).")
+    end
+    if TP.UI and TP.UI.Toast then
+      TP.UI.Toast("Use Discord: !pact invite " .. altName, 4)
+    end
+    return nil
+  end
   if meShort and meShort:lower() == altName:lower() then
-    TP.Print("That's your current character — log the alt out here and request from your main.")
+    local cmd = TP.AltInvite.DiscordCommand(altName)
+    TP.Print("You're on that character. From Discord paste: |cffffff00" .. cmd .. "|r")
     return nil
   end
   -- Already in guild roster?
@@ -187,6 +240,9 @@ function TP.AltInvite.Request(altName, note)
       local existing = (row.altName or ""):lower()
       if existing == altName:lower() then
         TP.Print("You already have an open invite request for " .. altName)
+        if TP.Discord and TP.Discord.AltInvite then
+          TP.Discord.AltInvite(row)
+        end
         return row
       end
     end
@@ -200,9 +256,16 @@ function TP.AltInvite.Request(altName, note)
     created = TP.Now(),
   }
   table.insert(TP.db.altInvites, 1, entry)
-  TP.Print("Requested guild invite for |cffffd100" .. altName .. "|r — any member can Invite from Atlas.")
+  TP.Print(
+    "Requested guild invite for |cffffd100"
+      .. altName
+      .. "|r — posted to Discord; anyone can Invite on Atlas."
+  )
   if TP.UI and TP.UI.Toast then
-    TP.UI.Toast("Invite requested · " .. altName, 3.5)
+    TP.UI.Toast("Invite → Discord · " .. altName, 3.5)
+  end
+  if TP.Discord and TP.Discord.AltInvite then
+    TP.Discord.AltInvite(entry)
   end
   if TP.Settings and TP.Settings.Get("announceGuild") and TP.Roster and TP.Roster.Announce then
     TP.Roster.Announce(
@@ -229,6 +292,9 @@ function TP.AltInvite.Fulfill(id)
   row.status = "invited"
   row.invitedBy = me
   row.invitedAt = TP.Now()
+  if TP.db.discordAltInvites and TP.db.discordAltInvites[row.id] then
+    TP.db.discordAltInvites[row.id].status = "done"
+  end
   TP.Print(
     string.format(
       "Guild invite sent to |cffffd100%s|r (for %s).",

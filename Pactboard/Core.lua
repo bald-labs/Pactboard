@@ -2,7 +2,7 @@ Pactboard = Pactboard or {}
 local TP = Pactboard
 
 TP.ADDON_NAME = "Pactboard"
-TP.VERSION = "3.14.0"
+TP.VERSION = "3.15.0"
 
 BINDING_HEADER_PACTBOARD = "Pactboard"
 BINDING_NAME_PACTBOARD_TOGGLE = "Toggle Pactboard"
@@ -303,6 +303,7 @@ function TP.EnsureDB()
   db.discordLinked = db.discordLinked or {}
   db.pendingAlts = db.pendingAlts or {}
   db.altInvites = db.altInvites or {}
+  db.discordAltInvites = db.discordAltInvites or {}
   db.liveProfile = db.liveProfile or {}
   db.attentionDismissed = db.attentionDismissed or {}
   db.attentionDismissStack = db.attentionDismissStack or {}
@@ -402,6 +403,12 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     end
     if TP.Discord and TP.Discord.Init then
       TP.Discord.Init()
+    end
+    if TP.AltInvite and TP.AltInvite.IngestDiscord then
+      local n = TP.AltInvite.IngestDiscord()
+      if n and n > 0 then
+        TP.Print(string.format("%d Discord alt invite(s) — |cffffff00/pact atlas|r to Invite", n))
+      end
     end
     if TP.Welcome then
       TP.Welcome.MaybePrompt()

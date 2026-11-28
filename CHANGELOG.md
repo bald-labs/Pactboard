@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.15.0
+- Alt guild invites are **Discord-first**: `!pact invite AltName` in Discord (works while on the alt)
+- Companion bot pings the guild; optional `inviteChannelId` / `invitePingRoleId`; writes Atlas board when `wowDir` is set
+- In-game Atlas Request still works from main and mirrors to Discord
+
 ## 3.14.0
 - Atlas: **Guild invite for alts** — request an invite for an alt not yet in guild; any member can Invite (`/pact invite AltName`)
 - Open invite requests sync across the guild; Welcome/Atlas badges show the count

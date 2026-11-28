@@ -3,8 +3,9 @@
  * Pactboard Discord bridge companion
  *
  * 1) Polls Pactboard.lua SavedVariables and POSTs queue events to a webhook.
- * 2) Optional Discord bot mode: character verify (!pact CODE) assigns
- *    Mercenary Pact role and removes Pending Verify.
+ * 2) Optional Discord bot mode:
+ *    - character verify (!pact Name CODE) assigns Mercenary Pact role
+ *    - alt guild invite (!pact invite CharacterName) pings the guild
  *
  * Usage:
  *   cp config.example.json config.json
@@ -34,6 +35,10 @@ const DEFAULTS = {
   pendingRoleId: "",
   verifyPrefix: "!pact",
   verifySecret: "MercPactVerify",
+  // Optional: channel for !pact invite (defaults to verifyChannelId)
+  inviteChannelId: "",
+  // Optional Discord role id to ping on invite requests (e.g. officers)
+  invitePingRoleId: "",
 };
 
 function loadJson(file, fallback) {
@@ -112,6 +117,7 @@ function embedColor(kind) {
   if (kind === "digest") return 0x8b7355;
   if (kind === "guild") return 0x5865f2;
   if (kind === "verify") return 0x5865f2;
+  if (kind === "altinvite") return 0xe67e22;
   return 0xd4af37;
 }
 
@@ -303,23 +309,18 @@ function secretFingerprint(secret) {
   return String(h).padStart(6, "0");
 }
 
-/** Patch companionHeartbeat into Pactboard SavedVariables (visible after next login / when logged out). */
-function writeCompanionHeartbeat(luaPath, status) {
+function escLua(v) {
+  return String(v || "").replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+}
+
+/** Patch a top-level PactboardDB table block (heartbeat, discordAltInvites, …). */
+function patchDbBlock(luaPath, key, blockBody) {
   if (!luaPath || !fs.existsSync(luaPath)) return false;
   let lua = fs.readFileSync(luaPath, "utf8");
-  const esc = (v) => String(v || "").replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-  const block =
-    `["companionHeartbeat"] = {\n` +
-    `\t\t["at"] = ${Number(status.at) || Math.floor(Date.now() / 1000)},\n` +
-    `\t\t["bot"] = ${status.bot ? "true" : "false"},\n` +
-    `\t\t["ok"] = ${status.ok !== false ? "true" : "false"},\n` +
-    `\t\t["secretFp"] = "${esc(status.secretFp)}",\n` +
-    `\t\t["botName"] = "${esc(status.botName)}",\n` +
-    `\t\t["lastPoll"] = ${Number(status.lastPoll) || 0},\n` +
-    `\t\t["detail"] = "${esc(status.detail)}",\n` +
-    `\t}`;
-  if (/\["companionHeartbeat"\]\s*=\s*\{[\s\S]*?\n\t\}/.test(lua)) {
-    lua = lua.replace(/\["companionHeartbeat"\]\s*=\s*\{[\s\S]*?\n\t\}/, block);
+  const block = `["${key}"] = {\n${blockBody}\t}`;
+  const re = new RegExp(`\\["${key}"\\]\\s*=\\s*\\{[\\s\\S]*?\\n\\t\\}`);
+  if (re.test(lua)) {
+    lua = lua.replace(re, block);
   } else if (/PactboardDB\s*=\s*\{/.test(lua)) {
     lua = lua.replace(/PactboardDB\s*=\s*\{/, `PactboardDB = {\n\t${block},`);
   } else if (/HavenDB\s*=\s*\{/.test(lua)) {
@@ -329,6 +330,38 @@ function writeCompanionHeartbeat(luaPath, status) {
   }
   fs.writeFileSync(luaPath, lua);
   return true;
+}
+
+/** Patch companionHeartbeat into Pactboard SavedVariables (visible after next login / when logged out). */
+function writeCompanionHeartbeat(luaPath, status) {
+  const body =
+    `\t\t["at"] = ${Number(status.at) || Math.floor(Date.now() / 1000)},\n` +
+    `\t\t["bot"] = ${status.bot ? "true" : "false"},\n` +
+    `\t\t["ok"] = ${status.ok !== false ? "true" : "false"},\n` +
+    `\t\t["secretFp"] = "${escLua(status.secretFp)}",\n` +
+    `\t\t["botName"] = "${escLua(status.botName)}",\n` +
+    `\t\t["lastPoll"] = ${Number(status.lastPoll) || 0},\n` +
+    `\t\t["detail"] = "${escLua(status.detail)}",\n`;
+  return patchDbBlock(luaPath, "companionHeartbeat", body);
+}
+
+/** Open Discord alt-invite requests for the in-game Atlas board (needs wowDir). */
+function writeDiscordAltInvites(luaPath, invites) {
+  const lines = [];
+  for (const [id, row] of Object.entries(invites || {})) {
+    if (!row || row.status === "done") continue;
+    lines.push(
+      `\t\t["${escLua(id)}"] = {\n` +
+        `\t\t\t["id"] = "${escLua(id)}",\n` +
+        `\t\t\t["altName"] = "${escLua(row.altName)}",\n` +
+        `\t\t\t["requester"] = "${escLua(row.requester)}",\n` +
+        `\t\t\t["note"] = "${escLua(row.note)}",\n` +
+        `\t\t\t["status"] = "${escLua(row.status || "open")}",\n` +
+        `\t\t\t["created"] = ${Number(row.created) || Math.floor(Date.now() / 1000)},\n` +
+        `\t\t},\n`,
+    );
+  }
+  return patchDbBlock(luaPath, "discordAltInvites", lines.join(""));
 }
 
 function dayBucket(ts = Date.now()) {
@@ -353,6 +386,33 @@ function codeValid(cfg, shortName, code) {
 }
 
 async function postDiscord(webhookUrl, entry, username, dryRun) {
+  if (entry.kind === "altinvite") {
+    const payload = {
+      username: username || "Pactboard",
+      embeds: [
+        {
+          title: "Guild invite needed",
+          description: entry.content.slice(0, 4000),
+          color: embedColor("altinvite"),
+          timestamp: new Date().toISOString(),
+        },
+      ],
+    };
+    if (dryRun) {
+      console.log("[dry-run] altinvite", entry.id, entry.content.slice(0, 120));
+      return true;
+    }
+    const res = await fetch(webhookUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const text = await res.text();
+      throw new Error(`Discord ${res.status}: ${text.slice(0, 200)}`);
+    }
+    return true;
+  }
   if (entry.kind === "verify") {
     // Handled by bot path; still allow a soft channel notice via webhook if desired
     const parsed = parseVerifyContent(entry.content);
@@ -473,103 +533,209 @@ async function replyInChannel(cfg, channelId, messageId, content, dryRun) {
   });
 }
 
-async function pollVerifyChannel(cfg, state) {
-  if (!botConfigured(cfg)) return { matched: 0, emptyContent: 0 };
+function inviteChannelIds(cfg) {
+  const ids = [];
+  const invite = String(cfg.inviteChannelId || "").trim();
+  const verify = String(cfg.verifyChannelId || "").trim();
+  if (invite) ids.push(invite);
+  if (verify && verify !== invite) ids.push(verify);
+  else if (verify && !invite) ids.push(verify);
+  return ids;
+}
 
-  const messages = await discordApi(
-    cfg,
-    "GET",
-    `/channels/${cfg.verifyChannelId}/messages?limit=40`,
-  );
+async function handleInviteRequest(cfg, state, msg, channelId, altName) {
+  const who = msg.author?.username || "Discord";
+  const mention = msg.author?.id ? `<@${msg.author.id}>` : who;
+  const id = `ginv-d-${msg.id}`;
+  state.discordAltInvites = state.discordAltInvites || {};
+  state.discordAltInvites[id] = {
+    id,
+    altName,
+    requester: who,
+    note: `Discord · ${who}`,
+    status: "open",
+    created: Math.floor(Date.now() / 1000),
+    discordUserId: msg.author?.id || "",
+  };
+  // Drop invites older than 2 days from bridge state
+  for (const [k, row] of Object.entries(state.discordAltInvites)) {
+    if (Date.now() / 1000 - (row.created || 0) > 2 * 86400) {
+      delete state.discordAltInvites[k];
+    }
+  }
+
+  const ping = cfg.invitePingRoleId ? `<@&${cfg.invitePingRoleId}> ` : "";
+  const reply =
+    `${ping}**Guild invite needed** for **${altName}** (asked by ${mention}).\n` +
+    `Online with invite rights: in-game **Atlas → Invite**, or \`/ginvite ${altName}\`.\n` +
+    `Alt should be logged in and able to accept.`;
+
+  await replyInChannel(cfg, channelId, msg.id, reply, cfg.dryRun);
+
+  // Also shout into the invite/verify channel without reply threading when useful
+  if (!cfg.dryRun && cfg.webhookUrl) {
+    try {
+      await postDiscord(
+        cfg.webhookUrl,
+        {
+          id: `wh-${id}`,
+          kind: "altinvite",
+          content:
+            `**${altName}** needs a guild invite (Discord: ${who}).\n` +
+            `\`/ginvite ${altName}\` or Pactboard Atlas → Invite.`,
+        },
+        cfg.username,
+        cfg.dryRun,
+      );
+    } catch (err) {
+      console.warn("Invite webhook:", err.message || err);
+    }
+  }
+
+  const luaPath = findSavedVariablesLua(cfg);
+  if (luaPath) {
+    writeDiscordAltInvites(luaPath, state.discordAltInvites);
+  }
+  console.log(`Alt invite requested: ${altName} by ${who}`);
+  return true;
+}
+
+async function pollBotChannels(cfg, state) {
+  if (!botConfigured(cfg)) return { matched: 0, invites: 0, emptyContent: 0 };
+
   let matched = 0;
+  let invites = 0;
   let emptyContent = 0;
   let humans = 0;
   const prefix = (cfg.verifyPrefix || "!pact").toLowerCase();
   state.handledMessageIds = state.handledMessageIds || {};
 
-  for (const msg of messages || []) {
-    if (!msg?.id || state.handledMessageIds[msg.id]) continue;
-    if (msg.author?.bot) continue;
-    humans += 1;
-    const content = String(msg.content || "").trim();
-    if (!content) {
-      emptyContent += 1;
-      continue;
-    }
-    const lower = content.toLowerCase();
-    if (!lower.startsWith(prefix)) continue;
-
-    // !pact Name CODE          (preferred — Name may be Bald-Templar)
-    // !pact Bald Templar CODE  (spaced Forever names; last token is the code)
-    // !pact CODE               (legacy queue-based)
-    const rest = content.slice(prefix.length).trim();
-    const parts = rest.split(/\s+/).filter(Boolean);
-    let shortName = null;
-    let code = null;
-    if (parts.length >= 2) {
-      code = parts[parts.length - 1].toUpperCase();
-      shortName = normalizeVerifyName(parts.slice(0, -1).join(" "));
-    } else if (parts.length === 1) {
-      code = parts[0].toUpperCase();
-      const pending = state.pendingVerifies || {};
-      const row = pending[code];
-      if (row) shortName = normalizeVerifyName(row.short);
-    }
-
-    if (!code || !shortName) {
-      try {
-        await replyInChannel(
-          cfg,
-          cfg.verifyChannelId,
-          msg.id,
-          "Usage: `!pact CharacterName CODE` (copy from `/pact verify` in-game).",
-          cfg.dryRun,
-        );
-      } catch (err) {
-        console.error("Reply failed:", err.message || err);
-      }
-      state.handledMessageIds[msg.id] = Date.now();
-      continue;
-    }
-
-    if (!codeValid(cfg, shortName, code)) {
-      console.warn(`Bad code for ${shortName}: ${code} (check verifySecret matches Lead)`);
-      try {
-        await replyInChannel(
-          cfg,
-          cfg.verifyChannelId,
-          msg.id,
-          `Code for **${shortName}** is invalid or expired. Run \`/pact verify\` again in-game and paste the new line.`,
-          cfg.dryRun,
-        );
-      } catch (err) {
-        console.error("Reply failed:", err.message || err);
-      }
-      state.handledMessageIds[msg.id] = Date.now();
-      continue;
-    }
-
+  for (const channelId of inviteChannelIds(cfg)) {
+    let messages = [];
     try {
-      await applyRoles(cfg, msg.author.id, cfg.dryRun);
-      const reply = `Verified **${shortName}** ↔ <@${msg.author.id}>. Welcome to Mercenary Pact.\nIn game: \`/pact verified\` so officers can promote you to **Sworn Blade**.`;
-      await replyInChannel(cfg, cfg.verifyChannelId, msg.id, reply, cfg.dryRun);
-      state.handledMessageIds[msg.id] = Date.now();
-      if (state.pendingVerifies) delete state.pendingVerifies[code];
-      matched += 1;
-      console.log(`Verified ${shortName} → Discord ${msg.author.username} (${msg.author.id})`);
+      messages = await discordApi(cfg, "GET", `/channels/${channelId}/messages?limit=40`);
     } catch (err) {
-      console.error("Verify failed:", err.message || err);
-      try {
-        await replyInChannel(
-          cfg,
-          cfg.verifyChannelId,
-          msg.id,
-          "Could not assign roles. An officer must put the bot role **above** Mercenary Pact + Pending Verify, and give the bot **Manage Roles**.",
-          cfg.dryRun,
-        );
+      console.error(`Channel poll ${channelId}:`, err.message || err);
+      continue;
+    }
+
+    for (const msg of messages || []) {
+      if (!msg?.id || state.handledMessageIds[msg.id]) continue;
+      if (msg.author?.bot) continue;
+      humans += 1;
+      const content = String(msg.content || "").trim();
+      if (!content) {
+        emptyContent += 1;
+        continue;
+      }
+      const lower = content.toLowerCase();
+      if (!lower.startsWith(prefix)) continue;
+
+      // !pact invite Character Name
+      const rest = content.slice(prefix.length).trim();
+      const parts = rest.split(/\s+/).filter(Boolean);
+      if (parts.length >= 2 && parts[0].toLowerCase() === "invite") {
+        const altName = normalizeVerifyName(parts.slice(1).join(" "));
+        if (!altName) {
+          try {
+            await replyInChannel(
+              cfg,
+              channelId,
+              msg.id,
+              "Usage: `!pact invite CharacterName` (while on your alt / from Discord).",
+              cfg.dryRun,
+            );
+          } catch (err) {
+            console.error("Reply failed:", err.message || err);
+          }
+          state.handledMessageIds[msg.id] = Date.now();
+          continue;
+        }
+        try {
+          await handleInviteRequest(cfg, state, msg, channelId, altName);
+          state.handledMessageIds[msg.id] = Date.now();
+          invites += 1;
+        } catch (err) {
+          console.error("Invite request failed:", err.message || err);
+        }
+        continue;
+      }
+
+      // Only run verify matching in the verify channel (avoid treating invite channel as codes)
+      if (channelId !== String(cfg.verifyChannelId || "").trim()) {
+        continue;
+      }
+
+      // !pact Name CODE          (preferred — Name may be Bald-Templar)
+      // !pact Bald Templar CODE  (spaced Forever names; last token is the code)
+      // !pact CODE               (legacy queue-based)
+      let shortName = null;
+      let code = null;
+      if (parts.length >= 2) {
+        code = parts[parts.length - 1].toUpperCase();
+        shortName = normalizeVerifyName(parts.slice(0, -1).join(" "));
+      } else if (parts.length === 1) {
+        code = parts[0].toUpperCase();
+        const pending = state.pendingVerifies || {};
+        const row = pending[code];
+        if (row) shortName = normalizeVerifyName(row.short);
+      }
+
+      if (!code || !shortName) {
+        try {
+          await replyInChannel(
+            cfg,
+            channelId,
+            msg.id,
+            "Usage:\n`!pact CharacterName CODE` — Discord verify\n`!pact invite CharacterName` — need a guild invite for an alt",
+            cfg.dryRun,
+          );
+        } catch (err) {
+          console.error("Reply failed:", err.message || err);
+        }
         state.handledMessageIds[msg.id] = Date.now();
-      } catch (replyErr) {
-        console.error("Reply failed:", replyErr.message || replyErr);
+        continue;
+      }
+
+      if (!codeValid(cfg, shortName, code)) {
+        console.warn(`Bad code for ${shortName}: ${code} (check verifySecret matches Lead)`);
+        try {
+          await replyInChannel(
+            cfg,
+            channelId,
+            msg.id,
+            `Code for **${shortName}** is invalid or expired. Run \`/pact verify\` again in-game and paste the new line.`,
+            cfg.dryRun,
+          );
+        } catch (err) {
+          console.error("Reply failed:", err.message || err);
+        }
+        state.handledMessageIds[msg.id] = Date.now();
+        continue;
+      }
+
+      try {
+        await applyRoles(cfg, msg.author.id, cfg.dryRun);
+        const reply = `Verified **${shortName}** ↔ <@${msg.author.id}>. Welcome to Mercenary Pact.\nIn game: \`/pact verified\` so officers can promote you to **Sworn Blade**.`;
+        await replyInChannel(cfg, channelId, msg.id, reply, cfg.dryRun);
+        state.handledMessageIds[msg.id] = Date.now();
+        if (state.pendingVerifies) delete state.pendingVerifies[code];
+        matched += 1;
+        console.log(`Verified ${shortName} → Discord ${msg.author.username} (${msg.author.id})`);
+      } catch (err) {
+        console.error("Verify failed:", err.message || err);
+        try {
+          await replyInChannel(
+            cfg,
+            channelId,
+            msg.id,
+            "Could not assign roles. An officer must put the bot role **above** Mercenary Pact + Pending Verify, and give the bot **Manage Roles**.",
+            cfg.dryRun,
+          );
+          state.handledMessageIds[msg.id] = Date.now();
+        } catch (replyErr) {
+          console.error("Reply failed:", replyErr.message || replyErr);
+        }
       }
     }
   }
@@ -587,7 +753,7 @@ async function pollVerifyChannel(cfg, state) {
   for (const [id, at] of Object.entries(state.handledMessageIds)) {
     if (Date.now() - at > 7 * 86400000) delete state.handledMessageIds[id];
   }
-  return { matched, emptyContent, humans };
+  return { matched, invites, emptyContent, humans };
 }
 
 async function tick(cfg, state) {
@@ -647,11 +813,13 @@ async function tick(cfg, state) {
   }
 
   let verified = 0;
+  let inviteReqs = 0;
   let lastPoll = state._lastVerifyPollAt || 0;
   if (botConfigured(cfg)) {
     try {
-      const result = await pollVerifyChannel(cfg, state);
+      const result = await pollBotChannels(cfg, state);
       verified = result.matched || 0;
+      inviteReqs = result.invites || 0;
       lastPoll = Math.floor(Date.now() / 1000);
       state._lastVerifyPollAt = lastPoll;
       if (result.emptyContent > 0 && result.humans > 0 && result.emptyContent === result.humans) {
@@ -659,11 +827,11 @@ async function tick(cfg, state) {
         tickDetail = "Message Content Intent OFF (empty Discord content)";
       }
     } catch (err) {
-      console.error("Verify poll failed:", err.message || err);
+      console.error("Bot channel poll failed:", err.message || err);
       tickOk = false;
       tickDetail = String(err.message || err).slice(0, 80);
       if (String(err.message || "").includes("403") || String(err.message || "").includes("50001")) {
-        console.error("  Bot cannot see #get-verified — invite it and allow View Channel + Read Message History.");
+        console.error("  Bot cannot see the channel — invite it and allow View Channel + Read Message History.");
       }
     }
   }
@@ -678,10 +846,13 @@ async function tick(cfg, state) {
       lastPoll,
       detail: tickDetail,
     });
+    if (state.discordAltInvites) {
+      writeDiscordAltInvites(luaPath, state.discordAltInvites);
+    }
   }
 
   saveJson(STATE_PATH, state);
-  return { ok: true, luaPath, queued: queue.length, posted, verified };
+  return { ok: true, luaPath, queued: queue.length, posted, verified, invites: inviteReqs };
 }
 
 async function main() {
@@ -690,15 +861,21 @@ async function main() {
     process.exit(1);
   }
   const cfg = loadJson(CONFIG_PATH, DEFAULTS);
-  const state = loadJson(STATE_PATH, { sent: {}, pendingVerifies: {}, handledMessageIds: {} });
+  const state = loadJson(STATE_PATH, {
+    sent: {},
+    pendingVerifies: {},
+    handledMessageIds: {},
+    discordAltInvites: {},
+  });
   const once = process.argv.includes("--once");
   console.log("Pactboard Discord bridge" + (once ? " (once)" : " running"));
   console.log(`  poll ${cfg.pollMs}ms · dryRun=${!!cfg.dryRun}`);
   if (cfg.webhookUrl) console.log("  webhook: (from config.json)");
   else console.log("  webhook: (will use in-game /pact bridge <url> if set)");
   if (botConfigured(cfg)) {
-    console.log("  verify bot: ON · members paste !pact Name CODE (no wowDir required)");
+    console.log("  verify bot: ON · !pact Name CODE · !pact invite AltName");
     console.log(`  verifySecret: ${(cfg.verifySecret || "MercPactVerify").slice(0, 4)}…`);
+    if (cfg.inviteChannelId) console.log(`  invite channel: ${cfg.inviteChannelId}`);
     try {
       const me = await discordApi(cfg, "GET", "/users/@me");
       console.log(`  token OK · logged in as ${me.username}#${me.discriminator || "0"} (${me.id})`);
@@ -716,9 +893,9 @@ async function main() {
       const result = await tick(cfg, state);
       if (!result.ok) {
         console.warn(result.reason);
-      } else if (result.posted > 0 || result.verified > 0) {
+      } else if (result.posted > 0 || result.verified > 0 || result.invites > 0) {
         console.log(
-          `Posted ${result.posted} · verified ${result.verified} · queue ${result.queued} · ${result.luaPath}`,
+          `Posted ${result.posted} · verified ${result.verified} · invites ${result.invites || 0} · queue ${result.queued} · ${result.luaPath}`,
         );
       } else if (once) {
         console.log(`Nothing new · queue saw ${result.queued}`);

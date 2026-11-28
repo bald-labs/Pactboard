@@ -6,6 +6,9 @@ TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
+  ["3.15.0"] = {
+    "Alt invites via Discord: !pact invite AltName (works while on the alt); Atlas still one-click Invite",
+  },
   ["3.14.0"] = {
     "Atlas: request a guild invite for your alt — any member can click Invite (/pact invite Name)",
   },

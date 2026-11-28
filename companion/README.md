@@ -24,6 +24,8 @@ Every member with Pactboard can verify — **no `wowDir` required** for verify.
 | `botToken` | Bot token |
 | `guildId` | Server ID |
 | `verifyChannelId` | `#get-verified` channel ID |
+| `inviteChannelId` | Optional separate channel for `!pact invite` (defaults to verify channel) |
+| `invitePingRoleId` | Optional role to @ when someone needs a guild invite |
 | `memberRoleId` | Mercenary Pact role ID |
 | `pendingRoleId` | Pending Verify role ID |
 | `verifySecret` | Same string as in-game (**Lead → Discord verify secret**). Default `MercPactVerify` |
@@ -46,7 +48,26 @@ Members only need the addon. They never install the companion.
 
 ---
 
+## Alt guild invite (Discord-first)
+
+When you're **on the alt** (not in guild yet), you can't use Pactboard on your main. Ask from Discord:
+
+```
+!pact invite YourAltName
+```
+
+Paste that in `#get-verified` (or `inviteChannelId`). The bot replies and pings the guild. Online members with invite rights:
+
+- In-game **Atlas → Invite**, or
+- `/ginvite YourAltName`
+
+With `wowDir` set, the companion also writes the request into SavedVariables so Atlas shows it after `/reload` / login.
+
+Optional: from your **main** in-game, Atlas still has a Request form (queues Discord + guild chat).
+
+---
+
 ## Optional: craft/trade webhook
 
 `webhookUrl` + `wowDir` are only for posting craft/trade/guild lines from SavedVariables.  
-Verify does **not** need them.
+Verify / `!pact invite` do **not** need them (invite board sync is nicer with `wowDir`).
