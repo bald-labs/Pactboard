@@ -365,19 +365,22 @@ function TP.Members.RefreshFromRoster()
     end
     return
   end
+  -- Fallback only — prefer Roster.Members() above so parsing stays in one place.
   local n = GetNumGuildMembers and GetNumGuildMembers() or 0
   for i = 1, n do
     local name, rankName, rankIndex, level, classDisplay, zone, _, _, a9, a10, classFile =
       GetGuildRosterInfo(i)
     if name and name ~= "" then
-      local online = (a9 == true or a9 == 1)
-      if type(a10) == "boolean" and type(a9) == "number" and a9 >= 0 and a9 <= 3 then
+      local online = nil
+      if type(a9) == "boolean" then
+        online = a9
+      elseif type(a10) == "boolean" then
         online = a10
+      else
+        online = (a9 == 1 or a9 == "1")
       end
       local z = tostring(zone or ""):lower()
-      if z ~= "" and z ~= "offline" and not z:find("offline", 1, true) then
-        online = true
-      elseif z == "offline" or z == "<offline>" then
+      if z == "offline" or z == "<offline>" then
         online = false
       end
       local key = TP.NormalizeKey(name)
@@ -394,7 +397,7 @@ function TP.Members.RefreshFromRoster()
         level = level,
         rankName = rankName,
         rankIndex = rankIndex,
-        online = online,
+        online = online and true or false,
         offlineSec = offlineSec,
         class = classFile or classDisplay,
         zone = zone,

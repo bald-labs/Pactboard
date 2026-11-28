@@ -2,7 +2,7 @@ Pactboard = Pactboard or {}
 local TP = Pactboard
 
 TP.ADDON_NAME = "Pactboard"
-TP.VERSION = "3.8.5"
+TP.VERSION = "3.9.0"
 
 BINDING_HEADER_PACTBOARD = "Pactboard"
 BINDING_NAME_PACTBOARD_TOGGLE = "Toggle Pactboard"
@@ -219,6 +219,7 @@ function TP.EnsureDB()
   db.members = db.members or {}
   db.crafts = db.crafts or {}
   db.trades = db.trades or {}
+  db.groups = db.groups or {}
   db.contribution = db.contribution or {}
   db.rankMeta = db.rankMeta or {}
   db.discordLinked = db.discordLinked or {}
@@ -383,7 +384,7 @@ local function handleSlash(msg)
     TP.UI.Toggle()
     return
   end
-  if cmd == "atlas" or cmd == "craft" or cmd == "trade" or cmd == "welcome" or cmd == "week" or cmd == "lead" or cmd == "settings" then
+  if cmd == "atlas" or cmd == "craft" or cmd == "trade" or cmd == "groups" or cmd == "welcome" or cmd == "week" or cmd == "lead" or cmd == "settings" then
     TP.UI.ShowTab(cmd)
     return
   end
@@ -544,6 +545,12 @@ local function handleSlash(msg)
     TP.OpenDiscord()
     return
   end
+  if cmd == "groups" or cmd == "group" or cmd == "lfg" or cmd == "lfm" then
+    if TP.UI and TP.UI.ShowTab then
+      TP.UI.ShowTab("groups")
+    end
+    return
+  end
   if cmd == "options" or cmd == "config" then
     TP.UI.ShowTab("settings")
     return
@@ -699,13 +706,13 @@ local function handleSlash(msg)
     return
   end
   if cmd == "help" then
-    TP.Print("/pact · /pact welcome|atlas|craft|trade|week|settings|lead|discord")
-    TP.Print("/pact who Name · /pact find Specialty · /pact bonus Name 5 · /pact promote Name")
+    TP.Print("/pact · /pact welcome|atlas|craft|trade|groups|week|settings|lead|discord")
+    TP.Print("/pact groups · /pact lfg · /pact who Name · /pact find Specialty")
     TP.Print("/pact verify · /pact verified · /pact sworn Name · /pact verify Main Alt")
-    TP.Print("/pact unlink Main Alt · /pact tenure Name [daysAgo]")
+    TP.Print("/pact unlink Main Alt · /pact tenure Name [daysAgo] · /pact bonus Name 5")
     TP.Print("/pact export [n|copy] · /pact copy · /pact digest · /pact bump · /pact sync · /pact purge")
     TP.Print("/pact bridge [test|webhook-url] · /pact flush - Discord companion")
-    TP.Print("/pact ready · /pact manual · /pact version · keys 1-7 switch tabs")
+    TP.Print("/pact ready · /pact manual · /pact version · keys 1-8 switch tabs")
     return
   end
   TP.Print("Unknown. Try /pact help")

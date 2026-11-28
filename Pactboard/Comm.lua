@@ -305,6 +305,51 @@ function TP.Comm.BroadcastTradeDel(id)
   send("TRADEDEL;" .. tostring(id))
 end
 
+local function sendGroup(entry)
+  if not entry then
+    return send("REFRESH;group")
+  end
+  -- GROUP;id;status;mode;kind;poster;created;activity;role;need;note
+  local fmt = "GROUP;%s;%s;%s;%s;%s;%d;%s;%s;%s;%s"
+  local msg = string.format(
+    fmt,
+    entry.id,
+    entry.status or "open",
+    entry.mode or "lfm",
+    entry.kind or "dungeon",
+    entry.poster or "",
+    entry.created or TP.Now(),
+    enc(entry.activity),
+    enc(entry.role or "Any"),
+    enc(entry.need or ""),
+    enc(entry.note or "")
+  )
+  if #msg > MAX_LEN then
+    msg = string.format(
+      fmt,
+      entry.id,
+      entry.status or "open",
+      entry.mode or "lfm",
+      entry.kind or "dungeon",
+      entry.poster or "",
+      entry.created or TP.Now(),
+      enc(tostring(entry.activity or ""):sub(1, 40)),
+      enc(entry.role or "Any"),
+      enc(tostring(entry.need or ""):sub(1, 20)),
+      enc(tostring(entry.note or ""):sub(1, 30))
+    )
+  end
+  return send(msg)
+end
+
+function TP.Comm.BroadcastGroup(entry)
+  sendGroup(entry)
+end
+
+function TP.Comm.BroadcastGroupDel(id)
+  send("GROUPDEL;" .. tostring(id))
+end
+
 function TP.Comm.BroadcastProfileField(key, value)
   local live = TP.Profile and TP.Profile.Live() or {}
   send(string.format("PROF;%s;%d;%s", key, live._updated or TP.Now(), enc(value)))
@@ -503,7 +548,12 @@ local function replyToSyncReq()
       table.insert(pushList, { kind = "trade", row = t })
     end
   end
-  local maxPush = 12
+  for _, g in ipairs(TP.db.groups or {}) do
+    if g.status == "open" then
+      table.insert(pushList, { kind = "group", row = g })
+    end
+  end
+  local maxPush = 16
   for idx, item in ipairs(pushList) do
     if idx > maxPush then
       break
@@ -513,8 +563,10 @@ local function replyToSyncReq()
     TP.After(delay, function()
       if kind == "craft" then
         TP.Comm.BroadcastCraft(row)
-      else
+      elseif kind == "trade" then
         TP.Comm.BroadcastTrade(row)
+      else
+        TP.Comm.BroadcastGroup(row)
       end
     end)
   end
@@ -597,6 +649,40 @@ function TP.Comm.OnAddonMessage(prefix, message, channel, sender)
     for idx, row in ipairs(TP.db.trades) do
       if row.id == a then
         table.remove(TP.db.trades, idx)
+        break
+      end
+    end
+    if TP.UI then
+      TP.UI.Refresh()
+    end
+  elseif kind == "GROUP" and a and b then
+    -- id;status;mode;kind;poster;created;activity;role;need;note
+    local entry = {
+      id = a,
+      status = b,
+      mode = c or "lfm",
+      kind = d or "dungeon",
+      poster = e or "",
+      created = tonumber(f) or TP.Now(),
+      activity = g or "?",
+      role = h or "Any",
+      need = i or "",
+      note = j or "",
+    }
+    if TP.Groups and TP.Groups.Upsert then
+      TP.Groups.Upsert(entry)
+    else
+      TP.db.groups = TP.db.groups or {}
+      upsertById(TP.db.groups, entry)
+    end
+    if TP.UI then
+      TP.UI.Refresh()
+    end
+  elseif kind == "GROUPDEL" and a then
+    TP.db.groups = TP.db.groups or {}
+    for idx, row in ipairs(TP.db.groups) do
+      if row.id == a then
+        table.remove(TP.db.groups, idx)
         break
       end
     end

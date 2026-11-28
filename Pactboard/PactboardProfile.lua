@@ -112,7 +112,7 @@ PactboardProfile = {
     },
     {
       title = "Boards",
-      body = "Craft tab for enchants/crafts. Trade tab for BoEs and mats. Atlas to link alts and set specialty.",
+      body = "Craft for enchants/crafts. Trade for BoEs and mats. Groups for dungeons, quests, and open world. Atlas for alts and specialty.",
     },
     {
       title = "Alts",

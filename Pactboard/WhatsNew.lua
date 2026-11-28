@@ -6,6 +6,10 @@ TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
+  ["3.9.0"] = {
+    "Groups tab: LFM/LFG for dungeons, quests, and open world (/pact groups)",
+    "Fix: online status no longer treats last zone as proof everyone is online",
+  },
   ["3.8.5"] = {
     "Atlas roster cards cleaned up - YOU/ON/OFF badges, zone when online",
     "Compact cards default on · clearer Craft/Trade empty boards · Atlas Refresh",

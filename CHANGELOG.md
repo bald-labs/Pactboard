@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.9.0
+- Fix: everyone showing online — last zone is not proof of presence (Classic/Forever)
+- **Groups** tab: LFM/LFG for dungeons, quests, and open-world content
+- Whisper / Invite from listings; guild + Discord mirror; `/pact groups` / `/pact lfg`
+
 ## 3.8.5
 - Atlas cards cleaned up (YOU/ON/OFF badges, zone, less clutter)
 - Compact cards on by default; Craft/Trade Post sections + clearer empty states

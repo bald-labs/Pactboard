@@ -6,12 +6,13 @@ Pactboard = Pactboard or {}
 local TP = Pactboard
 TP.UI = {}
 
-local TAB_ORDER = { "welcome", "atlas", "craft", "trade", "week", "settings", "lead" }
+local TAB_ORDER = { "welcome", "atlas", "craft", "trade", "groups", "week", "settings", "lead" }
 local TAB_LABELS = {
   welcome = "Welcome",
   atlas = "Atlas",
   craft = "Craft",
   trade = "Trade",
+  groups = "Groups",
   week = "Week",
   settings = "Settings",
   lead = "Lead",
@@ -38,6 +39,8 @@ local filters = {
   atlasQuery = "",
   atlasTag = "all",
   atlasOnline = "all",
+  groupsKind = "all",
+  groupsMode = "all",
 }
 local itemLinkTarget -- edit box waiting for shift-click item
 local toastFrame
@@ -991,6 +994,11 @@ local function refreshTabs()
       label = string.format("Craft (%d)", g.openC)
     elseif id == "trade" and g.openT > 0 then
       label = string.format("Trade (%d)", g.openT)
+    elseif id == "groups" then
+      local gn = TP.Groups and TP.Groups.OpenCount and TP.Groups.OpenCount() or 0
+      if gn > 0 then
+        label = string.format("Groups (%d)", gn)
+      end
     elseif id == "atlas" then
       local pending = #(TP.Atlas and TP.Atlas.PendingForMe and TP.Atlas.PendingForMe() or {})
       if pending > 0 then
@@ -1473,6 +1481,7 @@ local function renderSettings()
     discToggle("mirrorGuild", "Mirror guild chat: ON", "Mirror guild chat: OFF")
     discToggle("mirrorCraft", "Mirror crafts: ON", "Mirror crafts: OFF")
     discToggle("mirrorTrade", "Mirror trades: ON", "Mirror trades: OFF")
+    discToggle("mirrorGroups", "Mirror groups: ON", "Mirror groups: OFF")
     if TP.CanManagePact and TP.CanManagePact() then
       addText("Webhook URL - Discord -> Integrations -> Webhooks -> Copy URL", "GameFontDisableSmall", MUTED)
       addText("Looks like https://discord.com/api/webhooks/ID/TOKEN (not a channel link).", "GameFontDisableSmall", MUTED)
@@ -1540,6 +1549,7 @@ local function renderSettings()
     atlas = "Atlas",
     craft = "Craft",
     trade = "Trade",
+    groups = "Groups",
     week = "Week",
     settings = "Settings",
   }
@@ -1550,7 +1560,7 @@ local function renderSettings()
   defPick:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
   defPick:SetScript("OnClick", function(self)
     local opts = {}
-    for _, id in ipairs({ "welcome", "atlas", "craft", "trade", "week", "settings" }) do
+    for _, id in ipairs({ "welcome", "atlas", "craft", "trade", "groups", "week", "settings" }) do
       table.insert(opts, { label = tabNames[id], value = id })
     end
     openPicker(self, "Default tab", opts, function(value, label)
@@ -1604,7 +1614,7 @@ local function renderSettings()
   addSection("About")
   addCard({
     title = "Pactboard v" .. tostring(TP.VERSION or "?"),
-    body = "WoW Forever · Interface 16001\n/pact manual · /pact help · keys 1-7",
+    body = "WoW Forever · Interface 16001\n/pact manual · /pact help · keys 1-8",
     badge = "LIVE",
     badgeColor = GOOD,
     btn = "Manual",
@@ -2561,6 +2571,275 @@ local function renderTrade()
 end
 
 
+local function renderGroups()
+  reset()
+  addText("Groups", "GameFontNormalLarge", GOLD)
+  addText("Dungeons · quests · open world — LFM / LFG for the guild", "GameFontHighlight", CREAM)
+  addRule()
+
+  -- Post form picks
+  local kindPick = getPick("grpKind", 100, "Dungeon")
+  local curKind = picks.grpKind and picks.grpKind.value or "dungeon"
+  setPick(
+    "grpKind",
+    curKind,
+    curKind == "quest" and "Quest" or (curKind == "open" and "Open" or "Dungeon")
+  )
+  kindPick:ClearAllPoints()
+  kindPick:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
+  kindPick:SetScript("OnClick", function(self)
+    openPicker(self, "Kind", {
+      { label = "Dungeon", value = "dungeon" },
+      { label = "Quest", value = "quest" },
+      { label = "Open world", value = "open" },
+    }, function(value, label)
+      setPick("grpKind", value, label)
+      setPick("grpActivity", nil, "Pick activity...")
+      TP.UI.Refresh()
+    end)
+  end)
+  kindPick:Show()
+
+  local modePick = getPick("grpMode", 80, "LFM")
+  local curMode = picks.grpMode and picks.grpMode.value or "lfm"
+  setPick("grpMode", curMode, curMode == "lfg" and "LFG" or "LFM")
+  modePick:ClearAllPoints()
+  modePick:SetPoint("LEFT", kindPick, "RIGHT", 8, 0)
+  modePick:SetScript("OnClick", function(self)
+    openPicker(self, "Mode", {
+      { label = "LFM - looking for more", value = "lfm" },
+      { label = "LFG - looking for group", value = "lfg" },
+    }, function(value, label)
+      setPick("grpMode", value, value == "lfg" and "LFG" or "LFM")
+      TP.UI.Refresh()
+    end)
+  end)
+  modePick:Show()
+  bump(30)
+
+  addText("Activity", "GameFontDisableSmall", MUTED)
+  local actPick = getPick("grpActivity", 220, "Pick activity...")
+  if not actPick.value then
+    setPick("grpActivity", nil, "Pick activity...")
+  end
+  actPick:ClearAllPoints()
+  actPick:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
+  actPick:SetScript("OnClick", function(self)
+    local opts = {}
+    for _, name in ipairs(TP.Groups.ActivityOptions(curKind) or {}) do
+      table.insert(opts, { label = name, value = name })
+    end
+    table.insert(opts, { label = "Other...", value = "__other__" })
+    openPicker(self, "Activity", opts, function(value, label)
+      if value == "__other__" then
+        setPick("grpActivity", "__other__", "Other...")
+        local other = getEdit("grpOther", 220)
+        other:ClearAllPoints()
+        other:SetPoint("TOPLEFT", actPick, "BOTTOMLEFT", 0, -6)
+        other:Show()
+        other.edit:SetText("")
+        other.edit:SetFocus()
+      else
+        setPick("grpActivity", value, label)
+        if editBoxes.grpOther then
+          editBoxes.grpOther:Hide()
+        end
+      end
+      TP.UI.Refresh()
+    end)
+  end)
+  actPick:Show()
+  if picks.grpActivity and picks.grpActivity.value == "__other__" then
+    local other = getEdit("grpOther", 220)
+    other:ClearAllPoints()
+    other:SetPoint("TOPLEFT", actPick, "BOTTOMLEFT", 0, -6)
+    other:Show()
+    bump(34)
+  end
+  bump(30)
+
+  local rolePick = getPick("grpRole", 90, "Any")
+  local curRole = picks.grpRole and picks.grpRole.value or "Any"
+  setPick("grpRole", curRole, curRole)
+  rolePick:ClearAllPoints()
+  rolePick:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
+  rolePick:SetScript("OnClick", function(self)
+    openPicker(self, curMode == "lfg" and "I am" or "Need mostly", {
+      { label = "Tank", value = "Tank" },
+      { label = "Heal", value = "Heal" },
+      { label = "DPS", value = "DPS" },
+      { label = "Any", value = "Any" },
+    }, function(value, label)
+      setPick("grpRole", value, label)
+    end)
+  end)
+  rolePick:Show()
+
+  local needEdit = getEdit("grpNeed", 160)
+  needEdit:ClearAllPoints()
+  needEdit:SetPoint("LEFT", rolePick, "RIGHT", 8, 0)
+  needEdit:Show()
+  if needEdit.edit:GetText() == "" and curMode == "lfm" then
+    needEdit.edit:SetText(curRole ~= "Any" and curRole or "Tank/Heal")
+  end
+  addText(
+    curMode == "lfg" and "Your role" or "Need (e.g. Tank/Heal) — role picker is a quick fill",
+    "GameFontDisableSmall",
+    MUTED
+  )
+  bump(4)
+
+  local post = btn("grpPost", "Post listing", 120)
+  post:ClearAllPoints()
+  post:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
+  post:SetScript("OnClick", function()
+    local activity = picks.grpActivity and picks.grpActivity.value
+    if activity == "__other__" then
+      activity = editBoxes.grpOther and editBoxes.grpOther.edit:GetText() or ""
+    end
+    local need = ""
+    if curMode == "lfm" then
+      need = needEdit.edit:GetText() or ""
+      if need == "" then
+        need = curRole ~= "Any" and curRole or ""
+      end
+    end
+    local note = editBoxes.grpNote and editBoxes.grpNote.edit:GetText() or ""
+    TP.Groups.Post({
+      kind = curKind,
+      mode = curMode,
+      activity = activity,
+      role = curRole,
+      need = need,
+      note = note,
+    })
+    setPick("grpActivity", nil, "Pick activity...")
+    if editBoxes.grpOther then
+      editBoxes.grpOther:Hide()
+    end
+    if editBoxes.grpNote then
+      editBoxes.grpNote.edit:SetText("")
+    end
+  end)
+  post:Show()
+  bump(30)
+
+  addText("Note (optional)", "GameFontDisableSmall", MUTED)
+  local grpNote = getEdit("grpNote", 360)
+  grpNote:ClearAllPoints()
+  grpNote:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
+  grpNote:Show()
+  bump(30)
+  addText("Listings auto-close after 2 hours. One open post per character.", "GameFontDisableSmall", MUTED)
+
+  addSection("Board")
+  -- Kind / mode filters
+  local kx = CONTENT_X
+  local ky = y()
+  for _, item in ipairs({
+    { "all", "All" },
+    { "dungeon", "Dungeon" },
+    { "quest", "Quest" },
+    { "open", "Open" },
+  }) do
+    local id, label = item[1], item[2]
+    local active = (filters.groupsKind or "all") == id
+    local b = btn("gfilt_k_" .. id, active and ("> " .. label) or label, 72)
+    b:ClearAllPoints()
+    b:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", kx, ky)
+    b:SetScript("OnClick", function()
+      filters.groupsKind = id
+      TP.UI.Refresh()
+    end)
+    b:Show()
+    kx = kx + 76
+  end
+  bump(28)
+  kx = CONTENT_X
+  ky = y()
+  for _, item in ipairs({
+    { "all", "All modes" },
+    { "lfm", "LFM" },
+    { "lfg", "LFG" },
+  }) do
+    local id, label = item[1], item[2]
+    local active = (filters.groupsMode or "all") == id
+    local b = btn("gfilt_m_" .. id, active and ("> " .. label) or label, 80)
+    b:ClearAllPoints()
+    b:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", kx, ky)
+    b:SetScript("OnClick", function()
+      filters.groupsMode = id
+      TP.UI.Refresh()
+    end)
+    b:Show()
+    kx = kx + 84
+  end
+  bump(30)
+
+  local me = TP.PlayerKey()
+  local list = TP.Groups.List({
+    openOnly = true,
+    kind = filters.groupsKind or "all",
+    mode = filters.groupsMode or "all",
+  })
+  local onlineMap = (TP.Roster and TP.Roster.OnlineMap and TP.Roster.OnlineMap()) or {}
+  if #list == 0 then
+    addCard({
+      title = "No open groups",
+      body = "Post a dungeon, quest, or open-world listing above.",
+      badge = "QUIET",
+      badgeColor = MUTED,
+    })
+  else
+    for _, g in ipairs(list) do
+      local isMine = me and g.poster == me
+      local isOn = TP.Roster and TP.Roster.MapOnline and TP.Roster.MapOnline(onlineMap, g.poster)
+      local who = (TP.Roster and TP.Roster.Colored and TP.Roster.Colored(g.poster)) or TP.ShortName(g.poster)
+      local ago = TP.Util and TP.Util.RelativeTime(g.created) or ""
+      local body = who
+        .. (isOn and " (on)" or "")
+        .. "\n"
+        .. (g.mode == "lfg" and ("As " .. (g.role or "Any")) or (g.need ~= "" and ("Need " .. g.need) or (g.role or "")))
+      if g.note and g.note ~= "" then
+        body = body .. "\n" .. g.note
+      end
+      local cardOpts = {
+        title = string.format(
+          "%s · %s · %s",
+          TP.Groups.ModeLabel(g.mode),
+          TP.Groups.KindLabel(g.kind),
+          g.activity or "?"
+        ),
+        body = body,
+        meta = ago ~= "" and ago or nil,
+        badge = isMine and "YOU" or (isOn and "ON" or "OFF"),
+        badgeColor = isMine and GOLD or (isOn and GOOD or MUTED),
+        tipTitle = g.activity,
+        tipBody = TP.Groups.Summary(g) .. (g.note ~= "" and ("\n" .. g.note) or ""),
+      }
+      if isMine then
+        cardOpts.btn = "Close"
+        cardOpts.onClick = function()
+          TP.Groups.Close(g.id, "closed")
+        end
+      else
+        cardOpts.btn = "Whisper"
+        cardOpts.onClick = function()
+          TP.Groups.Whisper(g.id)
+        end
+        if g.mode == "lfg" then
+          cardOpts.btn2 = "Invite"
+          cardOpts.onClick2 = function()
+            TP.Groups.Invite(g.id)
+          end
+        end
+      end
+      addCard(cardOpts)
+    end
+  end
+  finish()
+end
+
 local function renderWeek()
   reset()
   if TP.Roster and TP.Roster.Request then
@@ -3394,6 +3673,7 @@ local renderers = {
   atlas = renderAtlas,
   craft = renderCraft,
   trade = renderTrade,
+  groups = renderGroups,
   week = renderWeek,
   settings = renderSettings,
   lead = renderLead,
@@ -3563,7 +3843,7 @@ function TP.UI.Init()
   end
   local ok, err = pcall(function()
     frame = CreateFrame("Frame", "PactboardFrame", UIParent, "BackdropTemplate")
-    frame:SetSize(680, 600)
+    frame:SetSize(740, 620)
     frame:SetPoint("CENTER")
     frame:SetMovable(true)
     frame:EnableMouse(true)
@@ -3594,9 +3874,10 @@ function TP.UI.Init()
         ["2"] = "atlas",
         ["3"] = "craft",
         ["4"] = "trade",
-        ["5"] = "week",
-        ["6"] = "settings",
-        ["7"] = "lead",
+        ["5"] = "groups",
+        ["6"] = "week",
+        ["7"] = "settings",
+        ["8"] = "lead",
       }
       local tab = map[key]
       if tab then
@@ -3671,10 +3952,13 @@ function TP.UI.Init()
     rule:SetPoint("TOPRIGHT", -12, -50)
 
     tabButtons = {}
-    local x = 10
+    local x = 8
     for _, id in ipairs(TAB_ORDER) do
       local b = makeBtn(frame)
-      local tw = (id == "settings" or id == "welcome") and 78 or 70
+      local tw = (id == "settings" or id == "welcome") and 72 or 64
+      if id == "groups" then
+        tw = 68
+      end
       b:SetSize(tw, 24)
       b:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -56)
       b:SetText(TAB_LABELS[id])
@@ -3717,7 +4001,7 @@ function TP.UI.Init()
     end
 
     scrollChild = CreateFrame("Frame", nil, scroll)
-    scrollChild:SetSize(600, 1400)
+    scrollChild:SetSize(660, 1600)
     scroll:SetScrollChild(scrollChild)
 
     paintHeader()

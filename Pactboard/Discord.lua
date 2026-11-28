@@ -34,6 +34,9 @@ local function cfg()
   if d.mirrorTrade == nil then
     d.mirrorTrade = true
   end
+  if d.mirrorGroups == nil then
+    d.mirrorGroups = true
+  end
   if d.mirrorDigest == nil then
     d.mirrorDigest = true
   end
@@ -127,6 +130,27 @@ function TP.Discord.Craft(entry)
     fields = {
       { name = "Requester", value = who, inline = true },
       { name = "Status", value = entry.status or "open", inline = true },
+    },
+  })
+end
+
+function TP.Discord.Group(entry)
+  local d = cfg()
+  if not d.mirrorGroups or not entry or entry.status ~= "open" then
+    return
+  end
+  local who = TP.ShortName(entry.poster)
+  local summary = (TP.Groups and TP.Groups.Summary and TP.Groups.Summary(entry))
+    or tostring(entry.activity or "?")
+  local note = entry.note and entry.note ~= "" and ("\nNote: " .. TP.Discord.Strip(entry.note)) or ""
+  local line = string.format("**Group** - %s from **%s**%s\n`/pact groups`", summary, who, note)
+  enqueue("group", line, {
+    title = "Group listing",
+    description = summary .. note,
+    color = 0x55a0d4,
+    fields = {
+      { name = "Poster", value = who, inline = true },
+      { name = "Mode", value = tostring(entry.mode or "lfm"):upper(), inline = true },
     },
   })
 end

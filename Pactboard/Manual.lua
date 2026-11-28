@@ -9,13 +9,17 @@ function TP.Manual.Pages()
   local pages = {
     {
       title = "Open Pactboard",
-      body = "Type /pact. Tabs: Welcome · Atlas · Craft · Trade · Week · Settings"
+      body = "Type /pact. Tabs: Welcome · Atlas · Craft · Trade · Groups · Week · Settings"
         .. (officer and " · Lead" or "")
-        .. ". Keys 1-7 switch tabs while the window is open.",
+        .. ". Keys 1-8 switch tabs while the window is open.",
     },
     {
       title = "First steps",
-      body = "1) Atlas - link alts and set your craft specialty.\n2) Craft / Trade - post or claim jobs.\n3) Join Discord from Welcome.\n4) /pact verify -> paste !pact Name CODE in #get-verified.\n5) /pact verified when you get the Mercenary Pact role.\n6) Officers promote you to Sworn Blade.",
+      body = "1) Atlas - link alts and set your craft specialty.\n2) Craft / Trade - post or claim jobs.\n3) Groups - LFM/LFG for dungeons, quests, open world.\n4) Join Discord from Welcome.\n5) /pact verify -> paste !pact Name CODE in #get-verified.\n6) /pact verified when you get the Mercenary Pact role.",
+    },
+    {
+      title = "Groups",
+      body = "Groups tab (or /pact groups / /pact lfg): post LFM or LFG for dungeons, quests, or open content. Whisper or Invite from the board. Listings auto-close after 2 hours.",
     },
     {
       title = "Ranks",

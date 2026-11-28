@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: |cffffd100Pactboard|r
-## Notes: Mercenary Pact guild desk for WoW Forever — alts, crafts, trades, ranks. Type /pact
+## Notes: Mercenary Pact guild desk for WoW Forever — alts, crafts, trades, groups, ranks. Type /pact
 ## Author: Mercenary Pact
-## Version: 3.8.5
+## Version: 3.9.0
 ## SavedVariables: PactboardDB
 ## DefaultState: enabled
 ## Category: Guild
@@ -32,6 +32,7 @@ Atlas.lua
 Ranks.lua
 Craft.lua
 Trade.lua
+Groups.lua
 Welcome.lua
 Manual.lua
 Week.lua

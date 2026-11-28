@@ -74,22 +74,15 @@ local function coerceOnlineFlag(v)
   return nil
 end
 
-local function zoneImpliesOnline(zone)
-  zone = tostring(zone or ""):gsub("^%s+", ""):gsub("%s+$", "")
-  if zone == "" then
-    return nil
-  end
-  local z = zone:lower()
-  -- Classic / Forever show literal Offline (or <Offline>) in the zone column.
-  if z == "offline" or z == "<offline>" or z:find("offline", 1, true) then
-    return false
-  end
-  return true
+--- Classic/Forever keep last zone even when offline. Never treat a real zone
+--- name as proof of being online — only an explicit Offline string is useful.
+local function zoneSaysOffline(zone)
+  local z = tostring(zone or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
+  return z == "offline" or z == "<offline>"
 end
 
 --- Forever/Classic return layouts vary. Classic:
 --- name, rankName, rankIndex, level, classDisplay, zone, note, officerNote, isOnline, status, classFileName
---- Some Forever builds swap status/isOnline or leave isOnline wrong while zone is correct.
 local function parseRosterRow(i)
   local a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14 =
     GetGuildRosterInfo(i)
@@ -108,48 +101,40 @@ local function parseRosterRow(i)
   end
 
   local online = nil
-  -- Prefer an explicit boolean anywhere in the common slots.
-  for _, slot in ipairs({ a9, a10, a14 }) do
-    if type(slot) == "boolean" then
-      online = slot
-      break
+  -- Prefer an explicit boolean in the isOnline slot (9). Do not scan a14
+  -- (isMobile) first — a false there is not the same as roster offline.
+  if type(a9) == "boolean" then
+    online = a9
+  elseif type(a10) == "boolean" and type(a9) == "number" and a9 >= 0 and a9 <= 3 then
+    -- status in 9, isOnline in 10
+    online = a10
+  elseif type(a10) == "boolean" then
+    online = a10
+  else
+    online = coerceOnlineFlag(a9)
+    if online == nil then
+      online = coerceOnlineFlag(a10)
     end
   end
-  -- Forever sometimes puts status (0-3) in slot 9 and isOnline in slot 10.
-  if online == nil and type(a9) == "number" and a9 >= 0 and a9 <= 3 and type(a10) == "boolean" then
-    online = a10
-  end
-  if online == nil then
-    online = coerceOnlineFlag(a9)
-  end
-  if online == nil then
-    online = coerceOnlineFlag(a10)
-  end
-  if online == nil then
-    online = coerceOnlineFlag(a14) -- isMobile on some clients; treat as reachable
-  end
-  -- Zone column is the same signal the Blizzard guild UI shows.
-  local zoneOnline = zoneImpliesOnline(zone)
-  if online == nil then
-    online = zoneOnline == true
-  elseif online == false and zoneOnline == true then
-    -- Flag lied; zone is a real place (Teldrassil, Ironforge, ...).
-    online = true
-  elseif online == true and zoneOnline == false then
-    -- Flag said online but zone is Offline — trust the zone column.
+  -- Only use zone when the API returned no usable online flag, and only as
+  -- a negative signal (explicit Offline). Last-zone names stay when offline.
+  if online == nil and zoneSaysOffline(zone) then
     online = false
   end
   if online == nil then
+    online = false
+  end
+  if online == true and zoneSaysOffline(zone) then
     online = false
   end
 
   local key = fullKey(name)
   local short = normalizeName(name)
 
-  -- Recent guild/party presence overrides a stale Offline zone for a short window.
+  -- Guild/party chat presence can lift a stale offline for a short window only.
   local presence = cache.presence and cache.presence[short:lower()]
   local now = (TP.Now and TP.Now()) or time()
-  if presence and (now - presence) < 600 then
+  if (not online) and presence and (now - presence) < 120 then
     online = true
   end
 
@@ -373,7 +358,7 @@ function TP.Roster.IsOnline(playerKey)
   local short = normalizeName(playerKey)
   local now = (TP.Now and TP.Now()) or time()
   local presence = cache.presence and cache.presence[short:lower()]
-  if presence and (now - presence) < 600 then
+  if presence and (now - presence) < 120 then
     return true
   end
   local row = TP.Roster.Lookup(playerKey)
