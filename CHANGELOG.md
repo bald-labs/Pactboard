@@ -1,5 +1,8 @@
 # Changelog
 
+## 3.16.1
+- Companion: more reliable `!pact invite` / `!invite` handling, clearer logs, reply fallback
+
 ## 3.16.0
 - Strip Forever-unfriendly Unicode (arrows, em dashes, middle dots) that showed as empty squares
 - Card/chrome buttons auto-size to fit labels; roomier cards and frame

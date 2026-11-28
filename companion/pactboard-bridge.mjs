@@ -527,10 +527,16 @@ async function replyInChannel(cfg, channelId, messageId, content, dryRun) {
     console.log("[dry-run] reply:", content);
     return;
   }
-  await discordApi(cfg, "POST", `/channels/${channelId}/messages`, {
-    content,
-    message_reference: { message_id: messageId },
-  });
+  try {
+    await discordApi(cfg, "POST", `/channels/${channelId}/messages`, {
+      content,
+      message_reference: { message_id: messageId },
+    });
+  } catch (err) {
+    // Fallback: post without threading if reply perms / ref fail
+    console.warn("Threaded reply failed, posting plain:", err.message || err);
+    await discordApi(cfg, "POST", `/channels/${channelId}/messages`, { content });
+  }
 }
 
 function inviteChannelIds(cfg) {
@@ -548,11 +554,12 @@ async function handleInviteRequest(cfg, state, msg, channelId, altName) {
   const mention = msg.author?.id ? `<@${msg.author.id}>` : who;
   const id = `ginv-d-${msg.id}`;
   state.discordAltInvites = state.discordAltInvites || {};
+  const displayName = String(altName).replace(/-/g, " ").replace(/\s+/g, " ").trim();
   state.discordAltInvites[id] = {
     id,
-    altName,
+    altName: displayName,
     requester: who,
-    note: `Discord · ${who}`,
+    note: `Discord - ${who}`,
     status: "open",
     created: Math.floor(Date.now() / 1000),
     discordUserId: msg.author?.id || "",
@@ -566,13 +573,12 @@ async function handleInviteRequest(cfg, state, msg, channelId, altName) {
 
   const ping = cfg.invitePingRoleId ? `<@&${cfg.invitePingRoleId}> ` : "";
   const reply =
-    `${ping}**Guild invite needed** for **${altName}** (asked by ${mention}).\n` +
-    `Online with invite rights: in-game **Atlas → Invite**, or \`/ginvite ${altName}\`.\n` +
+    `${ping}**Guild invite needed** for **${displayName}** (asked by ${mention}).\n` +
+    `Online with invite rights: in-game **Atlas -> Invite**, or \`/ginvite ${displayName}\`.\n` +
     `Alt should be logged in and able to accept.`;
 
   await replyInChannel(cfg, channelId, msg.id, reply, cfg.dryRun);
 
-  // Also shout into the invite/verify channel without reply threading when useful
   if (!cfg.dryRun && cfg.webhookUrl) {
     try {
       await postDiscord(
@@ -581,8 +587,8 @@ async function handleInviteRequest(cfg, state, msg, channelId, altName) {
           id: `wh-${id}`,
           kind: "altinvite",
           content:
-            `**${altName}** needs a guild invite (Discord: ${who}).\n` +
-            `\`/ginvite ${altName}\` or Pactboard Atlas → Invite.`,
+            `**${displayName}** needs a guild invite (Discord: ${who}).\n` +
+            `\`/ginvite ${displayName}\` or Pactboard Atlas -> Invite.`,
         },
         cfg.username,
         cfg.dryRun,
@@ -596,8 +602,29 @@ async function handleInviteRequest(cfg, state, msg, channelId, altName) {
   if (luaPath) {
     writeDiscordAltInvites(luaPath, state.discordAltInvites);
   }
-  console.log(`Alt invite requested: ${altName} by ${who}`);
+  console.log(`Alt invite requested: ${displayName} by ${who}`);
   return true;
+}
+
+/** Parse !pact invite Name  OR  !invite Name */
+function parseInviteCommand(content, prefix) {
+  const raw = String(content || "").trim();
+  const lower = raw.toLowerCase();
+  let nameParts = null;
+  if (lower.startsWith("!invite")) {
+    nameParts = raw.slice("!invite".length).trim().split(/\s+/).filter(Boolean);
+  } else if (lower.startsWith(prefix)) {
+    const rest = raw.slice(prefix.length).trim();
+    const parts = rest.split(/\s+/).filter(Boolean);
+    if (parts[0] && parts[0].toLowerCase() === "invite") {
+      nameParts = parts.slice(1);
+    }
+  }
+  if (!nameParts) return null;
+  if (nameParts.length === 0) return { altName: "", usage: true };
+  // Keep spaces for Forever /ginvite; also accept hyphenated
+  const altName = nameParts.join(" ").replace(/\s+/g, " ").trim();
+  return { altName, usage: false };
 }
 
 async function pollBotChannels(cfg, state) {
@@ -629,20 +656,18 @@ async function pollBotChannels(cfg, state) {
         continue;
       }
       const lower = content.toLowerCase();
-      if (!lower.startsWith(prefix)) continue;
 
-      // !pact invite Character Name
-      const rest = content.slice(prefix.length).trim();
-      const parts = rest.split(/\s+/).filter(Boolean);
-      if (parts.length >= 2 && parts[0].toLowerCase() === "invite") {
-        const altName = normalizeVerifyName(parts.slice(1).join(" "));
-        if (!altName) {
+      // !pact invite Character Name  OR  !invite Character Name
+      const inviteCmd = parseInviteCommand(content, prefix);
+      if (inviteCmd) {
+        console.log(`  saw invite cmd from ${msg.author?.username}: ${content.slice(0, 80)}`);
+        if (inviteCmd.usage || !inviteCmd.altName) {
           try {
             await replyInChannel(
               cfg,
               channelId,
               msg.id,
-              "Usage: `!pact invite CharacterName` (while on your alt / from Discord).",
+              "Usage: `!pact invite CharacterName` (or `!invite CharacterName`).",
               cfg.dryRun,
             );
           } catch (err) {
@@ -652,14 +677,30 @@ async function pollBotChannels(cfg, state) {
           continue;
         }
         try {
-          await handleInviteRequest(cfg, state, msg, channelId, altName);
+          await handleInviteRequest(cfg, state, msg, channelId, inviteCmd.altName);
           state.handledMessageIds[msg.id] = Date.now();
           invites += 1;
         } catch (err) {
           console.error("Invite request failed:", err.message || err);
+          try {
+            await replyInChannel(
+              cfg,
+              channelId,
+              msg.id,
+              "Could not post the invite request. Check bot **Send Messages** in this channel.",
+              cfg.dryRun,
+            );
+            state.handledMessageIds[msg.id] = Date.now();
+          } catch (_) {}
         }
         continue;
       }
+
+      if (!lower.startsWith(prefix)) continue;
+      console.log(`  saw !pact from ${msg.author?.username}: ${content.slice(0, 80)}`);
+
+      const rest = content.slice(prefix.length).trim();
+      const parts = rest.split(/\s+/).filter(Boolean);
 
       // Only run verify matching in the verify channel (avoid treating invite channel as codes)
       if (channelId !== String(cfg.verifyChannelId || "").trim()) {
@@ -873,9 +914,12 @@ async function main() {
   if (cfg.webhookUrl) console.log("  webhook: (from config.json)");
   else console.log("  webhook: (will use in-game /pact bridge <url> if set)");
   if (botConfigured(cfg)) {
-    console.log("  verify bot: ON · !pact Name CODE · !pact invite AltName");
+    console.log("  verify bot: ON");
+    console.log("    !pact Name CODE     - Discord verify");
+    console.log("    !pact invite Name   - alt guild invite (also !invite Name)");
+    console.log(`  listening in channel(s): ${inviteChannelIds(cfg).join(", ") || "(none)"}`);
     console.log(`  verifySecret: ${(cfg.verifySecret || "MercPactVerify").slice(0, 4)}…`);
-    if (cfg.inviteChannelId) console.log(`  invite channel: ${cfg.inviteChannelId}`);
+    if (cfg.inviteChannelId) console.log(`  invite channel override: ${cfg.inviteChannelId}`);
     try {
       const me = await discordApi(cfg, "GET", "/users/@me");
       console.log(`  token OK · logged in as ${me.username}#${me.discriminator || "0"} (${me.id})`);

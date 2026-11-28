@@ -6,6 +6,9 @@ TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
+  ["3.16.1"] = {
+    "Companion: !pact invite / !invite more reliable - restart the bridge",
+  },
   ["3.16.0"] = {
     "UI polish: no more empty-square glyphs; buttons size to their labels; clearer Lead rank editor",
   },
