@@ -6,6 +6,9 @@ TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
+  ["3.23.0"] = {
+    "New spade logo + CurseForge / WowUp listing pack",
+  },
   ["3.22.3"] = {
     "Atlas roster back (empty-card crash fixed)",
     "Frame border + minimap badge cleaned up",

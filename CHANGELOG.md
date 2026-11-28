@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.23.0
+- New black-and-gold spade logo (minimap, header, CurseForge thumbnail)
+- CurseForge / WowUp listing pack: full description, Forever install notes, store assets in `docs/`
+
 ## 3.22.3
 - Fix: Atlas/Layer empty crash (`addEmpty` called `addCard` before it existed — Lua local scope)
 - Fix: off-center yellow frame — replace WHITE8X8 edgeFile with tooltip border

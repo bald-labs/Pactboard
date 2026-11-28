@@ -5383,9 +5383,9 @@ function TP.UI.Init()
     close:HookScript("OnClick", closePicker)
 
     frame.logo = frame:CreateTexture(nil, "ARTWORK")
-    frame.logo:SetTexture("Interface\\AddOns\\Pactboard\\Media\\SpadeMini")
-    frame.logo:SetSize(32, 32)
-    frame.logo:SetPoint("TOPLEFT", 14, -10)
+    frame.logo:SetTexture("Interface\\AddOns\\Pactboard\\Media\\Spade128")
+    frame.logo:SetSize(34, 34)
+    frame.logo:SetPoint("TOPLEFT", 14, -9)
 
     frame.brand = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     frame.brand:SetPoint("LEFT", frame.logo, "RIGHT", 8, 4)
