@@ -61,6 +61,20 @@ function TP.Officers.RoleLabel()
   return "Member"
 end
 
+--- Single officer inbox: newcomers, Discord→Sworn, contribution promotes.
+function TP.Officers.NeedsAttention()
+  local newcomers = (TP.Members and TP.Members.NewCandidates and TP.Members.NewCandidates(7)) or {}
+  local sworn = (TP.Ranks and TP.Ranks.DiscordSwornCandidates and TP.Ranks.DiscordSwornCandidates())
+    or {}
+  local promo = (TP.Ranks and TP.Ranks.PromotionCandidates and TP.Ranks.PromotionCandidates()) or {}
+  return {
+    newcomers = newcomers,
+    sworn = sworn,
+    promo = promo,
+    total = #newcomers + #sworn + #promo,
+  }
+end
+
 function TP.Officers.LeadAccessList()
   local profile = (TP.Profile and TP.Profile.Get and TP.Profile.Get()) or PactboardProfile or {}
   local raw = tostring(profile.leadAccess or "")

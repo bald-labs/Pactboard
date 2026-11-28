@@ -2,7 +2,7 @@ Pactboard = Pactboard or {}
 local TP = Pactboard
 
 TP.ADDON_NAME = "Pactboard"
-TP.VERSION = "3.9.3"
+TP.VERSION = "3.10.0"
 
 BINDING_HEADER_PACTBOARD = "Pactboard"
 BINDING_NAME_PACTBOARD_TOGGLE = "Toggle Pactboard"
@@ -410,15 +410,10 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
         if not (TP.IsOfficer and TP.IsOfficer()) then
           return
         end
-        local n = 0
-        if TP.Ranks and TP.Ranks.DiscordSwornCandidates then
-          n = n + #(TP.Ranks.DiscordSwornCandidates() or {})
-        end
-        if TP.Ranks and TP.Ranks.PromotionCandidates then
-          n = n + #(TP.Ranks.PromotionCandidates() or {})
-        end
+        local attn = TP.Officers and TP.Officers.NeedsAttention and TP.Officers.NeedsAttention()
+        local n = attn and attn.total or 0
         if n > 0 then
-          TP.Print(string.format("%d member(s) waiting - |cffffff00/pact ready|r", n))
+          TP.Print(string.format("%d member(s) waiting - |cffffff00/pact ready|r or Lead → Needs attention", n))
         end
       end)
     end
@@ -538,12 +533,28 @@ local function handleSlash(msg)
     TP.Ranks.PromoteToEarned(rest)
     return
   end
+  if cmd == "doctor" or cmd == "diag" or cmd == "smoke" then
+    if TP.Doctor and TP.Doctor.Print then
+      TP.Doctor.Print()
+    else
+      TP.Print("Doctor module missing - update Pactboard.")
+    end
+    return
+  end
   if cmd == "ready" then
     if not TP.IsOfficer() and not (TP.CanManagePact and TP.CanManagePact()) then
       TP.Print("Officers only.")
       return
     end
     local n = 0
+    local newcomers = (TP.Members and TP.Members.NewCandidates and TP.Members.NewCandidates(7)) or {}
+    if #newcomers > 0 then
+      TP.Print("|cffffd100New on roster (7d, not Discord-linked)|r")
+      for _, c in ipairs(newcomers) do
+        n = n + 1
+        TP.Print(string.format("  · %s  ->  /pact who %s", TP.ShortName(c.personKey), TP.ShortName(c.personKey)))
+      end
+    end
     local sworn = (TP.Ranks and TP.Ranks.DiscordSwornCandidates and TP.Ranks.DiscordSwornCandidates()) or {}
     if #sworn > 0 then
       TP.Print("|cffffd100Discord -> Sworn Blade|r")
@@ -569,7 +580,9 @@ local function handleSlash(msg)
       end
     end
     if n == 0 then
-      TP.Print("Nobody waiting on Discord->Sworn Blade or contribution promotes.")
+      TP.Print("Nobody waiting (newcomers / Discord->Sworn / contribution promotes).")
+    else
+      TP.Print("Lead tab → Needs attention has the same list with buttons.")
     end
     return
   end
@@ -787,7 +800,7 @@ local function handleSlash(msg)
   end
   if cmd == "help" then
     TP.Print("/pact · /pact welcome|atlas|craft|trade|groups|week|settings|lead|discord")
-    TP.Print("/pact groups · /pact lfg · /pact who Name · /pact find Specialty")
+    TP.Print("/pact groups · /pact lfg · /pact doctor · /pact ready · /pact who Name")
     TP.Print("/pact verify · /pact verified · /pact sworn Name · /pact verify Main Alt")
     TP.Print("/pact unlink Main Alt · /pact tenure Name [daysAgo] · /pact bonus Name 5")
     TP.Print("/pact export [n|copy] · /pact copy · /pact digest · /pact bump · /pact sync · /pact purge")

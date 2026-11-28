@@ -19,7 +19,7 @@ function TP.Manual.Pages()
     },
     {
       title = "Groups",
-      body = "Groups tab (or /pact groups / /pact lfg): post LFM or LFG for dungeons, quests, or open content. Whisper or Invite from the board. Listings auto-close after 2 hours.",
+      body = "Groups tab (or /pact groups / /pact lfg): post LFM or LFG. LFM sets Tank/Heal/DPS caps — Join fills a slot, Leave frees it. Poster can Invite +. Listings auto-close after 2 hours, or ~10 minutes after the poster goes offline.",
     },
     {
       title = "Ranks",
@@ -27,7 +27,7 @@ function TP.Manual.Pages()
     },
     {
       title = "Handy commands",
-      body = "/pact · /pact verify · /pact verified · /pact who Name · /pact find Specialty · /pact who online · /pact help · /pact version",
+      body = "/pact · /pact doctor · /pact verify · /pact verified · /pact who Name · /pact find Specialty · /pact who online · /pact help · /pact version",
     },
     {
       title = "Updates",
@@ -37,11 +37,11 @@ function TP.Manual.Pages()
   if officer then
     table.insert(pages, {
       title = "Officers / Lead",
-      body = "Lead access names lock who sees Lead (example: Bald,Nist). Import guild ranks or Apply ladder. After Discord verify: Lead -> Discord->Sworn Blade or /pact sworn Name. /pact ready lists waiting promotes. Keep companion/pactboard-bridge.mjs running with Message Content Intent on.",
+      body = "Lead → Needs attention is the officer inbox (new members, Discord→Sworn, promote-ready). Lead access names lock who sees Lead (example: Bald Templar,Nist). Keep companion/pactboard-bridge.mjs running; Settings shows heartbeat + secret fingerprint.",
     })
     table.insert(pages, {
       title = "Officer commands",
-      body = "/pact sworn Name · /pact ready · /pact discordmark Name · /pact verify Main Alt · /pact unlink Main Alt · /pact bonus Name 5 reason · /pact promote Name · /pact tenure Name [days]",
+      body = "/pact ready · /pact doctor · /pact sworn Name · /pact discordmark Name · /pact verify Main Alt · /pact unlink Main Alt · /pact bonus Name 5 reason · /pact promote Name · /pact tenure Name [days]",
     })
   end
   return pages

@@ -309,8 +309,12 @@ local function sendGroup(entry)
   if not entry then
     return send("REFRESH;group")
   end
-  -- GROUP;id;status;mode;kind;poster;created;activity;role;need;note
-  local fmt = "GROUP;%s;%s;%s;%s;%s;%d;%s;%s;%s;%s"
+  -- GROUP;id;status;mode;kind;poster;created;activity;role;need;note;needT;needH;needD;joined
+  local joined = ""
+  if TP.Groups and TP.Groups.PackJoined then
+    joined = TP.Groups.PackJoined(entry)
+  end
+  local fmt = "GROUP;%s;%s;%s;%s;%s;%d;%s;%s;%s;%s;%d;%d;%d;%s"
   local msg = string.format(
     fmt,
     entry.id,
@@ -322,9 +326,14 @@ local function sendGroup(entry)
     enc(entry.activity),
     enc(entry.role or "Any"),
     enc(entry.need or ""),
-    enc(entry.note or "")
+    enc(entry.note or ""),
+    tonumber(entry.needTank) or 0,
+    tonumber(entry.needHeal) or 0,
+    tonumber(entry.needDps) or 0,
+    enc(joined)
   )
   if #msg > MAX_LEN then
+    joined = tostring(joined):sub(1, 40)
     msg = string.format(
       fmt,
       entry.id,
@@ -333,10 +342,14 @@ local function sendGroup(entry)
       entry.kind or "dungeon",
       entry.poster or "",
       entry.created or TP.Now(),
-      enc(tostring(entry.activity or ""):sub(1, 40)),
+      enc(tostring(entry.activity or ""):sub(1, 30)),
       enc(entry.role or "Any"),
-      enc(tostring(entry.need or ""):sub(1, 20)),
-      enc(tostring(entry.note or ""):sub(1, 30))
+      enc(tostring(entry.need or ""):sub(1, 16)),
+      enc(tostring(entry.note or ""):sub(1, 20)),
+      tonumber(entry.needTank) or 0,
+      tonumber(entry.needHeal) or 0,
+      tonumber(entry.needDps) or 0,
+      enc(joined)
     )
   end
   return send(msg)
@@ -585,7 +598,7 @@ function TP.Comm.OnAddonMessage(prefix, message, channel, sender)
     return
   end
 
-  local kind, a, b, c, d, e, f, g, h, i, j = strsplit(";", message)
+  local kind, a, b, c, d, e, f, g, h, i, j, k, l, m, n = strsplit(";", message)
   TP.EnsureDB()
   -- Only mark sync when we actually receive peer data (not our own request echo)
   if kind ~= "SYNCREQ" then
@@ -656,7 +669,7 @@ function TP.Comm.OnAddonMessage(prefix, message, channel, sender)
       TP.UI.Refresh()
     end
   elseif kind == "GROUP" and a and b then
-    -- id;status;mode;kind;poster;created;activity;role;need;note
+    -- id;status;mode;kind;poster;created;activity;role;need;note;needT;needH;needD;joined
     local entry = {
       id = a,
       status = b,
@@ -668,6 +681,10 @@ function TP.Comm.OnAddonMessage(prefix, message, channel, sender)
       role = h or "Any",
       need = i or "",
       note = j or "",
+      needTank = tonumber(k) or 0,
+      needHeal = tonumber(l) or 0,
+      needDps = tonumber(m) or 0,
+      joined = (TP.Groups and TP.Groups.UnpackJoined and TP.Groups.UnpackJoined(n)) or {},
     }
     if TP.Groups and TP.Groups.Upsert then
       TP.Groups.Upsert(entry)

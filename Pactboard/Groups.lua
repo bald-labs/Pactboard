@@ -8,13 +8,17 @@
     dungeon — instance runs
     quest   — questing / quest chains
     open    — open world (farming, elites, world buffs, gathering, PvP, etc.)
+
+  LFM listings track Tank/Heal/DPS caps and who joined. Listings auto-close
+  after 2 hours, or ~10 minutes after the poster goes offline.
 ]]
 
 Pactboard = Pactboard or {}
 local TP = Pactboard
 TP.Groups = {}
 
-local EXPIRE_SEC = 2 * 3600 -- auto-close after 2 hours
+local EXPIRE_SEC = 2 * 3600
+local POSTER_OFFLINE_SEC = 10 * 60
 
 local DEFAULT_DUNGEONS = {
   "Ragefire Chasm",
@@ -72,6 +76,10 @@ function TP.Groups.ExpireSeconds()
   return EXPIRE_SEC
 end
 
+function TP.Groups.PosterOfflineSeconds()
+  return POSTER_OFFLINE_SEC
+end
+
 function TP.Groups.DungeonList()
   local p = (TP.Profile and TP.Profile.Get and TP.Profile.Get()) or {}
   return p.groupDungeons or DEFAULT_DUNGEONS
@@ -120,6 +128,28 @@ function TP.Groups.RoleLabel(role)
   return "Any"
 end
 
+local function clampNeed(n, maxN)
+  n = tonumber(n) or 0
+  if n < 0 then
+    n = 0
+  end
+  if maxN and n > maxN then
+    n = maxN
+  end
+  return math.floor(n)
+end
+
+function TP.Groups.DefaultNeeds(kind, mode)
+  if mode ~= "lfm" then
+    return 0, 0, 0
+  end
+  if kind == "dungeon" then
+    return 1, 1, 3
+  end
+  -- Quest / open: light defaults
+  return 0, 0, 2
+end
+
 local function ensure()
   TP.EnsureDB()
   TP.db.groups = TP.db.groups or {}
@@ -131,16 +161,162 @@ local function isExpired(entry, now)
   return (now - created) > EXPIRE_SEC
 end
 
+local function normalizeJoined(entry)
+  entry.joined = entry.joined or {}
+  if type(entry.joined) ~= "table" then
+    entry.joined = {}
+  end
+  -- Migrate array-like stored rows
+  local out = {}
+  for _, row in ipairs(entry.joined) do
+    if type(row) == "table" and row.key then
+      table.insert(out, {
+        key = row.key,
+        role = TP.Groups.RoleLabel(row.role),
+        at = tonumber(row.at) or 0,
+      })
+    end
+  end
+  entry.joined = out
+  return out
+end
+
+function TP.Groups.PackJoined(entry)
+  local bits = {}
+  for _, row in ipairs(normalizeJoined(entry)) do
+    local short = (TP.DiscordName and TP.DiscordName(row.key)) or TP.ShortName(row.key)
+    short = tostring(short or "?"):gsub("[%s;|]+", "-")
+    local r = row.role == "Tank" and "T" or (row.role == "Heal" and "H" or "D")
+    table.insert(bits, short .. ":" .. r)
+  end
+  return table.concat(bits, ",")
+end
+
+function TP.Groups.UnpackJoined(packed)
+  local out = {}
+  packed = tostring(packed or "")
+  if packed == "" then
+    return out
+  end
+  for token in string.gmatch(packed, "[^,]+") do
+    local name, r = token:match("^([^:]+):([THD])$")
+    if name and r then
+      local role = r == "T" and "Tank" or (r == "H" and "Heal" or "DPS")
+      local key = TP.NormalizeKey(name:gsub("%-", " ")) or name
+      table.insert(out, { key = key, role = role, at = TP.Now() })
+    end
+  end
+  return out
+end
+
+function TP.Groups.Filled(entry, role)
+  local n = 0
+  for _, row in ipairs(normalizeJoined(entry)) do
+    if not role or row.role == role then
+      n = n + 1
+    end
+  end
+  return n
+end
+
+function TP.Groups.NeedFor(entry, role)
+  if role == "Tank" then
+    return clampNeed(entry.needTank, 2)
+  end
+  if role == "Heal" then
+    return clampNeed(entry.needHeal, 2)
+  end
+  if role == "DPS" then
+    return clampNeed(entry.needDps, 5)
+  end
+  return 0
+end
+
+function TP.Groups.SlotsOpen(entry, role)
+  return math.max(0, TP.Groups.NeedFor(entry, role) - TP.Groups.Filled(entry, role))
+end
+
+function TP.Groups.SlotsLine(entry)
+  if not entry or entry.mode ~= "lfm" then
+    return ""
+  end
+  local bits = {}
+  for _, role in ipairs({ "Tank", "Heal", "DPS" }) do
+    local need = TP.Groups.NeedFor(entry, role)
+    if need > 0 then
+      table.insert(bits, string.format("%s %d/%d", role, TP.Groups.Filled(entry, role), need))
+    end
+  end
+  if #bits == 0 then
+    local filled = TP.Groups.Filled(entry)
+    if filled > 0 then
+      return filled .. " joined"
+    end
+    return entry.need and entry.need ~= "" and ("Need " .. entry.need) or "Open"
+  end
+  return table.concat(bits, " · ")
+end
+
+function TP.Groups.JoinedLine(entry)
+  local bits = {}
+  for _, row in ipairs(normalizeJoined(entry)) do
+    table.insert(bits, TP.ShortName(row.key) .. " (" .. row.role .. ")")
+  end
+  return table.concat(bits, ", ")
+end
+
+function TP.Groups.FindJoin(entry, playerKey)
+  playerKey = playerKey or TP.PlayerKey()
+  if not playerKey then
+    return nil
+  end
+  local short = (TP.ShortName(playerKey) or ""):lower()
+  for i, row in ipairs(normalizeJoined(entry)) do
+    if row.key == playerKey or (TP.ShortName(row.key) or ""):lower() == short then
+      return row, i
+    end
+  end
+  return nil
+end
+
+local function closeEntry(g, reason, silent)
+  g.status = "closed"
+  g.closedAt = TP.Now()
+  g.closeReason = reason or "closed"
+  if not silent then
+    TP.Print("Closed group listing: " .. tostring(g.activity) .. (reason and (" (" .. reason .. ")") or ""))
+  end
+  if TP.Comm and TP.Comm.BroadcastGroup then
+    TP.Comm.BroadcastGroup(g)
+  end
+end
+
 function TP.Groups.Sweep()
   ensure()
   local now = TP.Now()
   local changed = false
+  local onlineMap = (TP.Roster and TP.Roster.OnlineMap and TP.Roster.OnlineMap()) or {}
   for _, g in ipairs(TP.db.groups) do
-    if g.status == "open" and isExpired(g, now) then
-      g.status = "closed"
-      g.closedAt = now
-      g.closeReason = "expired"
-      changed = true
+    if g.status == "open" then
+      if isExpired(g, now) then
+        closeEntry(g, "expired", true)
+        changed = true
+      else
+        local on = false
+        if TP.Roster and TP.Roster.MapOnline then
+          on = TP.Roster.MapOnline(onlineMap, g.poster) and true or false
+        end
+        if on then
+          g.posterWasOnline = true
+          g.posterSeenAt = now
+        elseif g.posterWasOnline then
+          local seen = tonumber(g.posterSeenAt) or tonumber(g.created) or now
+          if (now - seen) >= POSTER_OFFLINE_SEC then
+            closeEntry(g, "poster offline", true)
+            changed = true
+          end
+        end
+      end
     end
   end
   return changed
@@ -194,6 +370,10 @@ function TP.Groups.Upsert(entry)
     return
   end
   ensure()
+  entry.needTank = clampNeed(entry.needTank, 2)
+  entry.needHeal = clampNeed(entry.needHeal, 2)
+  entry.needDps = clampNeed(entry.needDps, 5)
+  normalizeJoined(entry)
   for i, row in ipairs(TP.db.groups) do
     if row.id == entry.id then
       TP.db.groups[i] = entry
@@ -213,6 +393,20 @@ function TP.Groups.Find(id)
   return nil
 end
 
+local function needLabel(needTank, needHeal, needDps)
+  local bits = {}
+  if needTank > 0 then
+    table.insert(bits, needTank > 1 and (needTank .. " Tank") or "Tank")
+  end
+  if needHeal > 0 then
+    table.insert(bits, needHeal > 1 and (needHeal .. " Heal") or "Heal")
+  end
+  if needDps > 0 then
+    table.insert(bits, needDps .. " DPS")
+  end
+  return table.concat(bits, "/")
+end
+
 function TP.Groups.Post(opts)
   opts = opts or {}
   local kind = opts.kind or "dungeon"
@@ -227,11 +421,17 @@ function TP.Groups.Post(opts)
   end
   activity = activity:sub(1, 80)
   local role = TP.Groups.RoleLabel(opts.role)
+  local defT, defH, defD = TP.Groups.DefaultNeeds(kind, mode)
+  local needTank = clampNeed(opts.needTank ~= nil and opts.needTank or defT, 2)
+  local needHeal = clampNeed(opts.needHeal ~= nil and opts.needHeal or defH, 2)
+  local needDps = clampNeed(opts.needDps ~= nil and opts.needDps or defD, 5)
   local need = tostring(opts.need or ""):gsub("^%s+", ""):gsub("%s+$", ""):sub(1, 40)
+  if need == "" and mode == "lfm" then
+    need = needLabel(needTank, needHeal, needDps)
+  end
   local note = tostring(opts.note or ""):sub(1, 100)
   ensure()
 
-  -- One open listing per player — replace the old one
   local me = TP.PlayerKey()
   for _, g in ipairs(TP.db.groups) do
     if g.poster == me and g.status == "open" then
@@ -251,10 +451,16 @@ function TP.Groups.Post(opts)
     activity = activity,
     role = role,
     need = need,
+    needTank = needTank,
+    needHeal = needHeal,
+    needDps = needDps,
     note = note,
     poster = me,
     status = "open",
     created = TP.Now(),
+    joined = {},
+    posterWasOnline = true,
+    posterSeenAt = TP.Now(),
   }
   table.insert(TP.db.groups, 1, entry)
 
@@ -298,13 +504,7 @@ function TP.Groups.Close(id, reason)
         TP.Print("Only the poster or an officer can close this listing.")
         return
       end
-      g.status = "closed"
-      g.closedAt = TP.Now()
-      g.closeReason = reason or "closed"
-      TP.Print("Closed group listing: " .. tostring(g.activity))
-      if TP.Comm and TP.Comm.BroadcastGroup then
-        TP.Comm.BroadcastGroup(g)
-      end
+      closeEntry(g, reason or "closed", false)
       if TP.UI then
         TP.UI.Refresh()
       end
@@ -312,6 +512,83 @@ function TP.Groups.Close(id, reason)
     end
   end
   TP.Print("Listing not found.")
+end
+
+function TP.Groups.Join(id, role)
+  local g = TP.Groups.Find(id)
+  if not g or g.status ~= "open" then
+    TP.Print("Listing not open.")
+    return nil
+  end
+  if g.mode ~= "lfm" then
+    TP.Print("Join is for LFM listings. Whisper or Invite an LFG post instead.")
+    return nil
+  end
+  local me = TP.PlayerKey()
+  if not me then
+    return nil
+  end
+  if g.poster == me then
+    TP.Print("That's your listing.")
+    return nil
+  end
+  role = TP.Groups.RoleLabel(role)
+  if role == "Any" then
+    -- Pick first open role
+    for _, r in ipairs({ "Tank", "Heal", "DPS" }) do
+      if TP.Groups.SlotsOpen(g, r) > 0 then
+        role = r
+        break
+      end
+    end
+  end
+  if role == "Any" or TP.Groups.SlotsOpen(g, role) <= 0 then
+    TP.Print("No open " .. tostring(role) .. " slots on this listing.")
+    return nil
+  end
+  local existing = TP.Groups.FindJoin(g, me)
+  if existing then
+    existing.role = role
+    existing.at = TP.Now()
+  else
+    normalizeJoined(g)
+    table.insert(g.joined, { key = me, role = role, at = TP.Now() })
+  end
+  TP.Print("Joined " .. tostring(g.activity) .. " as " .. role)
+  if TP.Comm and TP.Comm.BroadcastGroup then
+    TP.Comm.BroadcastGroup(g)
+  end
+  if TP.Roster and TP.Roster.Whisper then
+    TP.Roster.Whisper(
+      g.poster,
+      string.format("Pactboard: I joined your %s as %s", g.activity, role)
+    )
+  end
+  if TP.UI then
+    TP.UI.Refresh()
+  end
+  return g
+end
+
+function TP.Groups.Leave(id)
+  local g = TP.Groups.Find(id)
+  if not g then
+    return
+  end
+  local me = TP.PlayerKey()
+  local row, idx = TP.Groups.FindJoin(g, me)
+  if not idx then
+    TP.Print("You are not on this listing.")
+    return
+  end
+  table.remove(g.joined, idx)
+  TP.Print("Left " .. tostring(g.activity))
+  if TP.Comm and TP.Comm.BroadcastGroup then
+    TP.Comm.BroadcastGroup(g)
+  end
+  if TP.UI then
+    TP.UI.Refresh()
+  end
 end
 
 function TP.Groups.Whisper(id)
@@ -330,17 +607,38 @@ function TP.Groups.Whisper(id)
   end
 end
 
-function TP.Groups.Invite(id)
+function TP.Groups.Invite(id, who)
   local g = TP.Groups.Find(id)
   if not g then
     return
   end
-  local short = (TP.InviteUnit and TP.InviteUnit(g.poster)) or TP.ShortName(g.poster)
+  local target = who or g.poster
+  local short = (TP.InviteUnit and TP.InviteUnit(target)) or TP.ShortName(target)
   if short and short ~= "?" then
     TP.Print("Invited " .. short)
   else
-    TP.Print("Invite: /invite " .. tostring(TP.ShortName(g.poster)))
+    TP.Print("Invite: /invite " .. tostring(TP.ShortName(target)))
   end
+end
+
+function TP.Groups.InviteJoined(id)
+  local g = TP.Groups.Find(id)
+  if not g then
+    return
+  end
+  local me = TP.PlayerKey()
+  if g.poster ~= me and not (TP.IsOfficer and TP.IsOfficer()) then
+    TP.Print("Only the poster can mass-invite joiners.")
+    return
+  end
+  local n = 0
+  for _, row in ipairs(normalizeJoined(g)) do
+    if TP.InviteUnit then
+      TP.InviteUnit(row.key)
+    end
+    n = n + 1
+  end
+  TP.Print(n > 0 and ("Invited " .. n .. " joiner(s).") or "Nobody has joined yet.")
 end
 
 function TP.Groups.Summary(entry)
@@ -354,8 +652,13 @@ function TP.Groups.Summary(entry)
   }
   if entry.mode == "lfg" then
     table.insert(bits, "as " .. TP.Groups.RoleLabel(entry.role))
-  elseif entry.need and entry.need ~= "" then
-    table.insert(bits, "need " .. entry.need)
+  else
+    local slots = TP.Groups.SlotsLine(entry)
+    if slots ~= "" then
+      table.insert(bits, slots)
+    elseif entry.need and entry.need ~= "" then
+      table.insert(bits, "need " .. entry.need)
+    end
   end
   return table.concat(bits, " · ")
 end

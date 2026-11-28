@@ -293,6 +293,44 @@ function makeVerifyCode(secret, shortName, day) {
   return out;
 }
 
+/** Must match Pactboard Discord.SecretFingerprint exactly. */
+function secretFingerprint(secret) {
+  const s = String(secret || "MercPactVerify");
+  let h = 0;
+  for (let i = 0; i < s.length; i++) {
+    h = (h * 33 + s.charCodeAt(i)) % 1000000;
+  }
+  return String(h).padStart(6, "0");
+}
+
+/** Patch companionHeartbeat into Pactboard SavedVariables (visible after next login / when logged out). */
+function writeCompanionHeartbeat(luaPath, status) {
+  if (!luaPath || !fs.existsSync(luaPath)) return false;
+  let lua = fs.readFileSync(luaPath, "utf8");
+  const esc = (v) => String(v || "").replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+  const block =
+    `["companionHeartbeat"] = {\n` +
+    `\t\t["at"] = ${Number(status.at) || Math.floor(Date.now() / 1000)},\n` +
+    `\t\t["bot"] = ${status.bot ? "true" : "false"},\n` +
+    `\t\t["ok"] = ${status.ok !== false ? "true" : "false"},\n` +
+    `\t\t["secretFp"] = "${esc(status.secretFp)}",\n` +
+    `\t\t["botName"] = "${esc(status.botName)}",\n` +
+    `\t\t["lastPoll"] = ${Number(status.lastPoll) || 0},\n` +
+    `\t\t["detail"] = "${esc(status.detail)}",\n` +
+    `\t}`;
+  if (/\["companionHeartbeat"\]\s*=\s*\{[\s\S]*?\n\t\}/.test(lua)) {
+    lua = lua.replace(/\["companionHeartbeat"\]\s*=\s*\{[\s\S]*?\n\t\}/, block);
+  } else if (/PactboardDB\s*=\s*\{/.test(lua)) {
+    lua = lua.replace(/PactboardDB\s*=\s*\{/, `PactboardDB = {\n\t${block},`);
+  } else if (/HavenDB\s*=\s*\{/.test(lua)) {
+    lua = lua.replace(/HavenDB\s*=\s*\{/, `HavenDB = {\n\t${block},`);
+  } else {
+    return false;
+  }
+  fs.writeFileSync(luaPath, lua);
+  return true;
+}
+
 function dayBucket(ts = Date.now()) {
   return Math.floor(ts / 86400000);
 }
@@ -564,6 +602,8 @@ async function tick(cfg, state) {
   const webhookUrl = cfg.webhookUrl || svWebhook;
 
   let posted = 0;
+  let tickOk = true;
+  let tickDetail = "";
   if (webhookUrl) {
     state.sent = state.sent || {};
     const ordered = [...queue].reverse();
@@ -576,6 +616,8 @@ async function tick(cfg, state) {
         await new Promise((r) => setTimeout(r, 350));
       } catch (err) {
         console.error("Post failed:", err.message || err);
+        tickOk = false;
+        tickDetail = String(err.message || err).slice(0, 80);
         break;
       }
     }
@@ -586,25 +628,56 @@ async function tick(cfg, state) {
       }
     }
   } else if (!botConfigured(cfg) && !webhookUrl) {
-    return { ok: false, reason: "Set botToken (+ role/channel IDs) and/or webhookUrl in config.json" };
+    tickOk = false;
+    tickDetail = "Set botToken and/or webhookUrl in config.json";
+    if (luaPath) {
+      writeCompanionHeartbeat(luaPath, {
+        at: Math.floor(Date.now() / 1000),
+        bot: false,
+        ok: false,
+        secretFp: secretFingerprint(cfg.verifySecret),
+        botName: "",
+        lastPoll: 0,
+        detail: tickDetail,
+      });
+    }
+    return { ok: false, reason: tickDetail };
   } else if (!luaPath && botConfigured(cfg)) {
     // Verify-only mode: no wowDir needed — every member verifies via !pact Name CODE
   }
 
   let verified = 0;
+  let lastPoll = state._lastVerifyPollAt || 0;
   if (botConfigured(cfg)) {
     try {
       const result = await pollVerifyChannel(cfg, state);
       verified = result.matched || 0;
+      lastPoll = Math.floor(Date.now() / 1000);
+      state._lastVerifyPollAt = lastPoll;
       if (result.emptyContent > 0 && result.humans > 0 && result.emptyContent === result.humans) {
-        // already logged once via state._warnedEmptyContent
+        tickOk = false;
+        tickDetail = "Message Content Intent OFF (empty Discord content)";
       }
     } catch (err) {
       console.error("Verify poll failed:", err.message || err);
+      tickOk = false;
+      tickDetail = String(err.message || err).slice(0, 80);
       if (String(err.message || "").includes("403") || String(err.message || "").includes("50001")) {
         console.error("  Bot cannot see #get-verified — invite it and allow View Channel + Read Message History.");
       }
     }
+  }
+
+  if (luaPath) {
+    writeCompanionHeartbeat(luaPath, {
+      at: Math.floor(Date.now() / 1000),
+      bot: botConfigured(cfg),
+      ok: tickOk,
+      secretFp: secretFingerprint(cfg.verifySecret),
+      botName: state._botUsername || "",
+      lastPoll,
+      detail: tickDetail,
+    });
   }
 
   saveJson(STATE_PATH, state);
@@ -629,6 +702,8 @@ async function main() {
     try {
       const me = await discordApi(cfg, "GET", "/users/@me");
       console.log(`  token OK · logged in as ${me.username}#${me.discriminator || "0"} (${me.id})`);
+      state._botUsername = me.username || "";
+      console.log(`  secret fingerprint: ${secretFingerprint(cfg.verifySecret)} (must match in-game Settings)`);
       startGatewayPresence(cfg);
     } catch (err) {
       console.error("  bot token FAILED:", err.message || err);

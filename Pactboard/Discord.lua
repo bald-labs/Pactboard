@@ -522,3 +522,83 @@ function TP.Discord.StatusLine()
   local wh = (d.webhook and d.webhook ~= "") and "webhook set" or "set webhook in companion or Lead"
   return string.format("Discord bridge: ON · %s · queue %d · %s", table.concat(bits, "/"), n, wh)
 end
+
+--- Short fingerprint so officers can spot addon vs companion secret mismatches.
+function TP.Discord.SecretFingerprint()
+  local s = verifySecret()
+  local h = 0
+  for i = 1, #s do
+    h = (h * 33 + string.byte(s, i)) % 1000000
+  end
+  return string.format("%06d", h)
+end
+
+function TP.Discord.SecretPreview()
+  local s = verifySecret()
+  if #s <= 4 then
+    return s
+  end
+  return s:sub(1, 4) .. "…"
+end
+
+--- Companion status for Settings (heartbeat written by pactboard-bridge.mjs).
+function TP.Discord.CompanionStatus()
+  TP.EnsureDB()
+  local d = cfg()
+  local hb = TP.db.companionHeartbeat
+  local fp = TP.Discord.SecretFingerprint()
+  local queue = #(d.queue or {})
+  local webhook = d.webhook and d.webhook ~= ""
+  local lines = {}
+  local badge = "IDLE"
+  local badgeColor = nil -- filled by UI
+  local ok = true
+
+  table.insert(lines, "Queue " .. queue .. (queue > 0 and " · /reload to flush" or " · clear"))
+  table.insert(lines, "Webhook: " .. (webhook and "set" or "missing (companion config.json or Lead)"))
+  table.insert(lines, "Verify secret: " .. TP.Discord.SecretPreview() .. " · fp " .. fp)
+
+  if hb and tonumber(hb.at) then
+    local age = TP.Now() - tonumber(hb.at)
+    local ageTxt = age < 90 and "just now"
+      or (age < 3600 and (math.floor(age / 60) .. "m ago") or (math.floor(age / 3600) .. "h ago"))
+    local bot = hb.bot and ("bot " .. (hb.botName ~= "" and hb.botName or "ON")) or "bot OFF"
+    table.insert(lines, "Heartbeat: " .. ageTxt .. " · " .. bot)
+    if hb.secretFp and tostring(hb.secretFp) ~= fp then
+      table.insert(lines, "SECRET MISMATCH vs companion (fp " .. tostring(hb.secretFp) .. ")")
+      ok = false
+      badge = "SECRET"
+    elseif age > 900 then
+      table.insert(lines, "Heartbeat stale - is the bridge running?")
+      ok = false
+      badge = "STALE"
+    elseif hb.ok == false then
+      table.insert(lines, tostring(hb.detail or "Companion reported an issue"))
+      ok = false
+      badge = "WARN"
+    else
+      badge = "LIVE"
+    end
+    if hb.lastPoll and tonumber(hb.lastPoll) > 0 then
+      local pollAge = TP.Now() - tonumber(hb.lastPoll)
+      if pollAge < 3600 then
+        table.insert(lines, "Last verify poll: " .. math.max(1, math.floor(pollAge / 60)) .. "m ago")
+      end
+    end
+  else
+    table.insert(
+      lines,
+      "No heartbeat yet - run companion/pactboard-bridge.mjs (writes status when wowDir is set)."
+    )
+    badge = queue > 0 and "QUEUE" or "IDLE"
+  end
+
+  return {
+    lines = lines,
+    body = table.concat(lines, "\n"),
+    badge = badge,
+    ok = ok,
+    fingerprint = fp,
+    queue = queue,
+  }
+end

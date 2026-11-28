@@ -1447,23 +1447,38 @@ local function renderSettings()
   })
 
   if TP.Discord then
-    addSection("Discord bridge")
+    addSection("Discord companion")
     addText(
-      "Queues guild chat, crafts, and trades for the companion.",
+      "Queues guild chat, crafts, and trades for the companion. Heartbeat updates when the bridge can write SavedVariables.",
       "GameFontDisableSmall",
       MUTED
     )
+    local cstat = TP.Discord.CompanionStatus and TP.Discord.CompanionStatus()
+    if cstat then
+      addCard({
+        title = "Companion status",
+        body = cstat.body,
+        badge = cstat.badge,
+        badgeColor = cstat.ok and GOOD or WARN,
+        btn = "Test queue",
+        onClick = function()
+          TP.Discord.Test()
+        end,
+        btn2 = "Doctor",
+        onClick2 = function()
+          if TP.Doctor and TP.Doctor.Print then
+            TP.Doctor.Print()
+          end
+        end,
+      })
+    end
     addCard({
       title = TP.Discord.StatusLine(),
       body = "Run companion/pactboard-bridge.mjs · /pact bridge test · /reload to flush.\nIf Forever already links guild<->Discord, chat/craft lines appear there too.",
       badge = TP.Discord.Config().enabled and "ON" or "OFF",
       badgeColor = TP.Discord.Config().enabled and GOOD or MUTED,
-      btn = "Test queue",
+      btn = TP.Discord.Config().enabled and "Disable" or "Enable",
       onClick = function()
-        TP.Discord.Test()
-      end,
-      btn2 = TP.Discord.Config().enabled and "Disable" or "Enable",
-      onClick2 = function()
         TP.Discord.Toggle("enabled")
       end,
     })
@@ -2674,30 +2689,61 @@ local function renderGroups()
       { label = "Any", value = "Any" },
     }, function(value, label)
       setPick("grpRole", value, label)
-      if curMode == "lfm" and editBoxes.grpNeed then
-        local cur = editBoxes.grpNeed.edit:GetText() or ""
-        if cur == "" or cur == "Tank/Heal" or cur == "Tank" or cur == "Heal" or cur == "DPS" or cur == "Any" then
-          editBoxes.grpNeed.edit:SetText(value ~= "Any" and value or "Tank/Heal")
-        end
-      end
     end)
   end)
   rolePick:Show()
   bump(32)
 
-  -- Row: Need roles (LFM only) - separate so it never sits on the role button
-  local needEdit = getEdit("grpNeed", 220)
+  -- Row: Role caps (LFM) — Tank / Heal / DPS counts
+  if editBoxes.grpNeed then
+    editBoxes.grpNeed:Hide()
+  end
+  local defT, defH, defD = TP.Groups.DefaultNeeds(curKind, curMode)
+  local curNeedT = picks.grpNeedT and picks.grpNeedT.value
+  local curNeedH = picks.grpNeedH and picks.grpNeedH.value
+  local curNeedD = picks.grpNeedD and picks.grpNeedD.value
+  if curNeedT == nil then
+    curNeedT = defT
+  end
+  if curNeedH == nil then
+    curNeedH = defH
+  end
+  if curNeedD == nil then
+    curNeedD = defD
+  end
   if curMode == "lfm" then
-    addText("Need (e.g. Tank/Heal)", "GameFontDisableSmall", MUTED)
-    needEdit:ClearAllPoints()
-    needEdit:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
-    needEdit:Show()
-    if needEdit.edit:GetText() == "" then
-      needEdit.edit:SetText(curRole ~= "Any" and curRole or "Tank/Heal")
+    addText("Need slots (Tank / Heal / DPS)", "GameFontDisableSmall", MUTED)
+    local function needPick(key, label, cur, maxN, xOff)
+      local p = getPick(key, 72, label .. " " .. tostring(cur))
+      setPick(key, cur, label .. " " .. tostring(cur))
+      p:ClearAllPoints()
+      p:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X + (xOff or 0), y())
+      p:SetScript("OnClick", function(self)
+        local opts = {}
+        for n = 0, maxN do
+          table.insert(opts, { label = label .. " " .. n, value = n })
+        end
+        openPicker(self, label, opts, function(value, lab)
+          setPick(key, value, lab)
+        end)
+      end)
+      p:Show()
+      return p
     end
+    needPick("grpNeedT", "Tank", curNeedT, 2, 0)
+    needPick("grpNeedH", "Heal", curNeedH, 2, 82)
+    needPick("grpNeedD", "DPS", curNeedD, 5, 164)
     bump(32)
   else
-    needEdit:Hide()
+    if picks.grpNeedT then
+      picks.grpNeedT:Hide()
+    end
+    if picks.grpNeedH then
+      picks.grpNeedH:Hide()
+    end
+    if picks.grpNeedD then
+      picks.grpNeedD:Hide()
+    end
   end
 
   -- Row: Note
@@ -2717,20 +2763,18 @@ local function renderGroups()
     if activity == "__other__" then
       activity = editBoxes.grpOther and editBoxes.grpOther.edit:GetText() or ""
     end
-    local need = ""
-    if curMode == "lfm" then
-      need = (editBoxes.grpNeed and editBoxes.grpNeed.edit:GetText()) or ""
-      if need == "" then
-        need = curRole ~= "Any" and curRole or ""
-      end
-    end
     local note = editBoxes.grpNote and editBoxes.grpNote.edit:GetText() or ""
+    local nt = (picks.grpNeedT and picks.grpNeedT.value) or defT
+    local nh = (picks.grpNeedH and picks.grpNeedH.value) or defH
+    local nd = (picks.grpNeedD and picks.grpNeedD.value) or defD
     TP.Groups.Post({
       kind = curKind,
       mode = curMode,
       activity = activity,
       role = curRole,
-      need = need,
+      needTank = nt,
+      needHeal = nh,
+      needDps = nd,
       note = note,
     })
     setPick("grpActivity", nil, "Pick activity...")
@@ -2743,7 +2787,11 @@ local function renderGroups()
   end)
   post:Show()
   bump(30)
-  addText("Auto-closes after 2 hours · one open post per character", "GameFontDisableSmall", MUTED)
+  addText(
+    "Auto-closes after 2h, or ~10m after you go offline · Join fills Tank/Heal/DPS slots",
+    "GameFontDisableSmall",
+    MUTED
+  )
 
   addSection("Board")
   -- Kind filters
@@ -2809,10 +2857,17 @@ local function renderGroups()
       local isOn = TP.Roster and TP.Roster.MapOnline and TP.Roster.MapOnline(onlineMap, g.poster)
       local who = (TP.Roster and TP.Roster.Colored and TP.Roster.Colored(g.poster)) or TP.ShortName(g.poster)
       local ago = TP.Util and TP.Util.RelativeTime(g.created) or ""
-      local body = who
-        .. (isOn and " (on)" or "")
-        .. "\n"
-        .. (g.mode == "lfg" and ("As " .. (g.role or "Any")) or (g.need ~= "" and ("Need " .. g.need) or (g.role or "")))
+      local body = who .. (isOn and " (on)" or "")
+      if g.mode == "lfg" then
+        body = body .. "\nAs " .. (g.role or "Any")
+      else
+        local slots = TP.Groups.SlotsLine and TP.Groups.SlotsLine(g) or ""
+        body = body .. "\n" .. (slots ~= "" and slots or (g.need ~= "" and ("Need " .. g.need) or ""))
+        local joined = TP.Groups.JoinedLine and TP.Groups.JoinedLine(g) or ""
+        if joined ~= "" then
+          body = body .. "\nJoined: " .. joined
+        end
+      end
       if g.note and g.note ~= "" then
         body = body .. "\n" .. g.note
       end
@@ -2830,21 +2885,55 @@ local function renderGroups()
         tipTitle = g.activity,
         tipBody = TP.Groups.Summary(g) .. (g.note ~= "" and ("\n" .. g.note) or ""),
       }
+      local iJoined = TP.Groups.FindJoin and TP.Groups.FindJoin(g, me)
       if isMine then
         cardOpts.btn = "Close"
         cardOpts.onClick = function()
           TP.Groups.Close(g.id, "closed")
+        end
+        if g.mode == "lfm" and TP.Groups.Filled and TP.Groups.Filled(g) > 0 then
+          cardOpts.btn2 = "Invite +"
+          cardOpts.onClick2 = function()
+            TP.Groups.InviteJoined(g.id)
+          end
+        end
+      elseif g.mode == "lfm" then
+        if iJoined then
+          cardOpts.btn = "Leave"
+          cardOpts.onClick = function()
+            TP.Groups.Leave(g.id)
+          end
+        else
+          cardOpts.btn = "Join"
+          cardOpts.onClick = function(self)
+            local opts = {}
+            for _, role in ipairs({ "Tank", "Heal", "DPS" }) do
+              local open = TP.Groups.SlotsOpen and TP.Groups.SlotsOpen(g, role) or 0
+              if open > 0 then
+                table.insert(opts, { label = role .. " (" .. open .. " open)", value = role })
+              end
+            end
+            if #opts == 0 then
+              TP.Print("No open slots on this listing.")
+              return
+            end
+            openPicker(self, "Join as", opts, function(value)
+              TP.Groups.Join(g.id, value)
+            end)
+          end
+        end
+        cardOpts.btn2 = "Whisper"
+        cardOpts.onClick2 = function()
+          TP.Groups.Whisper(g.id)
         end
       else
         cardOpts.btn = "Whisper"
         cardOpts.onClick = function()
           TP.Groups.Whisper(g.id)
         end
-        if g.mode == "lfg" then
-          cardOpts.btn2 = "Invite"
-          cardOpts.onClick2 = function()
-            TP.Groups.Invite(g.id)
-          end
+        cardOpts.btn2 = "Invite"
+        cardOpts.onClick2 = function()
+          TP.Groups.Invite(g.id)
         end
       end
       addCard(cardOpts)
@@ -3049,6 +3138,94 @@ local function renderLead()
   addText("Live settings sync to members on Pactboard.", "GameFontHighlight", CREAM)
   addRule()
 
+  -- Needs attention inbox (newcomers + Discord→Sworn + promote-ready)
+  local attn = (TP.Officers and TP.Officers.NeedsAttention and TP.Officers.NeedsAttention())
+    or { newcomers = {}, sworn = {}, promo = {}, total = 0 }
+  addSection("Needs attention")
+  if attn.total == 0 then
+    addCard({
+      title = "All clear",
+      body = "No newcomers waiting on Discord, and nobody is queued for Sworn Blade or a contribution promote.",
+      badge = "OK",
+      badgeColor = GOOD,
+      btn = "Refresh",
+      onClick = function()
+        if TP.Roster and TP.Roster.Request then
+          TP.Roster.Request(true)
+        end
+        TP.UI.Refresh()
+      end,
+    })
+  else
+    addCard({
+      title = string.format(
+        "%d waiting · %d new · %d Discord→Sworn · %d promote",
+        attn.total,
+        #attn.newcomers,
+        #attn.sworn,
+        #attn.promo
+      ),
+      body = "Handle the cards below. /pact ready lists the same queues in chat.",
+      badge = "ACT",
+      badgeColor = WARN,
+      btn = "/pact ready",
+      onClick = function()
+        SlashCmdList.PACTBOARD("ready")
+      end,
+    })
+    for _, row in ipairs(attn.newcomers) do
+      local pk = row.personKey
+      local ago = TP.Util and TP.Util.RelativeTime(row.firstSeen) or ""
+      addCard({
+        title = "New · " .. TP.ShortName(pk),
+        body = "Tenure tracking started"
+          .. (ago ~= "" and (" · " .. ago) or "")
+          .. "\nPoint them at /pact verify for Discord.",
+        badge = "NEW",
+        badgeColor = WARN,
+        btn = "Whisper",
+        onClick = function()
+          if TP.Roster and TP.Roster.Whisper then
+            TP.Roster.Whisper(pk, "Welcome - /pact verify then paste !pact Name CODE in #get-verified")
+          end
+        end,
+        btn2 = "Who",
+        onClick2 = function()
+          SlashCmdList.PACTBOARD("who " .. TP.ShortName(pk))
+        end,
+      })
+    end
+    for _, cand in ipairs(attn.sworn) do
+      local pk = cand.personKey
+      addCard({
+        title = TP.ShortName(pk) .. " -> Sworn Blade",
+        body = "Guild now: " .. (cand.guildRank or "unknown") .. " · Discord linked",
+        badge = "DISCORD",
+        badgeColor = GOOD,
+        btn = "Promote",
+        onClick = function()
+          TP.Ranks.PromoteToSwornBlade(pk)
+        end,
+      })
+    end
+    for _, cand in ipairs(attn.promo) do
+      local pk = cand.personKey
+      addCard({
+        title = TP.ShortName(pk) .. " -> " .. (cand.current and cand.current.name or "?"),
+        body = string.format(
+          "%d life · ready for contribution promote",
+          cand.score or 0
+        ),
+        badge = "PROMOTE",
+        badgeColor = GOLD,
+        btn = "Promote",
+        onClick = function()
+          TP.Ranks.PromoteToEarned(pk)
+        end,
+      })
+    end
+  end
+
   addSection("Board maintenance")
   addButtonRow({
     {
@@ -3121,7 +3298,7 @@ local function renderLead()
     "GameFontDisableSmall",
     MUTED
   )
-  addText("Example: Bald,Nist", "GameFontDisableSmall", MUTED)
+  addText("Example: Bald Templar,Nist", "GameFontDisableSmall", MUTED)
   field("Craft policy", "craftPolicy", 380)
   field("Trade policy", "tradePolicy", 380)
 
@@ -3156,30 +3333,11 @@ local function renderLead()
     bump(30)
   end
 
-  addSection("Discord -> Sworn Blade")
   addText(
-    "After /pact verified, promote them so Discord members are obvious on the roster.",
+    "Discord→Sworn and promote queues live under Needs attention above.",
     "GameFontDisableSmall",
     MUTED
   )
-  local swornCands = (TP.Ranks and TP.Ranks.DiscordSwornCandidates and TP.Ranks.DiscordSwornCandidates()) or {}
-  if #swornCands == 0 then
-    addText("Nobody waiting.", "GameFontDisableSmall", MUTED)
-  else
-    for _, cand in ipairs(swornCands) do
-      local pk = cand.personKey
-      addCard({
-        title = TP.ShortName(pk) .. " -> Sworn Blade",
-        body = "Guild now: " .. (cand.guildRank or "unknown") .. " · Discord linked",
-        badge = "DISCORD",
-        badgeColor = GOOD,
-        btn = "Promote",
-        onClick = function()
-          TP.Ranks.PromoteToSwornBlade(pk)
-        end,
-      })
-    end
-  end
 
   addSection("Rank ladder")
   addCard({

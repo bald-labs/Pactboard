@@ -210,6 +210,10 @@ local function rebuildCache()
   cache.byShort = byShort
   cache.at = (TP.Now and TP.Now()) or time()
   cache.pending = false
+  -- Close Groups listings whose poster has been offline long enough
+  if TP.Groups and TP.Groups.Sweep then
+    TP.Groups.Sweep()
+  end
 end
 
 --- Mark someone online from live activity (guild chat / party) when roster lag lies.

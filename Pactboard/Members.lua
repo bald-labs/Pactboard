@@ -47,6 +47,40 @@ function TP.Members.Get(playerKey)
   return row
 end
 
+--- Recent roster newcomers (default 7 days) who are not Discord-linked yet.
+function TP.Members.NewCandidates(maxAgeDays)
+  maxAgeDays = tonumber(maxAgeDays) or 7
+  local members = ensure()
+  local now = TP.Now()
+  local cutoff = now - (maxAgeDays * 86400)
+  local out = {}
+  local seen = {}
+  for key, row in pairs(members) do
+    local short = (TP.ShortName(key) or ""):lower()
+    if short ~= "" and short ~= "?" and not seen[short] then
+      seen[short] = true
+      local first = tonumber(row.firstSeen) or tonumber(row.joinedAt) or 0
+      if first >= cutoff then
+        local linked = false
+        if TP.Discord and TP.Discord.IsLinked then
+          linked = TP.Discord.IsLinked(key) and true or false
+        end
+        if not linked then
+          table.insert(out, {
+            personKey = key,
+            firstSeen = first,
+            short = TP.ShortName(key),
+          })
+        end
+      end
+    end
+  end
+  table.sort(out, function(a, b)
+    return (a.firstSeen or 0) > (b.firstSeen or 0)
+  end)
+  return out
+end
+
 --- Officer override for when someone actually joined (unix time).
 function TP.Members.SetJoinedAt(playerKey, ts)
   if not TP.CanManagePact or not TP.CanManagePact() then
