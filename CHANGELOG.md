@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.13.0
+- Craft/Trade: Release returns a claim to Open; Done confirms and toasts Week life points
+- Welcome: Got role finishes Discord verify without leaving the desk
+- Groups: Join notifies the poster (toast + Invite+ nudge); joiner whisper updated
+- Lead/Atlas: easier tenure — searchable member list with Set / 30d / 60d; Atlas Tenure picker
+- Recruit tab: zone-themed guild pitches paste into chat (`/pact recruit`)
+
 ## 3.12.0
 - Craft/Trade: claimed work stays on the board (Open includes yours; Claimed filter; YOURS badge); Claim keeps you on the tab
 - Welcome decluttered: Board + live pass; checklist/guides live in Manual

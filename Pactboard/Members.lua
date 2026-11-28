@@ -247,6 +247,60 @@ function TP.Members.SetJoinedDaysAgo(playerKey, days)
   return TP.Members.SetJoinedAt(playerKey, TP.Now() - days * 86400)
 end
 
+--- Officer UI: pick a tenure preset (or custom days) for a member.
+function TP.Members.PromptTenure(playerKey, anchor)
+  if not (TP.CanManagePact and TP.CanManagePact()) and not (TP.IsOfficer and TP.IsOfficer()) then
+    TP.Print("Officers only.")
+    return
+  end
+  playerKey = TP.NormalizeKey(playerKey) or playerKey
+  if not playerKey then
+    return
+  end
+  local short = TP.ShortName(playerKey)
+  local cur = TP.Members.TenureDays(playerKey) or 0
+  local opts = {
+    { label = "Today (0d)", value = "0" },
+    { label = "7 days", value = "7" },
+    { label = "14 days", value = "14" },
+    { label = "30 days (Sellsword)", value = "30" },
+    { label = "45 days", value = "45" },
+    { label = "60 days (Mercenary)", value = "60" },
+    { label = "90 days", value = "90" },
+    { label = "Custom… (now " .. cur .. "d)", value = "custom" },
+  }
+  local function apply(days)
+    if TP.Members.SetJoinedDaysAgo(playerKey, days) then
+      if TP.UI and TP.UI.Toast then
+        TP.UI.Toast(short .. " · " .. tostring(days) .. "d in guild", 3)
+      end
+    end
+  end
+  if TP.UI and TP.UI.OpenPicker then
+    TP.UI.OpenPicker(anchor, "Tenure · " .. short, opts, function(value)
+      if value == "custom" then
+        if TP.Util and TP.Util.PromptNumber then
+          TP.Util.PromptNumber("Days in guild for " .. short .. ":", tostring(cur), function(n)
+            if n then
+              apply(n)
+            else
+              TP.Print("Enter a number of days.")
+            end
+          end)
+        end
+      elseif value then
+        apply(tonumber(value))
+      end
+    end)
+  elseif TP.Util and TP.Util.PromptNumber then
+    TP.Util.PromptNumber("Days in guild for " .. short .. ":", tostring(cur), function(n)
+      if n then
+        apply(n)
+      end
+    end)
+  end
+end
+
 --- Earliest join/first-seen across this character and linked alts (auto-tracked).
 function TP.Members.JoinedAt(playerKey)
   local members = ensure()

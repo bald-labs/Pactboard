@@ -125,6 +125,70 @@ function TP.Util.Confirm(title, onAccept)
   StaticPopup_Show("PACTBOARD_CONFIRM", title, nil, onAccept)
 end
 
+--- Prompt for a number (e.g. tenure days). onAccept(number).
+function TP.Util.PromptNumber(title, defaultText, onAccept)
+  StaticPopupDialogs["PACTBOARD_NUMBER"] = {
+    text = "%s",
+    button1 = ACCEPT or "OK",
+    button2 = CANCEL or "Cancel",
+    hasEditBox = true,
+    timeout = 0,
+    whileDead = true,
+    hideOnEscape = true,
+    preferredIndex = 3,
+    OnShow = function(self)
+      local box = self.editBox or (self.GetEditBox and self:GetEditBox())
+      if box then
+        box:SetText(tostring(defaultText or ""))
+        box:HighlightText()
+        box:SetFocus()
+      end
+    end,
+    OnAccept = function(self)
+      local box = self.editBox or (self.GetEditBox and self:GetEditBox())
+      local raw = box and box:GetText() or ""
+      local n = tonumber(raw)
+      local fn = self.data
+      if type(fn) == "function" then
+        fn(n, raw)
+      end
+    end,
+    EditBoxOnEnterPressed = function(self)
+      local parent = self:GetParent()
+      if parent and parent.button1 then
+        parent.button1:Click()
+      end
+    end,
+  }
+  StaticPopup_Show("PACTBOARD_NUMBER", title, nil, onAccept)
+end
+
+--- Put text in the chat edit box (does not send). User presses Enter.
+function TP.Util.PasteChat(msg)
+  msg = tostring(msg or ""):sub(1, 255)
+  if msg == "" then
+    return false
+  end
+  if ChatFrame_OpenChat then
+    ChatFrame_OpenChat(msg)
+    return true
+  end
+  local box = (ChatEdit_ChooseBoxForSend and ChatEdit_ChooseBoxForSend())
+    or (DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.editBox)
+  if box then
+    if ChatFrame_OpenChat then
+      ChatFrame_OpenChat(msg, DEFAULT_CHAT_FRAME)
+    else
+      box:Show()
+      box:SetFocus()
+      box:SetText(msg)
+    end
+    return true
+  end
+  TP.Print(msg)
+  return false
+end
+
 function TP.Util.HookItemLinks()
   if TP._itemLinkHooked then
     return

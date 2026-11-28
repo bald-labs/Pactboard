@@ -6,13 +6,14 @@ Pactboard = Pactboard or {}
 local TP = Pactboard
 TP.UI = {}
 
-local TAB_ORDER = { "welcome", "atlas", "craft", "trade", "groups", "week", "settings", "lead" }
+local TAB_ORDER = { "welcome", "atlas", "craft", "trade", "groups", "recruit", "week", "settings", "lead" }
 local TAB_LABELS = {
   welcome = "Welcome",
   atlas = "Atlas",
   craft = "Craft",
   trade = "Trade",
   groups = "Groups",
+  recruit = "Recruit",
   week = "Week",
   settings = "Settings",
   lead = "Lead",
@@ -41,6 +42,8 @@ local filters = {
   atlasOnline = "all",
   groupsKind = "all",
   groupsMode = "all",
+  recruitQuery = "",
+  tenureQuery = "",
 }
 local itemLinkTarget -- edit box waiting for shift-click item
 local toastFrame
@@ -582,6 +585,10 @@ local function openPicker(anchor, title, options, onSelect)
   if #p.options > 8 then
     p.search:SetFocus()
   end
+end
+
+function TP.UI.OpenPicker(anchor, title, options, onSelect)
+  openPicker(anchor or frame, title, options, onSelect)
 end
 
 local function getPick(key, width, placeholder)
@@ -1354,7 +1361,8 @@ local function renderWelcome()
     end
   end
 
-  addButtonRow({
+  local vStatus = TP.Discord and TP.Discord.VerifyStatus and select(1, TP.Discord.VerifyStatus()) or "none"
+  local welcomeBtns = {
     {
       key = "discordCta",
       label = p.discordLabel or "Discord",
@@ -1371,9 +1379,7 @@ local function renderWelcome()
     },
     {
       key = "welcomeVerify",
-      label = (TP.Discord and TP.Discord.VerifyStatus and select(1, TP.Discord.VerifyStatus()) == "verified")
-          and "Verified"
-        or "Verify",
+      label = vStatus == "verified" and "Verified" or "Verify",
       w = 90,
       onClick = function()
         if TP.Discord and TP.Discord.StartVerify then
@@ -1381,7 +1387,20 @@ local function renderWelcome()
         end
       end,
     },
-  })
+  }
+  if vStatus == "pending" or vStatus == "none" then
+    table.insert(welcomeBtns, {
+      key = "welcomeGotRole",
+      label = "Got role",
+      w = 90,
+      onClick = function()
+        if TP.Discord and TP.Discord.ConfirmVerified then
+          TP.Discord.ConfirmVerified()
+        end
+      end,
+    })
+  end
+  addButtonRow(welcomeBtns)
 
   if TP.IsOfficer() or (TP.CanManagePact and TP.CanManagePact()) then
     local officerBtns = {
@@ -1654,7 +1673,7 @@ local function renderSettings()
   addSection("About")
   addCard({
     title = "Pactboard v" .. tostring(TP.VERSION or "?"),
-    body = "WoW Forever · Interface 16001\n/pact manual · /pact help · keys 1-8",
+    body = "WoW Forever · Interface 16001\n/pact manual · /pact help · keys 1-9",
     badge = "LIVE",
     badgeColor = GOOD,
     btn = "Manual",
@@ -2084,17 +2103,33 @@ local function renderAtlas()
               end
             end
             if TP.CanManagePact and TP.CanManagePact() then
-              local noteMain = row.main
-              local hasNote = row.officerNote and row.officerNote ~= ""
-              cardOpts.btn3 = hasNote and "Clr note" or "Note..."
-              cardOpts.onClick3 = function()
-                if hasNote then
-                  TP.Util.Confirm("Clear officer note for " .. TP.ShortName(noteMain) .. "?", function()
-                    TP.Atlas.ClearOfficerNote(noteMain)
-                  end)
-                else
-                  TP.UI.ShowTab("lead")
-                  TP.Print("Pick the member under Lead -> Officer note to write one.")
+              local tenMain = row.main
+              if not cardOpts.btn2 then
+                cardOpts.btn2 = "Tenure"
+                cardOpts.onClick2 = function(self)
+                  if TP.Members and TP.Members.PromptTenure then
+                    TP.Members.PromptTenure(tenMain, self or frame)
+                  end
+                end
+                local noteMain = row.main
+                local hasNote = row.officerNote and row.officerNote ~= ""
+                cardOpts.btn3 = hasNote and "Clr note" or "Note..."
+                cardOpts.onClick3 = function()
+                  if hasNote then
+                    TP.Util.Confirm("Clear officer note for " .. TP.ShortName(noteMain) .. "?", function()
+                      TP.Atlas.ClearOfficerNote(noteMain)
+                    end)
+                  else
+                    TP.UI.ShowTab("lead")
+                    TP.Print("Pick the member under Lead -> Officer note to write one.")
+                  end
+                end
+              else
+                cardOpts.btn3 = "Tenure"
+                cardOpts.onClick3 = function(self)
+                  if TP.Members and TP.Members.PromptTenure then
+                    TP.Members.PromptTenure(tenMain, self or frame)
+                  end
                 end
               end
             end
@@ -2292,7 +2327,7 @@ local function renderCraft()
   end
   if myClaimedN > 0 and (filters.craft or "open") == "open" then
     addText(
-      myClaimedN .. " claimed by you — finish with Done (sorted to the top).",
+      myClaimedN .. " claimed by you — Done when finished, Release to reopen.",
       "GameFontHighlightSmall",
       WARN
     )
@@ -2323,8 +2358,18 @@ local function renderCraft()
         end
       elseif c.status == "claimed" then
         assignAction(slots, "Done", function()
-          TP.Craft.Complete(c.id)
+          local shown = (TP.Util and TP.Util.PlainItemName(c.item)) or c.item
+          TP.Util.Confirm("Mark craft done? Awards Week life points for " .. tostring(shown) .. ".", function()
+            TP.Craft.Complete(c.id)
+          end)
         end)
+        if samePlayer(c.crafter, me) or TP.IsOfficer() then
+          assignAction(slots, "Release", function()
+            TP.Util.Confirm("Release this claim back to Open?", function()
+              TP.Craft.Release(c.id)
+            end)
+          end)
+        end
       end
       if TP.Craft.CanPin and TP.Craft.CanPin(c) then
         assignAction(slots, c.pinned and "Unpin" or "Pin", function()
@@ -2558,7 +2603,7 @@ local function renderTrade()
   end
   if myClaimedN > 0 and (filters.trade or "open") == "open" then
     addText(
-      myClaimedN .. " claimed by you — finish with Done (sorted to the top).",
+      myClaimedN .. " claimed by you — Done when finished, Release to reopen.",
       "GameFontHighlightSmall",
       WARN
     )
@@ -2599,8 +2644,18 @@ local function renderTrade()
         end
       elseif t.status == "claimed" then
         assignAction(slots, "Done", function()
-          TP.Trade.Complete(t.id)
+          local shown = (TP.Util and TP.Util.PlainItemName(t.item)) or t.item
+          TP.Util.Confirm("Mark trade done? Awards Week life points for " .. tostring(shown) .. ".", function()
+            TP.Trade.Complete(t.id)
+          end)
         end)
+        if samePlayer(t.buyer, me) or TP.IsOfficer() then
+          assignAction(slots, "Release", function()
+            TP.Util.Confirm("Release this claim back to Open?", function()
+              TP.Trade.Release(t.id)
+            end)
+          end)
+        end
       end
       if TP.Trade.CanPin and TP.Trade.CanPin(t) then
         assignAction(slots, t.pinned and "Unpin" or "Pin", function()
@@ -3058,6 +3113,90 @@ local function renderGroups()
         end
       end
       addCard(cardOpts)
+    end
+  end
+  finish()
+end
+
+local function renderRecruit()
+  reset()
+  addText("Recruit", "GameFontNormalLarge", GOLD)
+  addText("Zone-themed guild pitches — fills chat; you press Enter.", "GameFontHighlight", CREAM)
+  addRule()
+
+  local cur = TP.Recruit and TP.Recruit.CurrentZoneName and TP.Recruit.CurrentZoneName()
+  addCard({
+    title = cur and ("Here: " .. cur) or "Current zone",
+    body = cur and "Paste a line themed to where you're standing."
+      or "Zone unknown — pick a button below.",
+    badge = cur and "NOW" or "?",
+    badgeColor = cur and GOOD or MUTED,
+    btn = "Paste here",
+    onClick = function()
+      if TP.Recruit and TP.Recruit.PasteCurrent then
+        TP.Recruit.PasteCurrent()
+      end
+    end,
+    btn2 = "Generic",
+    onClick2 = function()
+      local g = (profile() and profile().guildName) or "Mercenary Pact"
+      local t = (profile() and profile().tagline) or "Earn your keep."
+      if TP.Util and TP.Util.PasteChat then
+        TP.Util.PasteChat(
+          string.format("%s — %s Looking for solid players. Whisper me.", g, t)
+        )
+      end
+      if TP.UI and TP.UI.Toast then
+        TP.UI.Toast("Recruit line ready — pick chat & Enter", 3)
+      end
+    end,
+  })
+
+  local search = getEdit("recruit_search", 240)
+  search:ClearAllPoints()
+  search:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
+  search:Show()
+  search.edit:SetText(filters.recruitQuery or "")
+  if not search._pactRecruitSearch then
+    search._pactRecruitSearch = true
+    search.edit:SetScript("OnTextChanged", function(self, user)
+      if user then
+        filters.recruitQuery = self:GetText() or ""
+        scheduleSearchRefresh()
+      end
+    end)
+  end
+  bump(30)
+
+  local q = (filters.recruitQuery or ""):lower()
+  local sections = (TP.Recruit and TP.Recruit.Sections and TP.Recruit.Sections()) or {}
+  for _, sec in ipairs(sections) do
+    local rows = {}
+    for _, row in ipairs(sec.rows or {}) do
+      local zone, hook = row[1], row[2]
+      if q == "" or zone:lower():find(q, 1, true) or tostring(hook):lower():find(q, 1, true) then
+        table.insert(rows, row)
+      end
+    end
+    if #rows > 0 then
+      addSection(sec.region or "Zones")
+      for _, row in ipairs(rows) do
+        local zone = row[1]
+        local tip = row[2]
+        local here = cur and zone:lower() == cur:lower()
+        addCard({
+          title = zone,
+          body = tostring(tip or ""):gsub("<guild>", (profile().guildName or "Mercenary Pact")),
+          badge = here and "HERE" or "SAY",
+          badgeColor = here and GOOD or GOLD,
+          btn = "Paste",
+          onClick = function()
+            if TP.Recruit and TP.Recruit.Paste then
+              TP.Recruit.Paste(zone)
+            end
+          end,
+        })
+      end
     end
   end
   finish()
@@ -3763,74 +3902,92 @@ local function renderLead()
   end
 
   addSection("Tenure (days in guild)")
-  addCard({
-    title = "Automatic tracking",
-    body = "Pactboard starts counting the first time it sees someone on the roster.\n"
-      .. "Officers get a chat ping when someone hits a rank's day or life gate.\n"
-      .. "Only override below if the tracked join date is wrong.",
-  })
-  addText("Member", "GameFontDisableSmall", MUTED)
-  local tenWho = getPick("ten_who", 160, "Pick member...")
-  if not tenWho.value then
-    setPick("ten_who", nil, "Pick member...")
-  end
-  tenWho:ClearAllPoints()
-  tenWho:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
-  tenWho:SetScript("OnClick", function(self)
-    openPicker(self, "Member", rosterOptions(false), function(value, label)
-      if value ~= "" then
-        setPick("ten_who", value, label)
+  addText(
+    "Auto-tracks from first roster sighting. Tap Set on a member to fix days (7 / 30 / 60 / custom).",
+    "GameFontDisableSmall",
+    MUTED
+  )
+  local tenSearch = getEdit("tenure_search", 220)
+  tenSearch:ClearAllPoints()
+  tenSearch:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
+  tenSearch:Show()
+  tenSearch.edit:SetText(filters.tenureQuery or "")
+  if not tenSearch._pactTenSearch then
+    tenSearch._pactTenSearch = true
+    tenSearch.edit:SetScript("OnTextChanged", function(self, user)
+      if user then
+        filters.tenureQuery = self:GetText() or ""
+        scheduleSearchRefresh()
       end
     end)
-  end)
-  tenWho:Show()
+  end
   bump(30)
-  addText("Set days in guild to", "GameFontDisableSmall", MUTED)
-  local tenDays = getEdit("ten_days", 70)
-  tenDays:ClearAllPoints()
-  tenDays:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
-  tenDays:Show()
-  tenDays.edit:SetText("30")
-  local tenGo = btn("ten_go", "Set tenure", 100)
-  tenGo:ClearAllPoints()
-  tenGo:SetPoint("LEFT", tenDays, "RIGHT", 10, 0)
-  tenGo:SetScript("OnClick", function()
-    local who = picks.ten_who and picks.ten_who.value
-    if not who then
-      TP.Print("Pick a member.")
-      return
+  do
+    local q = (filters.tenureQuery or ""):lower()
+    local people = {}
+    local seen = {}
+    local function consider(key)
+      key = TP.NormalizeKey(key) or key
+      if not key then
+        return
+      end
+      local short = (TP.ShortName(key) or ""):lower()
+      if short == "" or short == "?" or seen[short] then
+        return
+      end
+      seen[short] = true
+      if q ~= "" and not short:find(q, 1, true) then
+        return
+      end
+      table.insert(people, key)
     end
-    TP.Members.SetJoinedDaysAgo(who, tenDays.edit:GetText())
-  end)
-  tenGo:Show()
-  bump(32)
-
-  if TP.Members and TP.db and TP.db.members then
-    addText("Longest tracked", "GameFontDisableSmall", MUTED)
-    local rows = {}
-    for key, _ in pairs(TP.db.members) do
-      table.insert(rows, key)
+    if TP.Roster and TP.Roster.List then
+      for _, row in ipairs(TP.Roster.List() or {}) do
+        consider(row.key or row.name)
+      end
     end
-    table.sort(rows, function(a, b)
+    if TP.db and TP.db.members then
+      for key in pairs(TP.db.members) do
+        consider(key)
+      end
+    end
+    table.sort(people, function(a, b)
       return (TP.Members.TenureDays(a) or 0) > (TP.Members.TenureDays(b) or 0)
     end)
-    local bits = {}
-    for i, key in ipairs(rows) do
-      if i > 5 then
+    local shown = 0
+    for _, key in ipairs(people) do
+      if shown >= 40 then
+        addText("… type to search for more members", "GameFontDisableSmall", MUTED)
         break
       end
-      table.insert(
-        bits,
-        string.format(
-          "  %s · %s · %s",
-          TP.ShortName(key),
-          TP.Members.FormatTenure(key),
-          TP.Members.FormatOffline(key)
-        )
-      )
+      shown = shown + 1
+      local days = TP.Members.TenureDays(key) or 0
+      local offline = TP.Members.FormatOffline and TP.Members.FormatOffline(key) or ""
+      local who = key
+      addCard({
+        title = TP.ShortName(key),
+        body = (TP.Members.FormatTenure(key) or (days .. "d"))
+          .. (offline ~= "" and (" · " .. offline) or ""),
+        badge = days .. "d",
+        badgeColor = days >= 60 and GOOD or (days >= 30 and GOLD or MUTED),
+        btn = "Set",
+        onClick = function(self)
+          if TP.Members and TP.Members.PromptTenure then
+            TP.Members.PromptTenure(who, self or frame)
+          end
+        end,
+        btn2 = "30d",
+        onClick2 = function()
+          TP.Members.SetJoinedDaysAgo(who, 30)
+        end,
+        btn3 = "60d",
+        onClick3 = function()
+          TP.Members.SetJoinedDaysAgo(who, 60)
+        end,
+      })
     end
-    if #bits > 0 then
-      addText(table.concat(bits, "\n"), "GameFontHighlightSmall", CREAM)
+    if shown == 0 then
+      addText("No members match.", "GameFontDisableSmall", MUTED)
     end
   end
   bump(8)
@@ -4073,6 +4230,7 @@ local renderers = {
   craft = renderCraft,
   trade = renderTrade,
   groups = renderGroups,
+  recruit = renderRecruit,
   week = renderWeek,
   settings = renderSettings,
   lead = renderLead,
@@ -4274,9 +4432,10 @@ function TP.UI.Init()
         ["3"] = "craft",
         ["4"] = "trade",
         ["5"] = "groups",
-        ["6"] = "week",
-        ["7"] = "settings",
-        ["8"] = "lead",
+        ["6"] = "recruit",
+        ["7"] = "week",
+        ["8"] = "settings",
+        ["9"] = "lead",
       }
       local tab = map[key]
       if tab then
@@ -4351,12 +4510,16 @@ function TP.UI.Init()
     rule:SetPoint("TOPRIGHT", -12, -50)
 
     tabButtons = {}
-    local x = 8
+    local x = 6
     for _, id in ipairs(TAB_ORDER) do
       local b = makeBtn(frame)
-      local tw = (id == "settings" or id == "welcome") and 72 or 64
-      if id == "groups" then
-        tw = 68
+      local tw = 56
+      if id == "welcome" or id == "settings" then
+        tw = 62
+      elseif id == "recruit" or id == "groups" then
+        tw = 60
+      elseif id == "lead" or id == "week" then
+        tw = 50
       end
       b:SetSize(tw, 24)
       b:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -56)
@@ -4374,11 +4537,11 @@ function TP.UI.Init()
         setTab(id)
       end)
       tabButtons[id] = b
-      x = x + tw + 4
+      x = x + tw + 2
     end
 
     local discordBtn = makeBtn(frame)
-    discordBtn:SetSize(78, 24)
+    discordBtn:SetSize(70, 24)
     discordBtn:SetPoint("TOPRIGHT", -34, -56)
     discordBtn:SetText("Discord")
     discordBtn:SetScript("OnClick", TP.OpenDiscord)

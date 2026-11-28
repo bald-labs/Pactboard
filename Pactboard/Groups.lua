@@ -374,9 +374,44 @@ function TP.Groups.Upsert(entry)
   entry.needHeal = clampNeed(entry.needHeal, 2)
   entry.needDps = clampNeed(entry.needDps, 5)
   normalizeJoined(entry)
+  local prev = nil
+  for _, row in ipairs(TP.db.groups) do
+    if row.id == entry.id then
+      prev = row
+      break
+    end
+  end
+  local me = TP.PlayerKey()
+  local newJoins = {}
+  if prev and me and prev.poster == me and entry.status == "open" then
+    local oldMap = {}
+    for _, j in ipairs(normalizeJoined(prev)) do
+      oldMap[(TP.ShortName(j.key) or ""):lower()] = true
+    end
+    for _, j in ipairs(entry.joined or {}) do
+      local sk = (TP.ShortName(j.key) or ""):lower()
+      if sk ~= "" and not oldMap[sk] then
+        table.insert(newJoins, j)
+      end
+    end
+  end
   for i, row in ipairs(TP.db.groups) do
     if row.id == entry.id then
       TP.db.groups[i] = entry
+      for _, j in ipairs(newJoins) do
+        local name = TP.ShortName(j.key)
+        TP.Print(
+          string.format(
+            "|cffffd100Groups:|r %s joined %s as %s — click Invite+.",
+            name,
+            tostring(entry.activity or "?"),
+            tostring(j.role or "?")
+          )
+        )
+        if TP.UI and TP.UI.Toast then
+          TP.UI.Toast(name .. " joined — Invite+", 5)
+        end
+      end
       return
     end
   end
@@ -558,6 +593,9 @@ function TP.Groups.Join(id, role)
     table.insert(g.joined, { key = me, role = role, at = TP.Now() })
   end
   TP.Print("Joined " .. tostring(g.activity) .. " as " .. role)
+  if TP.UI and TP.UI.Toast then
+    TP.UI.Toast("Joined · poster notified", 3)
+  end
   if TP.Doctor and TP.Doctor.MarkLive then
     TP.Doctor.MarkLive("groups")
   end
@@ -567,7 +605,7 @@ function TP.Groups.Join(id, role)
   if TP.Roster and TP.Roster.Whisper then
     TP.Roster.Whisper(
       g.poster,
-      string.format("Pactboard: I joined your %s as %s", g.activity, role)
+      string.format("Pactboard: I joined your %s as %s — Invite+ when ready", g.activity, role)
     )
   end
   if TP.UI then

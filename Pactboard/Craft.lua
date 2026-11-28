@@ -124,6 +124,38 @@ function TP.Craft.Claim(id)
   TP.Print("Craft not found or already claimed.")
 end
 
+function TP.Craft.Release(id)
+  TP.EnsureDB()
+  local me = TP.PlayerKey()
+  local officer = (TP.CanManagePact and TP.CanManagePact()) or (TP.IsOfficer and TP.IsOfficer())
+  for _, c in ipairs(TP.db.crafts) do
+    if c.id == id and c.status == "claimed" then
+      if me ~= c.crafter and not officer then
+        TP.Print("Only the crafter or an officer can release this claim.")
+        return
+      end
+      local shown = (TP.Util and TP.Util.PlainItemName(c.item)) or c.item
+      local was = c.crafter
+      c.status = "open"
+      c.crafter = nil
+      TP.Print("Released craft: " .. tostring(shown) .. " (back to Open)")
+      if c.requester and was and c.requester ~= was and TP.Roster and TP.Roster.Whisper then
+        TP.Roster.Whisper(c.requester, string.format("[Pactboard] Released your craft: %s (open again)", shown))
+      end
+      if TP.Comm then
+        TP.Comm.BroadcastCraft(c)
+      end
+      if TP.UI and TP.UI.FocusBoard then
+        TP.UI.FocusBoard("craft", "open")
+      elseif TP.UI and TP.UI.Refresh then
+        TP.UI.Refresh()
+      end
+      return
+    end
+  end
+  TP.Print("Craft not found or not claimed.")
+end
+
 function TP.Craft.Complete(id)
   TP.EnsureDB()
   local profile = (TP.Profile and TP.Profile.Get and TP.Profile.Get()) or PactboardProfile or {}
@@ -146,7 +178,12 @@ function TP.Craft.Complete(id)
         actor = me
       end
       TP.DB.AddContribution(actor, pts, "craftFulfilled", { item = c.item, id = c.id })
-      TP.Print(string.format("Craft done: %s (+%d contribution to %s)", c.item, pts, TP.ShortName(TP.PersonKeyForPlayer(actor))))
+      local who = TP.ShortName(TP.PersonKeyForPlayer(actor))
+      local shown = (TP.Util and TP.Util.PlainItemName(c.item)) or c.item
+      TP.Print(string.format("Craft done: %s (+%d contribution to %s)", shown, pts, who))
+      if TP.UI and TP.UI.Toast then
+        TP.UI.Toast(string.format("Craft done · +%d life to %s", pts, who), 4)
+      end
       if TP.Comm then TP.Comm.BroadcastCraft(c) end
       if TP.UI then TP.UI.Refresh() end
       return

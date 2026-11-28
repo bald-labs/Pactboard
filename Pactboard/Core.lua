@@ -2,7 +2,7 @@ Pactboard = Pactboard or {}
 local TP = Pactboard
 
 TP.ADDON_NAME = "Pactboard"
-TP.VERSION = "3.12.0"
+TP.VERSION = "3.13.0"
 
 BINDING_HEADER_PACTBOARD = "Pactboard"
 BINDING_NAME_PACTBOARD_TOGGLE = "Toggle Pactboard"
@@ -460,8 +460,14 @@ local function handleSlash(msg)
     TP.UI.Toggle()
     return
   end
-  if cmd == "atlas" or cmd == "craft" or cmd == "trade" or cmd == "groups" or cmd == "welcome" or cmd == "week" or cmd == "lead" or cmd == "settings" then
+  if cmd == "atlas" or cmd == "craft" or cmd == "trade" or cmd == "groups" or cmd == "recruit" or cmd == "welcome" or cmd == "week" or cmd == "lead" or cmd == "settings" then
     TP.UI.ShowTab(cmd)
+    return
+  end
+  if cmd == "lfgmsg" or cmd == "recruitmsg" then
+    if TP.Recruit and TP.Recruit.PasteCurrent then
+      TP.Recruit.PasteCurrent()
+    end
     return
   end
   if cmd == "verify" or cmd == "verify-discord" or cmd == "verifydiscord" or cmd == "dverify" then
@@ -822,13 +828,13 @@ local function handleSlash(msg)
     return
   end
   if cmd == "help" then
-    TP.Print("/pact · /pact welcome|atlas|craft|trade|groups|week|settings|lead|discord")
-    TP.Print("/pact groups · /pact lfg · /pact doctor · /pact live · /pact undo · /pact ready")
+    TP.Print("/pact · /pact welcome|atlas|craft|trade|groups|recruit|week|settings|lead|discord")
+    TP.Print("/pact groups · /pact lfg · /pact recruit · /pact doctor · /pact live · /pact undo · /pact ready")
     TP.Print("/pact verify · /pact verified · /pact sworn Name · /pact verify Main Alt")
     TP.Print("/pact unlink Main Alt · /pact tenure Name [daysAgo] · /pact bonus Name 5")
     TP.Print("/pact export [n|copy] · /pact copy · /pact digest · /pact bump · /pact sync · /pact purge")
     TP.Print("/pact bridge [test|webhook-url] · /pact flush - Discord companion")
-    TP.Print("/pact ready · /pact manual · /pact version · keys 1-8 switch tabs")
+    TP.Print("/pact ready · /pact manual · /pact version · keys 1-9 switch tabs")
     return
   end
   TP.Print("Unknown. Try /pact help")

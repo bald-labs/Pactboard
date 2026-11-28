@@ -6,6 +6,10 @@ TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
+  ["3.13.0"] = {
+    "Release claimed crafts/trades; Done confirms + life toast; Welcome Got role; Groups Join pings Invite+",
+    "Easier tenure (Lead Set/30d/60d + Atlas Tenure); Recruit tab with zone-themed guild chat pastes",
+  },
   ["3.12.0"] = {
     "Claimed crafts/trades stay on Craft/Trade tabs (Open + Claimed filters, YOURS badge)",
     "Welcome cleaned up; Settings companion doctor with restart/mismatch fixes; WowUp Forever install notes",

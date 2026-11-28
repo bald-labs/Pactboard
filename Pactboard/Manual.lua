@@ -9,17 +9,21 @@ function TP.Manual.Pages()
   local pages = {
     {
       title = "Open Pactboard",
-      body = "Type /pact. Tabs: Welcome · Atlas · Craft · Trade · Groups · Week · Settings"
+      body = "Type /pact. Tabs: Welcome · Atlas · Craft · Trade · Groups · Recruit · Week · Settings"
         .. (officer and " · Lead" or "")
-        .. ". Keys 1-8 switch tabs while the window is open.",
+        .. ". Keys 1-9 switch tabs while the window is open.",
     },
     {
       title = "First steps",
-      body = "1) Atlas - link alts and set your craft specialty.\n2) Craft / Trade - post or claim jobs.\n3) Groups - LFM/LFG for dungeons, quests, open world.\n4) Join Discord from Welcome.\n5) /pact verify -> paste !pact Name CODE in #get-verified.\n6) /pact verified when you get the Mercenary Pact role.",
+      body = "1) Atlas - link alts and set your craft specialty.\n2) Craft / Trade - post or claim jobs.\n3) Groups - LFM/LFG for dungeons, quests, open world.\n4) Join Discord from Welcome.\n5) /pact verify -> paste !pact Name CODE in #get-verified.\n6) Got role (or /pact verified) when Discord grants Mercenary Pact.",
     },
     {
       title = "Groups",
-      body = "Groups tab (or /pact groups / /pact lfg): post LFM or LFG. LFM sets Tank/Heal/DPS caps — Join fills a slot, Leave frees it. Poster can Invite +. Listings auto-close after 2 hours, or ~10 minutes after the poster goes offline.",
+      body = "Groups tab (or /pact groups / /pact lfg): post LFM or LFG. LFM sets Tank/Heal/DPS caps — Join fills a slot, Leave frees it. Poster gets a toast + chat nudge to Invite +. Listings auto-close after 2 hours, or ~10 minutes after the poster goes offline.",
+    },
+    {
+      title = "Recruit",
+      body = "Recruit tab: one button per zone with a themed guild pitch. Paste fills the chat box — pick Say/Yell/General and press Enter. /pact recruit or Paste here uses your current zone.",
     },
     {
       title = "Ranks",
@@ -39,13 +43,13 @@ function TP.Manual.Pages()
     },
     {
       title = "Craft / Trade claims",
-      body = "Claim stays on the Craft or Trade tab. Open filter shows open posts plus your claimed work (YOURS). Claimed filter = only yours in progress. Done marks it complete and awards life points.",
+      body = "Claim stays on the Craft or Trade tab. Open filter shows open posts plus your claimed work (YOURS). Claimed filter = only yours in progress. Done confirms and awards life points (toast). Release puts a stuck claim back to Open.",
     },
   }
   if officer then
     table.insert(pages, {
       title = "Officers / Lead",
-      body = "Lead → Needs attention is the officer inbox (new members, Discord→Sworn, promote-ready). Lead access names lock who sees Lead (example: Bald Templar,Nist). Keep companion/pactboard-bridge.mjs running; Settings shows heartbeat + secret fingerprint.",
+      body = "Lead → Needs attention is the officer inbox (new members, Discord→Sworn, promote-ready). Tenure section lists members with Set / 30d / 60d. Atlas cards also have Tenure. Lead access names lock who sees Lead. Keep companion/pactboard-bridge.mjs running; Settings shows heartbeat + secret fingerprint.",
     })
     table.insert(pages, {
       title = "Officer commands",

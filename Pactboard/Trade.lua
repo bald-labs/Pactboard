@@ -150,6 +150,38 @@ local function isFreePrice(price)
   return p == "" or p:find("free", 1, true) ~= nil
 end
 
+function TP.Trade.Release(id)
+  TP.EnsureDB()
+  local me = TP.PlayerKey()
+  local officer = (TP.CanManagePact and TP.CanManagePact()) or (TP.IsOfficer and TP.IsOfficer())
+  for _, t in ipairs(TP.db.trades) do
+    if t.id == id and t.status == "claimed" then
+      if me ~= t.buyer and not officer then
+        TP.Print("Only the buyer or an officer can release this claim.")
+        return
+      end
+      local shown = (TP.Util and TP.Util.PlainItemName(t.item)) or t.item
+      local was = t.buyer
+      t.status = "open"
+      t.buyer = nil
+      TP.Print("Released trade: " .. tostring(shown) .. " (back to Open)")
+      if t.seller and was and t.seller ~= was and TP.Roster and TP.Roster.Whisper then
+        TP.Roster.Whisper(t.seller, string.format("[Pactboard] Released your trade: %s (open again)", shown))
+      end
+      if TP.Comm then
+        TP.Comm.BroadcastTrade(t)
+      end
+      if TP.UI and TP.UI.FocusBoard then
+        TP.UI.FocusBoard("trade", "open")
+      elseif TP.UI and TP.UI.Refresh then
+        TP.UI.Refresh()
+      end
+      return
+    end
+  end
+  TP.Print("Listing not found or not claimed.")
+end
+
 function TP.Trade.Complete(id)
   TP.EnsureDB()
   local profile = (TP.Profile and TP.Profile.Get and TP.Profile.Get()) or PactboardProfile or {}
@@ -171,7 +203,12 @@ function TP.Trade.Complete(id)
         item = t.item,
         id = t.id,
       })
-      TP.Print(string.format("Trade done: %s (+%d to %s)", t.item, pts, TP.ShortName(TP.PersonKeyForPlayer(t.seller))))
+      local who = TP.ShortName(TP.PersonKeyForPlayer(t.seller))
+      local shown = (TP.Util and TP.Util.PlainItemName(t.item)) or t.item
+      TP.Print(string.format("Trade done: %s (+%d to %s)", shown, pts, who))
+      if TP.UI and TP.UI.Toast then
+        TP.UI.Toast(string.format("Trade done · +%d life to %s", pts, who), 4)
+      end
       if TP.Comm then TP.Comm.BroadcastTrade(t) end
       if TP.UI then TP.UI.Refresh() end
       return
