@@ -269,8 +269,16 @@ function startGatewayPresence(cfg) {
 const VERIFY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 /** Must match Pactboard Discord.MakeVerifyCode exactly. */
+function normalizeVerifyName(shortName) {
+  // Forever spaced names → single token (Bald Templar → Bald-Templar)
+  return String(shortName || "")
+    .trim()
+    .replace(/\s+/g, "-");
+}
+
 function makeVerifyCode(secret, shortName, day) {
-  const s = `${String(secret || "MercPactVerify")}|${String(shortName || "")}|${day}`.toUpperCase();
+  const name = normalizeVerifyName(shortName);
+  const s = `${String(secret || "MercPactVerify")}|${name}|${day}`.toUpperCase();
   let h = 0;
   for (let i = 0; i < s.length; i++) {
     h = (h * 33 + s.charCodeAt(i)) % 2147483647;
@@ -453,20 +461,21 @@ async function pollVerifyChannel(cfg, state) {
     const lower = content.toLowerCase();
     if (!lower.startsWith(prefix)) continue;
 
-    // !pact Name CODE   (preferred — works for every addon user)
-    // !pact CODE        (legacy queue-based)
+    // !pact Name CODE          (preferred — Name may be Bald-Templar)
+    // !pact Bald Templar CODE  (spaced Forever names; last token is the code)
+    // !pact CODE               (legacy queue-based)
     const rest = content.slice(prefix.length).trim();
     const parts = rest.split(/\s+/).filter(Boolean);
     let shortName = null;
     let code = null;
     if (parts.length >= 2) {
-      shortName = parts[0];
-      code = parts[1].toUpperCase();
+      code = parts[parts.length - 1].toUpperCase();
+      shortName = normalizeVerifyName(parts.slice(0, -1).join(" "));
     } else if (parts.length === 1) {
       code = parts[0].toUpperCase();
       const pending = state.pendingVerifies || {};
       const row = pending[code];
-      if (row) shortName = row.short;
+      if (row) shortName = normalizeVerifyName(row.short);
     }
 
     if (!code || !shortName) {

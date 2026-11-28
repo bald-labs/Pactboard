@@ -35,10 +35,16 @@ function TP.CanManagePact()
   if me == "" then
     return false
   end
+  -- Forever spaced names: accept "Bald Templar", "Bald-Templar", or legacy first-token "Bald"
+  local meFold = me:gsub("[%s%-]+", "")
+  local meFirst = (me:match("^(%S+)") or me)
   for name in string.gmatch(raw, "[^,]+") do
     name = name:gsub("^%s+", ""):gsub("%s+$", ""):lower()
-    if name ~= "" and name == me then
-      return true
+    if name ~= "" then
+      local nameFold = name:gsub("[%s%-]+", "")
+      if name == me or nameFold == meFold or name == meFirst then
+        return true
+      end
     end
   end
   return false

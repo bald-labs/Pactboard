@@ -2,7 +2,7 @@ Pactboard = Pactboard or {}
 local TP = Pactboard
 
 TP.ADDON_NAME = "Pactboard"
-TP.VERSION = "3.9.2"
+TP.VERSION = "3.9.3"
 
 BINDING_HEADER_PACTBOARD = "Pactboard"
 BINDING_NAME_PACTBOARD_TOGGLE = "Toggle Pactboard"
@@ -80,16 +80,94 @@ function TP.PlayerKey(unit)
   return name .. "-" .. realm
 end
 
+--- Character name without realm. Forever allows spaces; those often appear as
+--- hyphens inside Name-Realm keys ("Bald-Templar-Realm"). Never take only the
+--- first hyphen segment — that turned "Bald Templar" into "Bald" and broke invites.
 function TP.ShortName(playerKey)
   if not playerKey or playerKey == "" then
     return "?"
   end
-  local name = strsplit("-", tostring(playerKey))
-  name = tostring(name or playerKey)
-  name = name:gsub("[^%w%s%-_']", "")
-  name = name:gsub("^%s+", ""):gsub("%s+$", "")
-  if name == "" then
+  local s = tostring(playerKey)
+  local realm = realmName()
+  local stripped = false
+  if realm and realm ~= "" then
+    local variants = {
+      "-" .. realm,
+      "-" .. realm:gsub("%s+", ""),
+      "-" .. realm:gsub("%s+", "-"),
+    }
+    local lower = s:lower()
+    for i = 1, #variants do
+      local suf = variants[i]
+      if #s > #suf and lower:sub(-#suf) == suf:lower() then
+        s = s:sub(1, #s - #suf)
+        stripped = true
+        break
+      end
+    end
+  end
+  if not stripped then
+    -- Fallback only when the key clearly includes a realm:
+    --   "Bald Templar-Realm" (space name + realm) or "Bald-Templar-Realm" (2+ hyphens).
+    -- Do NOT strip a single "Bald-Templar" — that is the character name on Forever.
+    local hyphenCount = 0
+    for _ in s:gmatch("-") do
+      hyphenCount = hyphenCount + 1
+    end
+    local looksLikeRealmKey = hyphenCount >= 2 or s:find("%s%-") ~= nil
+    if looksLikeRealmKey then
+      local charName, realmPart = s:match("^(.+)%-([^%-]+)$")
+      if charName and realmPart and not realmPart:find("%s") then
+        s = charName
+      end
+    end
+  end
+  s = s:gsub("[^%w%s%-_']", "")
+  s = s:gsub("^%s+", ""):gsub("%s+$", "")
+  -- Forever encodes spaces as hyphens in many Name-Realm keys — show the toon name.
+  if s ~= "" and not s:find(" ", 1, true) and s:find("-", 1, true) then
+    s = s:gsub("%-", " ")
+  end
+  if s == "" then
     return "?"
+  end
+  return s
+end
+
+--- Single-token form for Discord !pact lines (spaces → hyphens).
+function TP.DiscordName(playerKey)
+  local short = TP.ShortName(playerKey)
+  if not short or short == "?" then
+    return short
+  end
+  return short:gsub("%s+", "-")
+end
+
+--- Name for InviteUnit / Whisper. Forever expects the spaced character name.
+function TP.ChatName(playerKey)
+  return TP.ShortName(playerKey)
+end
+
+function TP.InviteUnit(playerKey)
+  local name = TP.ChatName(playerKey)
+  if not name or name == "" or name == "?" then
+    return nil
+  end
+  local tried = { name }
+  if name:find(" ", 1, true) then
+    table.insert(tried, name:gsub("%s+", "-"))
+  elseif name:find("-", 1, true) then
+    table.insert(tried, name:gsub("%-", " "))
+  end
+  for i = 1, #tried do
+    local n = tried[i]
+    if InviteUnit then
+      pcall(InviteUnit, n)
+      return n
+    elseif C_PartyInfo and C_PartyInfo.InviteUnit then
+      pcall(C_PartyInfo.InviteUnit, n)
+      return n
+    end
   end
   return name
 end
@@ -389,10 +467,11 @@ local function handleSlash(msg)
     return
   end
   if cmd == "verify" or cmd == "verify-discord" or cmd == "verifydiscord" or cmd == "dverify" then
-    -- /pact verify Main Alt -> officer alt link; bare /pact verify -> Discord character verify
-    local main, alt = rest:match("^(%S+)%s+(%S+)$")
-    if main and alt then
-      TP.Atlas.OfficerVerify(main, alt)
+    -- /pact verify Main Alt -> officer alt link (names may include spaces)
+    -- bare /pact verify -> Discord character verify
+    local main, alt = rest:match("^(.+)%s+(%S+)$")
+    if main and alt and rest:find("%s") then
+      TP.Atlas.OfficerVerify(trim(main), alt)
     elseif TP.Discord and TP.Discord.StartVerify then
       TP.Discord.StartVerify()
     end
@@ -419,9 +498,9 @@ local function handleSlash(msg)
     return
   end
   if cmd == "tenure" then
-    local who, days = rest:match("^(%S+)%s+(%d+)$")
+    local who, days = rest:match("^(.+)%s+(%d+)$")
     if who and days then
-      TP.Members.SetJoinedDaysAgo(who, tonumber(days))
+      TP.Members.SetJoinedDaysAgo(trim(who), tonumber(days))
     elseif rest ~= "" then
       local key = TP.NormalizeKey(rest) or rest
       TP.Print(string.format("%s · %s · %s", TP.ShortName(key), TP.Members.FormatTenure(key), TP.Members.FormatOffline(key)))
@@ -431,8 +510,9 @@ local function handleSlash(msg)
     return
   end
   if cmd == "unlink" then
-    local main, alt = rest:match("^(%S+)%s+(%S+)$")
+    local main, alt = rest:match("^(.+)%s+(%S+)$")
     if main and alt then
+      main = trim(main)
       TP.Util.Confirm("Unlink " .. alt .. " from " .. main .. "?", function()
         TP.Atlas.RemoveAlt(main, alt)
       end)
@@ -442,9 +522,9 @@ local function handleSlash(msg)
     return
   end
   if cmd == "bonus" then
-    local who, pts, reason = rest:match("^(%S+)%s+(%-?%d+)%s*(.*)$")
+    local who, pts, reason = rest:match("^(.+)%s+(%-?%d+)%s*(.*)$")
     if who and pts then
-      TP.Week.OfficerBonus(who, tonumber(pts), reason)
+      TP.Week.OfficerBonus(trim(who), tonumber(pts), reason)
     else
       TP.Print("Usage: /pact bonus Name 5 [reason]")
     end

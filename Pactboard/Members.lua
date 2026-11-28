@@ -219,7 +219,12 @@ function TP.Members.IngestRosterRow(info)
     row.firstSeen = now
     isNew = true
   end
-  row.short = info.short or row.short or TP.ShortName(key)
+  -- Always refresh from ShortName so Forever spaced names stay correct
+  -- (older builds truncated "Bald Templar" to "Bald" via strsplit).
+  row.short = TP.ShortName(key)
+  if (not row.short or row.short == "?") and info.short then
+    row.short = info.short
+  end
   row.level = info.level or row.level
   row.class = info.class or row.class
   row.rankName = info.rankName or row.rankName

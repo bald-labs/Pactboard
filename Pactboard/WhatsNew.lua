@@ -6,6 +6,10 @@ TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
+  ["3.9.3"] = {
+    "Forever names with spaces show in full (Bald Templar, not Bald)",
+    "Invite / Whisper / Discord verify use your real toon name",
+  },
   ["3.9.2"] = {
     "Lead ranks made clearer: Life pts vs Days in guild, labeled fields, plain setup buttons",
     "Week ladder shows contribution + tenure requirements in plain English",

@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.9.3
+- Fix Forever spaced names: "Bald Templar" no longer truncates to "Bald"
+- Invite / Whisper / Discord verify use the full character name
+- Companion `!pact` accepts spaced or hyphenated names (last token is the code)
+
 ## 3.9.2
 - Lead ranks/tenure UI clarified: plain-English life vs days, labeled editors, clearer setup tools
 - Week ladder shows life + day gates in readable form

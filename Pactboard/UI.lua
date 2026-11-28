@@ -1580,7 +1580,7 @@ local function renderSettings()
   if vStatus == "verified" then
     vBody = "This character is marked verified in Pactboard."
   elseif vStatus == "pending" then
-    local me = TP.ShortName(TP.PlayerKey())
+    local me = (TP.DiscordName and TP.DiscordName(TP.PlayerKey())) or TP.ShortName(TP.PlayerKey())
     vBody = "Paste in #get-verified: |cffffff00!pact "
       .. me
       .. " "

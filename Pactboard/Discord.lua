@@ -242,9 +242,10 @@ local function dayBucket(ts)
 end
 
 --- Must match companion makeVerifyCode() exactly.
+--- Normalize spaces to hyphens so "Bald Templar" and "Bald-Templar" share a code.
 function TP.Discord.MakeVerifyCode(shortName, day)
-  shortName = tostring(shortName or ""):gsub("%s+", "")
-  if shortName == "" then
+  shortName = tostring(shortName or ""):gsub("%s+", "-")
+  if shortName == "" or shortName == "?" then
     return nil
   end
   day = tonumber(day) or dayBucket()
@@ -266,9 +267,11 @@ function TP.Discord.MakeVerifyCode(shortName, day)
 end
 
 function TP.Discord.VerifyCommand(shortName, code)
-  shortName = TP.ShortName(shortName or TP.PlayerKey())
-  code = code or TP.Discord.MakeVerifyCode(shortName)
-  return string.format("!pact %s %s", shortName, code)
+  local token = (TP.DiscordName and TP.DiscordName(shortName or TP.PlayerKey()))
+    or TP.ShortName(shortName or TP.PlayerKey())
+  token = tostring(token or ""):gsub("%s+", "-")
+  code = code or TP.Discord.MakeVerifyCode(token)
+  return string.format("!pact %s %s", token, code)
 end
 
 --- Start Discord character verify. Works for every member - no /reload, no wowDir.
@@ -280,7 +283,8 @@ function TP.Discord.StartVerify()
     TP.Print("Could not read your character name yet - try again in a moment.")
     return nil
   end
-  local short = TP.ShortName(me)
+  local short = (TP.DiscordName and TP.DiscordName(me)) or TP.ShortName(me)
+  short = tostring(short or ""):gsub("%s+", "-")
   local code = TP.Discord.MakeVerifyCode(short)
   local cmd = TP.Discord.VerifyCommand(short, code)
   d.verify = d.verify or {}

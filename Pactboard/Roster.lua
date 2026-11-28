@@ -33,11 +33,14 @@ local function realmSuffix()
 end
 
 local function normalizeName(name)
-  name = tostring(name or "")
-  -- strip realm if present for short compares
-  local short = strsplit("-", name)
-  short = tostring(short or name):gsub("^%s+", ""):gsub("%s+$", "")
-  return short
+  if TP.ShortName then
+    local short = TP.ShortName(name)
+    if short and short ~= "?" then
+      return short
+    end
+  end
+  name = tostring(name or ""):gsub("^%s+", ""):gsub("%s+$", "")
+  return name
 end
 
 local function fullKey(name)
@@ -444,7 +447,7 @@ function TP.Roster.FindKey(shortOrKey)
 end
 
 function TP.Roster.Whisper(playerKey, message)
-  local short = normalizeName(playerKey)
+  local short = (TP.ChatName and TP.ChatName(playerKey)) or normalizeName(playerKey)
   if not short or short == "" or short == "?" then
     return
   end

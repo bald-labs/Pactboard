@@ -335,15 +335,11 @@ function TP.Groups.Invite(id)
   if not g then
     return
   end
-  local short = TP.ShortName(g.poster)
-  if InviteUnit then
-    pcall(InviteUnit, short)
-    TP.Print("Invited " .. short)
-  elseif C_PartyInfo and C_PartyInfo.InviteUnit then
-    pcall(C_PartyInfo.InviteUnit, short)
+  local short = (TP.InviteUnit and TP.InviteUnit(g.poster)) or TP.ShortName(g.poster)
+  if short and short ~= "?" then
     TP.Print("Invited " .. short)
   else
-    TP.Print("Invite: /invite " .. short)
+    TP.Print("Invite: /invite " .. tostring(TP.ShortName(g.poster)))
   end
 end
 
