@@ -1,6 +1,6 @@
 # Pactboard
 
-Guild desk for **Mercenary Pact** on **WoW Forever** (`Interface: 16001`). Version **3.9.2**.
+Guild desk for **Mercenary Pact** on **WoW Forever** (`Interface: 16001`). Version **3.9.3**.
 
 A focused in-game HQ: verified alts, craft queue, trade board, weekly contribution ranks, and officer tools — black and gold, built for Forever.
 
@@ -28,7 +28,7 @@ Build a release zip:
 
 ```bash
 ./scripts/package-pactboard.sh
-# → dist/Pactboard-3.9.2.zip
+# → dist/Pactboard-3.9.3.zip
 ```
 
 ## Features
