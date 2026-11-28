@@ -5476,38 +5476,28 @@ function TP.UI.Init()
     mini:SetScript("OnDragStop", function(self)
       self:SetScript("OnUpdate", nil)
     end)
-    -- Forever rejects SetNormalTexture(nil) - build a circular button with textures only.
+    -- LibDBIcon-style circular minimap button (Forever-safe: no nil textures).
+    -- SpadeMini is a circular TGA with transparent corners so no dark square leaks.
     local bg = mini:CreateTexture(nil, "BACKGROUND")
     bg:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
     bg:SetSize(20, 20)
-    bg:SetPoint("CENTER")
-    mini:SetNormalTexture("Interface\\AddOns\\Pactboard\\Media\\Spade")
-    local nt = mini:GetNormalTexture()
-    if nt then
-      nt:ClearAllPoints()
-      nt:SetPoint("CENTER")
-      nt:SetSize(18, 18)
-      nt:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    end
-    mini:SetPushedTexture("Interface\\AddOns\\Pactboard\\Media\\Spade")
-    local pt = mini:GetPushedTexture()
-    if pt then
-      pt:ClearAllPoints()
-      pt:SetPoint("CENTER")
-      pt:SetSize(16, 16)
-      pt:SetTexCoord(0.1, 0.9, 0.1, 0.9)
-    end
+    bg:SetPoint("TOPLEFT", mini, "TOPLEFT", 7, -5)
+    local icon = mini:CreateTexture(nil, "ARTWORK")
+    icon:SetTexture("Interface\\AddOns\\Pactboard\\Media\\SpadeMini")
+    icon:SetSize(17, 17)
+    icon:SetPoint("TOPLEFT", mini, "TOPLEFT", 7, -6)
+    mini.icon = icon
     local border = mini:CreateTexture(nil, "OVERLAY")
     border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
     border:SetSize(53, 53)
-    border:SetPoint("TOPLEFT", -10, 10)
+    border:SetPoint("TOPLEFT")
     mini.border = border
     pcall(function()
       mini:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
       local ht = mini:GetHighlightTexture()
       if ht then
-        ht:SetBlendMode("ADD")
         ht:SetAllPoints(mini)
+        ht:SetBlendMode("ADD")
       end
     end)
     mini:RegisterForClicks("LeftButtonUp", "RightButtonUp")

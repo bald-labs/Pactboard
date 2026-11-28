@@ -6,6 +6,9 @@ TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
+  ["3.22.2"] = {
+    "Circular minimap icon fixed (no dark square)",
+  },
   ["3.22.1"] = {
     "Fix minimap button crash on Forever",
   },

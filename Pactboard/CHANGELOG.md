@@ -1,5 +1,8 @@
 # Changelog
 
+## 3.22.2
+- Fix: circular minimap icon — new SpadeMini asset with transparent corners + LibDBIcon layout (no dark square)
+
 ## 3.22.1
 - Fix: minimap button crash (`SetNormalTexture(nil)` on Forever) - circular button builds again
 
