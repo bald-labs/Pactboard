@@ -1,5 +1,8 @@
 # Changelog
 
+## 3.18.1
+- Fix hitching when guildmates log in/out: coalesce roster rebuilds, stop GuildRoster request loops, skip duplicate member ingest, light UI updates
+
 ## 3.18.0
 - Go-live polish: clearer tabs (Home / Group / Ranks / Prefs), tooltips on hover
 - Buttons fit Forever fonts (wider auto-size); shortened clipped labels across Lead/Prefs

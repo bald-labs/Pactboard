@@ -481,6 +481,7 @@ function TP.Members.FormatOffline(playerKey)
 end
 
 --- Called from Roster rebuild / GUILD_ROSTER_UPDATE.
+--- Cheap path when only online/offline flips (login storms).
 function TP.Members.IngestRosterRow(info)
   if not info or not info.key then
     return
@@ -504,6 +505,33 @@ function TP.Members.IngestRosterRow(info)
       row.alertNewAt = now
     end
   end
+
+  local wantOnline = info.online and true or false
+  local rankSame = (row.rankIndex == info.rankIndex)
+    and (not info.rankName or row.rankName == info.rankName)
+  local levelSame = (not info.level or row.level == info.level)
+  local classSame = (not info.class or row.class == info.class)
+
+  -- Fast path: known member, only presence changed
+  if not isNew and row.short and rankSame and levelSame and classSame then
+    if wantOnline then
+      row.online = true
+      row.lastOnlineAt = now
+      row.rosterOfflineSec = 0
+    else
+      if row.online then
+        row.lastOfflineAt = now
+      end
+      row.online = false
+      if info.offlineSec and info.offlineSec > 0 then
+        row.rosterOfflineSec = info.offlineSec
+        row.lastOnlineAt = now - info.offlineSec
+      end
+    end
+    row.updated = now
+    return
+  end
+
   -- Always refresh from ShortName so Forever spaced names stay correct
   -- (older builds truncated "Bald Templar" to "Bald" via strsplit).
   row.short = TP.ShortName(key)
@@ -514,7 +542,7 @@ function TP.Members.IngestRosterRow(info)
   row.class = info.class or row.class
   row.rankName = info.rankName or row.rankName
   row.rankIndex = info.rankIndex
-  if info.online then
+  if wantOnline then
     row.online = true
     row.lastOnlineAt = now
     row.rosterOfflineSec = 0
@@ -703,17 +731,17 @@ function TP.Members.Init()
   TP._membersHooked = true
   TP.Members.DedupeKeys()
   local f = CreateFrame("Frame")
-  f:RegisterEvent("GUILD_ROSTER_UPDATE")
+  -- Do NOT hook GUILD_ROSTER_UPDATE here - Roster.rebuildCache already ingests.
+  -- A second full pass on every login/logout was a major lag source.
   f:RegisterEvent("PLAYER_ENTERING_WORLD")
   f:SetScript("OnEvent", function(_, event)
-    if event == "GUILD_ROSTER_UPDATE" then
-      TP.Members.RefreshFromRoster()
-    elseif event == "PLAYER_ENTERING_WORLD" then
+    if event == "PLAYER_ENTERING_WORLD" then
       TP.After(2, function()
         if TP.Roster and TP.Roster.Request then
           TP.Roster.Request(true)
         end
         TP.Members.DedupeKeys()
+        -- One ingest after login is enough; roster events handle the rest
         TP.Members.RefreshFromRoster()
       end)
     end

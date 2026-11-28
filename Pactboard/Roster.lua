@@ -19,7 +19,11 @@ local cache = {
   hooked = false,
 }
 
-local REQUEST_GAP = 8 -- seconds between GuildRoster() calls
+local REQUEST_GAP = 12 -- seconds between GuildRoster() calls
+local REBUILD_COALESCE = 0.35 -- merge bursty GUILD_ROSTER_UPDATE into one rebuild
+local UI_LIGHT_GAP = 1.5 -- tab count / header only
+local UI_FULL_GAP = 8 -- full tab re-render while board is open
+local SWEEP_GAP = 30 -- Groups.Sweep during rebuilds
 
 local function realmSuffix()
   if GetNormalizedRealmName then
@@ -164,6 +168,13 @@ local function parseRosterRow(i)
 end
 
 local function rebuildCache()
+  if cache._rebuilding then
+    cache._rebuildAgain = true
+    return
+  end
+  cache._rebuilding = true
+  cache._rebuildAgain = false
+
   local out = {}
   local byKey, byShort = {}, {}
   local n = GetNumGuildMembers and GetNumGuildMembers() or 0
@@ -221,9 +232,60 @@ local function rebuildCache()
   cache.byShort = byShort
   cache.at = (TP.Now and TP.Now()) or time()
   cache.pending = false
-  -- Close Groups listings whose poster has been offline long enough
-  if TP.Groups and TP.Groups.Sweep then
+  cache._rebuilding = false
+
+  -- Throttle Groups.Sweep - OnlineMap must not Request GuildRoster during rebuild
+  local now = cache.at
+  if TP.Groups and TP.Groups.Sweep and (not cache._sweepAt or (now - cache._sweepAt) >= SWEEP_GAP) then
+    cache._sweepAt = now
     TP.Groups.Sweep()
+  end
+
+  if cache._rebuildAgain then
+    cache._rebuildAgain = false
+    if TP.After then
+      TP.After(REBUILD_COALESCE, rebuildCache)
+    else
+      rebuildCache()
+    end
+  end
+end
+
+--- Read cache only. Never calls GuildRoster() - safe during paint / rebuild / scans.
+local function ensureCache()
+  if #cache.members == 0 and not cache._rebuilding then
+    rebuildCache()
+  end
+end
+
+local function scheduleRebuild()
+  if cache._rebuildQueued then
+    return
+  end
+  cache._rebuildQueued = true
+  local delay = REBUILD_COALESCE
+  if TP.After then
+    TP.After(delay, function()
+      cache._rebuildQueued = false
+      rebuildCache()
+      -- Light UI: tab badges / header. Full re-render is rare and throttled.
+      local now = (TP.Now and TP.Now()) or time()
+      if TP.UI and TP.UI.OnRosterUpdated then
+        TP.UI.OnRosterUpdated(now)
+      elseif TP.UI and TP.UI.Refresh then
+        if not cache._uiAt or (now - cache._uiAt) >= UI_FULL_GAP then
+          cache._uiAt = now
+          TP.UI.Refresh()
+        end
+      end
+      if TP.Members and TP.Members.ScanThresholdAlerts then
+        -- Already self-throttled to 20s; uses cache-only Members now
+        TP.Members.ScanThresholdAlerts()
+      end
+    end)
+  else
+    cache._rebuildQueued = false
+    rebuildCache()
   end
 end
 
@@ -266,17 +328,8 @@ function TP.Roster.Init()
   f:RegisterEvent("GROUP_ROSTER_UPDATE")
   f:SetScript("OnEvent", function(_, event, ...)
     if event == "GUILD_ROSTER_UPDATE" then
-      rebuildCache()
-      if TP.Members and TP.Members.ScanThresholdAlerts then
-        TP.Members.ScanThresholdAlerts()
-      end
-      local now = (TP.Now and TP.Now()) or time()
-      if not cache._uiAt or (now - cache._uiAt) >= 2 then
-        cache._uiAt = now
-        if TP.UI and TP.UI.Refresh then
-          TP.UI.Refresh()
-        end
-      end
+      -- Coalesce: login/logout storms fire many updates in a row
+      scheduleRebuild()
     elseif event == "PLAYER_GUILD_UPDATE" or event == "PLAYER_ENTERING_WORLD" then
       TP.Roster.Request(true)
     elseif event == "GROUP_ROSTER_UPDATE" then
@@ -313,6 +366,10 @@ function TP.Roster.Request(force)
   if not force and cache.at > 0 and (now - cache.at) < REQUEST_GAP then
     return
   end
+  -- Never request while we are already rebuilding from a previous update
+  if cache._rebuilding then
+    return
+  end
   cache.pending = true
   if C_GuildInfo and C_GuildInfo.GuildRoster then
     pcall(C_GuildInfo.GuildRoster)
@@ -320,24 +377,21 @@ function TP.Roster.Request(force)
     pcall(GuildRoster)
   end
   -- If the event never fires (some builds), rebuild from whatever is currently available.
-  TP.After(1.0, function()
+  TP.After(1.25, function()
     if cache.pending then
-      rebuildCache()
+      scheduleRebuild()
     end
   end)
 end
 
+--- Cache-only refresh. Does NOT call GuildRoster() - safe from UI paint and scans.
 function TP.Roster.Refresh()
-  TP.Roster.Request(false)
-  -- Prefer cache; if empty, do a synchronous rebuild from current client data
-  if #cache.members == 0 then
-    rebuildCache()
-  end
+  ensureCache()
 end
 
 function TP.Roster.Members(opts)
   opts = opts or {}
-  TP.Roster.Refresh()
+  ensureCache()
   local me = TP.PlayerKey and TP.PlayerKey()
   local out = {}
   for _, m in ipairs(cache.members) do
@@ -364,7 +418,7 @@ function TP.Roster.Lookup(playerKey)
   if not playerKey or playerKey == "" then
     return nil
   end
-  TP.Roster.Refresh()
+  ensureCache()
   local key = fullKey(playerKey)
   local short = normalizeName(playerKey)
   return cache.byKey[key] or cache.byShort[short:lower()]
@@ -389,8 +443,9 @@ function TP.Roster.IsOnline(playerKey)
 end
 
 --- Safe map: missing keys are nil; use TP.Roster.MapOnline for boolean reads.
+--- Cache-only - never triggers GuildRoster (prevents login/logout lag loops).
 function TP.Roster.OnlineMap()
-  TP.Roster.Refresh()
+  ensureCache()
   local map = {}
   for _, m in ipairs(cache.members) do
     map[m.key] = m.online and true or false
@@ -428,7 +483,7 @@ function TP.Roster.OnlineDot(playerKey, onlineMap)
 end
 
 function TP.Roster.OnlineCount()
-  TP.Roster.Refresh()
+  ensureCache()
   local n = 0
   for _, m in ipairs(cache.members) do
     if m.online then

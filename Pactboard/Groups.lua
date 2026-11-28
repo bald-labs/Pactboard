@@ -291,9 +291,15 @@ local function closeEntry(g, reason, silent)
   end
 end
 
-function TP.Groups.Sweep()
+local _lastSweepAt = 0
+
+function TP.Groups.Sweep(force)
   ensure()
   local now = TP.Now()
+  if not force and _lastSweepAt > 0 and (now - _lastSweepAt) < 15 then
+    return false
+  end
+  _lastSweepAt = now
   local changed = false
   local onlineMap = (TP.Roster and TP.Roster.OnlineMap and TP.Roster.OnlineMap()) or {}
   for _, g in ipairs(TP.db.groups) do
@@ -324,7 +330,7 @@ end
 
 function TP.Groups.List(opts)
   ensure()
-  TP.Groups.Sweep()
+  TP.Groups.Sweep(false)
   opts = opts or {}
   local out = {}
   local me = TP.PlayerKey()

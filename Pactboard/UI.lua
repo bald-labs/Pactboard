@@ -4740,6 +4740,35 @@ function TP.UI.Refresh()
   end
 end
 
+--- Called after coalesced roster rebuilds (login/logout). Prefer light updates
+--- so the whole board is not torn down on every online flip.
+function TP.UI.OnRosterUpdated(now)
+  if not frame then
+    return
+  end
+  now = now or (TP.Now and TP.Now()) or time()
+  if not frame:IsShown() then
+    return
+  end
+  -- Always cheap: header + tab badges
+  paintHeader()
+  refreshTabs()
+  -- Full tab re-render only for online-sensitive tabs, and rarely
+  local needsOnline = activeTab == "atlas"
+    or activeTab == "week"
+    or activeTab == "lead"
+    or activeTab == "groups"
+    or activeTab == "welcome"
+  if not needsOnline then
+    return
+  end
+  if TP._rosterUiFullAt and (now - TP._rosterUiFullAt) < 8 then
+    return
+  end
+  TP._rosterUiFullAt = now
+  TP.UI.Refresh()
+end
+
 function TP.UI.ShowTab(tab)
   if not frame then
     TP.UI.Init()
