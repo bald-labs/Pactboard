@@ -2,7 +2,7 @@ Pactboard = Pactboard or {}
 local TP = Pactboard
 
 TP.ADDON_NAME = "Pactboard"
-TP.VERSION = "3.19.0"
+TP.VERSION = "3.20.0"
 
 BINDING_HEADER_PACTBOARD = "Pactboard"
 BINDING_NAME_PACTBOARD_TOGGLE = "Toggle Pactboard"
@@ -485,9 +485,14 @@ local function handleSlash(msg)
     TP.UI.Toggle()
     return
   end
-  if cmd == "atlas" or cmd == "craft" or cmd == "trade" or cmd == "groups" or cmd == "recruit" or cmd == "welcome" or cmd == "week" or cmd == "lead" or cmd == "settings" then
-    TP.UI.ShowTab(cmd)
-    return
+  if cmd == "atlas" or cmd == "craft" or cmd == "trade" or cmd == "groups" or cmd == "layer" or cmd == "recruit" or cmd == "welcome" or cmd == "week" or cmd == "lead" or cmd == "settings" then
+    -- bare /pact layer opens the tab; /pact layer ask handled below when rest is set
+    if cmd == "layer" and rest ~= "" then
+      -- fall through to layer subcommands
+    else
+      TP.UI.ShowTab(cmd)
+      return
+    end
   end
   if cmd == "lfgmsg" or cmd == "recruitmsg" then
     if TP.Recruit and TP.Recruit.PasteCurrent then
@@ -718,12 +723,15 @@ local function handleSlash(msg)
       if TP.Layer and TP.Layer.Cancel then
         TP.Layer.Cancel()
       end
+      if TP.UI and TP.UI.ShowTab then
+        TP.UI.ShowTab("layer")
+      end
       return
     end
     if sub == "host" or sub == "host on" then
       if TP.Settings then
         TP.Settings.Set("layerHost", true)
-        TP.Print("Layer host ON - you'll see Invite on Group when someone asks.")
+        TP.Print("Layer host ON - Invite shows on the Layer tab.")
       end
       return
     end
@@ -734,16 +742,36 @@ local function handleSlash(msg)
       end
       return
     end
-    if sub == "" or sub == "ask" then
+    if sub == "leave" or sub == "leave on" then
+      if TP.Settings then
+        TP.Settings.Set("layerAutoLeave", true)
+        TP.Print("Layer auto-leave ON (~8s after you accept).")
+      end
+      return
+    end
+    if sub == "leave off" then
+      if TP.Settings then
+        TP.Settings.Set("layerAutoLeave", false)
+        TP.Print("Layer auto-leave OFF.")
+      end
+      return
+    end
+    if sub == "" then
+      if TP.UI and TP.UI.ShowTab then
+        TP.UI.ShowTab("layer")
+      end
+      return
+    end
+    if sub == "ask" then
       if TP.Layer and TP.Layer.Ask then
         TP.Layer.Ask()
       end
       if TP.UI and TP.UI.ShowTab then
-        TP.UI.ShowTab("groups")
+        TP.UI.ShowTab("layer")
       end
       return
     end
-    TP.Print("Usage: /pact layer | /pact layer cancel | /pact layer host | /pact layer host off")
+    TP.Print("Usage: /pact layer | ask | cancel | host | host off | leave | leave off")
     return
   end
   if cmd == "options" or cmd == "config" then
@@ -901,8 +929,8 @@ local function handleSlash(msg)
     return
   end
   if cmd == "help" then
-    TP.Print("/pact - /pact welcome|atlas|craft|trade|groups|recruit|week|settings|lead|discord")
-    TP.Print("/pact invite AltName - /pact layer - /pact groups - /pact recruit - /pact doctor - /pact live")
+    TP.Print("/pact - /pact welcome|atlas|craft|trade|groups|layer|recruit|week|settings|lead")
+    TP.Print("/pact layer [ask|cancel|host|leave] - /pact invite AltName - /pact groups - /pact doctor")
     TP.Print("/pact verify - /pact verified - /pact sworn Name - /pact verify Main Alt")
     TP.Print("/pact unlink Main Alt - /pact tenure Name [daysAgo] - /pact bonus Name 5")
     TP.Print("/pact export [n|copy] - /pact copy - /pact digest - /pact bump - /pact sync - /pact purge")

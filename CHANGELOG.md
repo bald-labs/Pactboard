@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.20.0
+- Dedicated **Layer** tab (Ask / Host Invite / quick prefs) - removed from Group
+- Auto-leave party ~8s after accepting a layer invite (Prefs: Layer leave)
+- `/pact layer` opens the tab; key **6**
+
 ## 3.19.0
 - Guild layer swap: Ask guild / Host Invite on Group tab (Forever has no readable layer IDs - party invite is the swap)
 - Prefs: Layer host + Layer chat; `/pact layer` / `cancel` / `host`

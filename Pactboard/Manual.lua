@@ -9,13 +9,13 @@ function TP.Manual.Pages()
   local pages = {
     {
       title = "Open Pactboard",
-      body = "Type /pact. Tabs: Home - Atlas - Craft - Trade - Group - Recruit - Ranks - Prefs (- Lead for officers)"
+      body = "Type /pact. Tabs: Home - Atlas - Craft - Trade - Group - Layer - Recruit - Ranks - Prefs"
         .. (officer and " - Lead" or "")
-        .. ". Keys 1-9 switch tabs while the window is open.",
+        .. ". Keys 1-9 switch tabs (6 = Layer).",
     },
     {
       title = "First steps",
-      body = "1) Atlas - link alts and set your craft specialty.\n2) Need an alt invited? On the alt, Discord: !pact invite AltName - guild mates Invite from Atlas or /ginvite.\n3) Craft / Trade - post or claim jobs.\n4) Groups - LFM/LFG.\n5) Join Discord from Welcome.\n6) /pact verify -> paste in #get-verified -> Got role.",
+      body = "1) Atlas - link alts and set your craft specialty.\n2) Need an alt invited? On the alt, Discord: !pact invite AltName - guild mates Invite from Atlas or /ginvite.\n3) Craft / Trade - post or claim jobs.\n4) Groups - LFM/LFG. Layer - swap layers.\n5) Join Discord from Welcome.\n6) /pact verify -> paste in #get-verified -> Got role.",
     },
     {
       title = "Groups",
@@ -23,8 +23,8 @@ function TP.Manual.Pages()
     },
     {
       title = "Layer swap",
-      body = "Forever hides layer IDs - swaps work by party invite. Group tab -> Ask guild (or /pact layer). Hosts with Layer host ON (Prefs) see Invite. Accept the party invite and stay grouped briefly. /pact layer cancel stops your ask.",
-    },
+      body = "Layer tab (or /pact layer / key 6). Forever hides layer IDs - swaps use party invites. Ask guild; hosts Invite. With Layer leave ON, you leave the party ~8s after accepting. /pact layer cancel stops your ask. Host / Leave / Chat toggles live on the tab and in Prefs.",
+    }
     {
       title = "Recruit",
       body = "Recruit tab: one button per zone with a themed guild pitch. Paste fills the chat box - pick Say/Yell/General and press Enter. /pact recruit or Paste here uses your current zone.",

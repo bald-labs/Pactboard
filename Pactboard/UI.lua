@@ -6,7 +6,7 @@ Pactboard = Pactboard or {}
 local TP = Pactboard
 TP.UI = {}
 
-local TAB_ORDER = { "welcome", "atlas", "craft", "trade", "groups", "recruit", "week", "settings", "lead" }
+local TAB_ORDER = { "welcome", "atlas", "craft", "trade", "groups", "layer", "recruit", "week", "settings", "lead" }
 -- Short strip labels (id keys stay stable for slash / saved defaultTab).
 local TAB_LABELS = {
   welcome = "Home",
@@ -14,6 +14,7 @@ local TAB_LABELS = {
   craft = "Craft",
   trade = "Trade",
   groups = "Group",
+  layer = "Layer",
   recruit = "Recruit",
   week = "Ranks",
   settings = "Prefs",
@@ -24,7 +25,8 @@ local TAB_HINTS = {
   atlas = "Roster, alts, specialty",
   craft = "Enchant / craft requests",
   trade = "BoEs and mats",
-  groups = "LFM / LFG + layer swap",
+  groups = "LFM / LFG listings",
+  layer = "Guild layer swap",
   recruit = "Zone recruit pastes",
   week = "Contribution and rank path",
   settings = "Options and Discord",
@@ -1172,10 +1174,16 @@ local function refreshTabs()
       label = string.format("Trade %d", g.openT)
     elseif id == "groups" then
       local gn = TP.Groups and TP.Groups.OpenCount and TP.Groups.OpenCount() or 0
+      if gn > 0 then
+        label = string.format("Group %d", gn)
+      end
+    elseif id == "layer" then
       local ln = TP.Layer and TP.Layer.OpenCount and TP.Layer.OpenCount() or 0
-      local total = gn + ln
-      if total > 0 then
-        label = string.format("Group %d", total)
+      local mine = TP.Layer and TP.Layer.MyOpen and TP.Layer.MyOpen()
+      if mine then
+        label = "Layer *"
+      elseif ln > 0 then
+        label = string.format("Layer %d", ln)
       end
     elseif id == "atlas" then
       local pending = #(TP.Atlas and TP.Atlas.PendingForMe and TP.Atlas.PendingForMe() or {})
@@ -1535,12 +1543,12 @@ local function renderWelcome()
       end
     end,
     btn2 = (pendingAlts > 0 or openAltInv > 0) and "Atlas"
-      or (layerN > 0 and "Group")
+      or (layerN > 0 and "Layer")
       or (g.staleN > 0 and "Stale" or "Ranks"),
     onClick2 = (pendingAlts > 0 or openAltInv > 0) and function()
       TP.UI.ShowTab("atlas")
     end or (layerN > 0 and function()
-      TP.UI.ShowTab("groups")
+      TP.UI.ShowTab("layer")
     end or (g.staleN > 0 and function()
       filters.craft = "stale"
       TP.UI.ShowTab("craft")
@@ -1670,6 +1678,14 @@ local function renderWelcome()
       end,
     },
     {
+      key = "welcomeJumpLayer",
+      label = "Layer",
+      w = 72,
+      onClick = function()
+        TP.UI.ShowTab("layer")
+      end,
+    },
+    {
       key = "welcomeJumpWeek",
       label = "Ranks",
       w = 72,
@@ -1781,8 +1797,9 @@ local function renderSettings()
   toggleSetting("announceGuild", "set_announce", "Announce: ON", "Announce: OFF", 130)
   toggleSetting("layerHost", "set_layerhost", "Layer host: ON", "Layer host: OFF", 140)
   toggleSetting("layerAnnounce", "set_layerann", "Layer chat: ON", "Layer chat: OFF", 140)
+  toggleSetting("layerAutoLeave", "set_layerleave", "Layer leave: ON", "Layer leave: OFF", 140)
   addText(
-    "Layer host: show Invite when guildmates ask to swap. Layer chat: also post asks to guild chat.",
+    "Layer host: Invite when guildmates ask. Layer chat: post asks to guild. Layer leave: leave party ~8s after you accept.",
     "GameFontDisableSmall",
     MUTED
   )
@@ -1999,7 +2016,7 @@ local function renderSettings()
   addSection("About")
   addCard({
     title = "Pactboard v" .. tostring(TP.VERSION or "?"),
-    body = "WoW Forever - Interface 16001\n/pact manual - /pact help - keys 1-9",
+    body = "WoW Forever - Interface 16001\n/pact manual - /pact help - keys 1-9 (6 = Layer)",
     badge = "LIVE",
     badgeColor = GOOD,
     btn = "Guide",
@@ -3176,28 +3193,38 @@ local function renderTrade()
 end
 
 
-local function renderGroups()
+local function renderLayer()
   reset()
-  addText("Group", "GameFontNormalLarge", GOLD)
-  addText("LFM need players - LFG need a group. Dungeons, quests, open world.", "GameFontHighlight", CREAM)
+  addText("Layer", "GameFontNormalLarge", GOLD)
+  addText(
+    "Forever hides layer IDs. Swap by party invite from a guildmate on another layer.",
+    "GameFontHighlight",
+    CREAM
+  )
   addRule()
 
-  -- Forever: layer IDs are hidden; swaps work via party invite from another layer.
-  addSection("Layer swap")
-  addText(
-    "Ask the guild for a party invite from another layer. Accept it and stay grouped briefly.",
-    "GameFontDisableSmall",
-    MUTED
-  )
-  local myLayer = TP.Layer and TP.Layer.MyOpen and TP.Layer.MyOpen()
   local hostOn = not TP.Layer or not TP.Layer.IsHost or TP.Layer.IsHost()
+  local autoLeave = not TP.Layer or not TP.Layer.AutoLeaveOn or TP.Layer.AutoLeaveOn()
+  local myLayer = TP.Layer and TP.Layer.MyOpen and TP.Layer.MyOpen()
+
+  addSection("Your ask")
   if myLayer then
+    local waitBody = "Zone: "
+      .. (myLayer.zone or "?")
+      .. "\nAccept the party invite when a host sends it."
+    if myLayer.status == "invited" then
+      waitBody = waitBody
+        .. "\nInvite marked - "
+        .. (autoLeave and "leaving party ~8s after you join." or "leave the party when ready.")
+    elseif autoLeave then
+      waitBody = waitBody .. "\nAuto-leave is ON (~8s after you accept)."
+    else
+      waitBody = waitBody .. "\nAuto-leave is OFF - leave the party yourself after the swap."
+    end
     addCard({
-      title = "You asked - waiting",
-      body = "Zone: "
-        .. (myLayer.zone or "?")
-        .. "\nAccept the party invite when a host sends it. Stay grouped to keep their layer.",
-      badge = "ASK",
+      title = myLayer.status == "invited" and "Invite coming - waiting" or "You asked - waiting",
+      body = waitBody,
+      badge = myLayer.status == "invited" and "JOIN" or "ASK",
       badgeColor = WARN,
       btn = "Cancel",
       onClick = function()
@@ -3209,8 +3236,8 @@ local function renderGroups()
   else
     addCard({
       title = "Need a different layer?",
-      body = hostOn and "Hosts in the guild see your ask and can Invite you."
-        or "Turn on Layer host in Prefs if you want to help others too.",
+      body = "Ask the guild. A host Invites you to their party (their layer)."
+        .. (autoLeave and "\nAfter you accept, Pactboard leaves the party in ~8s." or "\nTurn on Layer leave in Prefs to auto-leave after."),
       badge = "SWAP",
       badgeColor = GOLD,
       btn = "Ask guild",
@@ -3219,12 +3246,22 @@ local function renderGroups()
           TP.Layer.Ask()
         end
       end,
-      btn2 = "Prefs",
+      btn2 = "Cancel ask",
       onClick2 = function()
-        TP.UI.ShowTab("settings")
+        if TP.Layer and TP.Layer.Cancel then
+          TP.Layer.Cancel()
+        end
       end,
     })
   end
+
+  addSection("Host invites")
+  addText(
+    hostOn and "You are hosting - Invite guildmates who ask."
+      or "Hosting is OFF - turn it on below to see Invite buttons.",
+    "GameFontDisableSmall",
+    MUTED
+  )
   local layerReqs = (TP.Layer and TP.Layer.ListOpen and TP.Layer.ListOpen()) or {}
   local meKey = TP.PlayerKey and TP.PlayerKey()
   local meFold = meKey and TP.FoldName and TP.FoldName(meKey) or ""
@@ -3243,8 +3280,14 @@ local function renderGroups()
           .. "\nInvite them to your party (your layer).",
         badge = "HOST",
         badgeColor = GOOD,
-        btn = "Invite",
+        btn = hostOn and "Invite" or "Host off",
         onClick = function()
+          if not hostOn then
+            if TP.Settings then
+              TP.Settings.Set("layerHost", true)
+            end
+            return
+          end
           if TP.Layer and TP.Layer.Invite then
             TP.Layer.Invite(rid)
           end
@@ -3258,15 +3301,66 @@ local function renderGroups()
       })
     end
   end
-  if shownHost == 0 and hostOn then
-    addText("No open layer asks right now.", "GameFontDisableSmall", MUTED)
-  elseif not hostOn and shownHost > 0 then
-    addText(
-      shownHost .. " ask(s) waiting - turn on Layer host in Prefs to help.",
-      "GameFontDisableSmall",
-      MUTED
-    )
+  if shownHost == 0 then
+    addText("No open layer asks from the guild right now.", "GameFontDisableSmall", MUTED)
   end
+
+  addSection("Quick prefs")
+  local hostBtn = btn(
+    "layerTabHost",
+    hostOn and "Host: ON" or "Host: OFF",
+    110
+  )
+  hostBtn:ClearAllPoints()
+  hostBtn:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
+  hostBtn:SetScript("OnClick", function()
+    if TP.Settings then
+      TP.Settings.Toggle("layerHost")
+    end
+  end)
+  hostBtn:Show()
+  local leaveBtn = btn(
+    "layerTabLeave",
+    autoLeave and "Leave: ON" or "Leave: OFF",
+    110
+  )
+  leaveBtn:ClearAllPoints()
+  leaveBtn:SetPoint("LEFT", hostBtn, "RIGHT", 8, 0)
+  leaveBtn:SetScript("OnClick", function()
+    if TP.Settings then
+      TP.Settings.Toggle("layerAutoLeave")
+    end
+  end)
+  leaveBtn:Show()
+  local chatOn = not TP.Settings or TP.Settings.Get("layerAnnounce") ~= false
+  local chatBtn = btn(
+    "layerTabChat",
+    chatOn and "Chat: ON" or "Chat: OFF",
+    110
+  )
+  chatBtn:ClearAllPoints()
+  chatBtn:SetPoint("LEFT", leaveBtn, "RIGHT", 8, 0)
+  chatBtn:SetScript("OnClick", function()
+    if TP.Settings then
+      TP.Settings.Toggle("layerAnnounce")
+    end
+  end)
+  chatBtn:Show()
+  bump(28)
+  addText(
+    "Host = offer Invites. Leave = auto Leave Party ~8s after you accept. Chat = guild announce on ask.",
+    "GameFontDisableSmall",
+    MUTED
+  )
+  addText("/pact layer  -  /pact layer cancel  -  key 6", "GameFontDisableSmall", MUTED)
+  finish()
+end
+
+local function renderGroups()
+  reset()
+  addText("Group", "GameFontNormalLarge", GOLD)
+  addText("LFM need players - LFG need a group. Dungeons, quests, open world.", "GameFontHighlight", CREAM)
+  addRule()
 
   addSection("Post")
   local curKind = picks.grpKind and picks.grpKind.value or "dungeon"
@@ -4801,6 +4895,7 @@ local renderers = {
   craft = renderCraft,
   trade = renderTrade,
   groups = renderGroups,
+  layer = renderLayer,
   recruit = renderRecruit,
   week = renderWeek,
   settings = renderSettings,
@@ -4868,6 +4963,7 @@ function TP.UI.OnRosterUpdated(now, presenceOnly)
     or activeTab == "week"
     or activeTab == "lead"
     or activeTab == "groups"
+    or activeTab == "layer"
     or activeTab == "welcome"
   if not needsOnline then
     return
@@ -5039,10 +5135,10 @@ function TP.UI.Init()
         ["3"] = "craft",
         ["4"] = "trade",
         ["5"] = "groups",
-        ["6"] = "recruit",
-        ["7"] = "week",
-        ["8"] = "settings",
-        ["9"] = "lead",
+        ["6"] = "layer",
+        ["7"] = "recruit",
+        ["8"] = "week",
+        ["9"] = "settings",
       }
       local tab = map[key]
       if tab then
