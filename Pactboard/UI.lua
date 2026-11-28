@@ -3138,14 +3138,22 @@ local function renderLead()
   addText("Live settings sync to members on Pactboard.", "GameFontHighlight", CREAM)
   addRule()
 
-  -- Needs attention inbox (newcomers + Discord→Sworn + promote-ready)
+  -- Needs attention: only real joins + people still behind in-game rank
   local attn = (TP.Officers and TP.Officers.NeedsAttention and TP.Officers.NeedsAttention())
-    or { newcomers = {}, sworn = {}, promo = {}, total = 0 }
+    or {
+      newcomers = {},
+      sworn = {},
+      promo = {},
+      total = 0,
+      newcomersTotal = 0,
+      swornTotal = 0,
+      promoTotal = 0,
+    }
   addSection("Needs attention")
-  if attn.total == 0 then
+  if (attn.total or 0) == 0 then
     addCard({
       title = "All clear",
-      body = "No newcomers waiting on Discord, and nobody is queued for Sworn Blade or a contribution promote.",
+      body = "No new joins, Discord→Sworn, or contribution promotes waiting.",
       badge = "OK",
       badgeColor = GOOD,
       btn = "Refresh",
@@ -3160,17 +3168,23 @@ local function renderLead()
     addCard({
       title = string.format(
         "%d waiting · %d new · %d Discord→Sworn · %d promote",
-        attn.total,
-        #attn.newcomers,
-        #attn.sworn,
-        #attn.promo
+        attn.total or 0,
+        attn.newcomersTotal or #attn.newcomers,
+        attn.swornTotal or #attn.sworn,
+        attn.promoTotal or #attn.promo
       ),
-      body = "Handle the cards below. /pact ready lists the same queues in chat.",
+      body = "Only people who still need an in-game promote. Dismiss hides a card. /pact ready for the full chat list.",
       badge = "ACT",
       badgeColor = WARN,
       btn = "/pact ready",
       onClick = function()
         SlashCmdList.PACTBOARD("ready")
+      end,
+      btn2 = "Clear new",
+      onClick2 = function()
+        if TP.Members and TP.Members.ClearNewcomerAlerts then
+          TP.Members.ClearNewcomerAlerts()
+        end
       end,
     })
     for _, row in ipairs(attn.newcomers) do
@@ -3178,9 +3192,9 @@ local function renderLead()
       local ago = TP.Util and TP.Util.RelativeTime(row.firstSeen) or ""
       addCard({
         title = "New · " .. TP.ShortName(pk),
-        body = "Tenure tracking started"
+        body = "Joined the tracked roster"
           .. (ago ~= "" and (" · " .. ago) or "")
-          .. "\nPoint them at /pact verify for Discord.",
+          .. "\nPoint them at /pact verify.",
         badge = "NEW",
         badgeColor = WARN,
         btn = "Whisper",
@@ -3189,11 +3203,16 @@ local function renderLead()
             TP.Roster.Whisper(pk, "Welcome - /pact verify then paste !pact Name CODE in #get-verified")
           end
         end,
-        btn2 = "Who",
+        btn2 = "Dismiss",
         onClick2 = function()
-          SlashCmdList.PACTBOARD("who " .. TP.ShortName(pk))
+          if TP.Members and TP.Members.DismissAttention then
+            TP.Members.DismissAttention(pk)
+          end
         end,
       })
+    end
+    if (attn.newcomersMore or 0) > 0 then
+      addText("+" .. attn.newcomersMore .. " more new · /pact ready", "GameFontDisableSmall", MUTED)
     end
     for _, cand in ipairs(attn.sworn) do
       local pk = cand.personKey
@@ -3206,23 +3225,38 @@ local function renderLead()
         onClick = function()
           TP.Ranks.PromoteToSwornBlade(pk)
         end,
+        btn2 = "Dismiss",
+        onClick2 = function()
+          if TP.Members and TP.Members.DismissAttention then
+            TP.Members.DismissAttention(pk)
+          end
+        end,
       })
+    end
+    if (attn.swornMore or 0) > 0 then
+      addText("+" .. attn.swornMore .. " more Discord→Sworn · /pact ready", "GameFontDisableSmall", MUTED)
     end
     for _, cand in ipairs(attn.promo) do
       local pk = cand.personKey
       addCard({
         title = TP.ShortName(pk) .. " -> " .. (cand.current and cand.current.name or "?"),
-        body = string.format(
-          "%d life · ready for contribution promote",
-          cand.score or 0
-        ),
+        body = string.format("%d life · in-game rank still behind", cand.score or 0),
         badge = "PROMOTE",
         badgeColor = GOLD,
         btn = "Promote",
         onClick = function()
           TP.Ranks.PromoteToEarned(pk)
         end,
+        btn2 = "Dismiss",
+        onClick2 = function()
+          if TP.Members and TP.Members.DismissAttention then
+            TP.Members.DismissAttention(pk)
+          end
+        end,
       })
+    end
+    if (attn.promoMore or 0) > 0 then
+      addText("+" .. attn.promoMore .. " more promotes · /pact ready", "GameFontDisableSmall", MUTED)
     end
   end
 

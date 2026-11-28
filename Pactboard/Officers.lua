@@ -61,16 +61,33 @@ function TP.Officers.RoleLabel()
   return "Member"
 end
 
---- Single officer inbox: newcomers, Discord→Sworn, contribution promotes.
+--- Single officer inbox: real newcomers, Discord→Sworn, contribution promotes.
+--- Caps lists so Lead stays scannable; full lists stay on /pact ready.
 function TP.Officers.NeedsAttention()
-  local newcomers = (TP.Members and TP.Members.NewCandidates and TP.Members.NewCandidates(7)) or {}
+  local newcomers = (TP.Members and TP.Members.NewCandidates and TP.Members.NewCandidates(3)) or {}
   local sworn = (TP.Ranks and TP.Ranks.DiscordSwornCandidates and TP.Ranks.DiscordSwornCandidates())
     or {}
   local promo = (TP.Ranks and TP.Ranks.PromotionCandidates and TP.Ranks.PromotionCandidates()) or {}
+  local function take(list, n)
+    local out = {}
+    for i = 1, math.min(n, #list) do
+      out[i] = list[i]
+    end
+    return out, math.max(0, #list - n)
+  end
+  local newShow, newMore = take(newcomers, 3)
+  local swornShow, swornMore = take(sworn, 5)
+  local promoShow, promoMore = take(promo, 5)
   return {
-    newcomers = newcomers,
-    sworn = sworn,
-    promo = promo,
+    newcomers = newShow,
+    sworn = swornShow,
+    promo = promoShow,
+    newcomersMore = newMore,
+    swornMore = swornMore,
+    promoMore = promoMore,
+    newcomersTotal = #newcomers,
+    swornTotal = #sworn,
+    promoTotal = #promo,
     total = #newcomers + #sworn + #promo,
   }
 end

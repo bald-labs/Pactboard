@@ -648,21 +648,46 @@ end
 function TP.Ranks.PromotionCandidates()
   local out = {}
   TP.EnsureDB()
+  local dismissed = TP.db.attentionDismissed or {}
   for personKey, score in pairs(TP.db.contribution) do
-    local prog = TP.Ranks.Progress(personKey)
-    local meta = TP.db.rankMeta[personKey] or {}
-    local earnedId = prog.current and prog.current.id
-    if earnedId and meta.lastPromotedRankId ~= earnedId then
-      -- Candidate if their earned Pactboard rank is above last promoted snapshot
-      -- Always include if never promoted and above recruit
-      local ranks = profileRanks()
-      local earnedIdx, promotedIdx = 0, 0
-      for i, r in ipairs(ranks) do
-        if r.id == earnedId then earnedIdx = i end
-        if r.id == meta.lastPromotedRankId then promotedIdx = i end
-      end
-      if earnedIdx > promotedIdx and (prog.current.minLifetime or 0) > 0 then
-        table.insert(out, prog)
+    local short = (TP.ShortName(personKey) or ""):lower()
+    if short ~= "" and not dismissed[short] then
+      local prog = TP.Ranks.Progress(personKey)
+      local meta = TP.db.rankMeta[personKey] or {}
+      local earned = prog.current
+      local earnedId = earned and earned.id
+      if earnedId and meta.lastPromotedRankId ~= earnedId and (earned.minLifetime or 0) > 0 and not earned.officerOnly then
+        local ranks = profileRanks()
+        local earnedIdx, promotedIdx = 0, 0
+        for i, r in ipairs(ranks) do
+          if r.id == earnedId then
+            earnedIdx = i
+          end
+          if r.id == meta.lastPromotedRankId then
+            promotedIdx = i
+          end
+        end
+        if earnedIdx > promotedIdx then
+          -- Must actually meet the earned rank gates (tenure / Discord / life)
+          local okReq = select(1, TP.Ranks.MeetsRequirements(personKey, earned))
+          if okReq then
+            -- Skip if in-game guild rank is already at/above the mapped rank
+            local behind = true
+            if earned.blizzardIndex ~= nil then
+              local idx = findGuildRosterIndex(personKey)
+              if idx then
+                local _, _, guildIdx = GetGuildRosterInfo(idx)
+                if guildIdx ~= nil and guildIdx <= earned.blizzardIndex then
+                  -- Classic: lower index = higher authority
+                  behind = false
+                end
+              end
+            end
+            if behind then
+              table.insert(out, prog)
+            end
+          end
+        end
       end
     end
   end
@@ -861,10 +886,12 @@ function TP.Ranks.DiscordSwornCandidates()
     return {}
   end
   TP.EnsureDB()
+  local dismissed = TP.db.attentionDismissed or {}
   local out = {}
   local linked = (TP.db and TP.db.discordLinked) or {}
   for personKey, row in pairs(linked) do
-    if row and not row.swornPromoted then
+    local short = (TP.ShortName(personKey) or ""):lower()
+    if row and not row.swornPromoted and short ~= "" and not dismissed[short] then
       local guildIdx, guildName = rosterRankIndex(personKey)
       local needPromote = true
       if sworn.blizzardIndex ~= nil and guildIdx ~= nil then

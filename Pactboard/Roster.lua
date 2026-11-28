@@ -167,6 +167,14 @@ local function rebuildCache()
   local out = {}
   local byKey, byShort = {}, {}
   local n = GetNumGuildMembers and GetNumGuildMembers() or 0
+  -- First full roster pass seeds tenure for everyone — not "newcomers".
+  if TP.EnsureDB then
+    TP.EnsureDB()
+  end
+  local seeding = TP.db and not TP.db.membersBootstrapped
+  if TP.db then
+    TP.db._rosterSeeding = seeding and true or nil
+  end
   for i = 1, n do
     local row = parseRosterRow(i)
     if row and row.key and not byKey[row.key] then
@@ -176,6 +184,12 @@ local function rebuildCache()
       if TP.Members and TP.Members.IngestRosterRow then
         TP.Members.IngestRosterRow(row)
       end
+    end
+  end
+  if TP.db then
+    TP.db._rosterSeeding = nil
+    if seeding or not TP.db.membersBootstrapped then
+      TP.db.membersBootstrapped = true
     end
   end
   -- Player is always online to themselves even if roster lag says otherwise

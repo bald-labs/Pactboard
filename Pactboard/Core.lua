@@ -2,7 +2,7 @@ Pactboard = Pactboard or {}
 local TP = Pactboard
 
 TP.ADDON_NAME = "Pactboard"
-TP.VERSION = "3.10.0"
+TP.VERSION = "3.10.1"
 
 BINDING_HEADER_PACTBOARD = "Pactboard"
 BINDING_NAME_PACTBOARD_TOGGLE = "Toggle Pactboard"
@@ -547,7 +547,7 @@ local function handleSlash(msg)
       return
     end
     local n = 0
-    local newcomers = (TP.Members and TP.Members.NewCandidates and TP.Members.NewCandidates(7)) or {}
+    local newcomers = (TP.Members and TP.Members.NewCandidates and TP.Members.NewCandidates(3)) or {}
     if #newcomers > 0 then
       TP.Print("|cffffd100New on roster (7d, not Discord-linked)|r")
       for _, c in ipairs(newcomers) do

@@ -47,10 +47,13 @@ function TP.Members.Get(playerKey)
   return row
 end
 
---- Recent roster newcomers (default 7 days) who are not Discord-linked yet.
+--- True newcomers only (not the whole guild from the first roster seed).
+--- Requires alertNew from a live join after bootstrap; dismissible; short window.
 function TP.Members.NewCandidates(maxAgeDays)
-  maxAgeDays = tonumber(maxAgeDays) or 7
+  maxAgeDays = tonumber(maxAgeDays) or 3
   local members = ensure()
+  TP.EnsureDB()
+  local dismissed = TP.db.attentionDismissed or {}
   local now = TP.Now()
   local cutoff = now - (maxAgeDays * 86400)
   local out = {}
@@ -59,18 +62,22 @@ function TP.Members.NewCandidates(maxAgeDays)
     local short = (TP.ShortName(key) or ""):lower()
     if short ~= "" and short ~= "?" and not seen[short] then
       seen[short] = true
-      local first = tonumber(row.firstSeen) or tonumber(row.joinedAt) or 0
-      if first >= cutoff then
-        local linked = false
-        if TP.Discord and TP.Discord.IsLinked then
-          linked = TP.Discord.IsLinked(key) and true or false
-        end
-        if not linked then
-          table.insert(out, {
-            personKey = key,
-            firstSeen = first,
-            short = TP.ShortName(key),
-          })
+      if dismissed[short] then
+        -- officer cleared this card
+      elseif row.alertNew then
+        local first = tonumber(row.alertNewAt) or tonumber(row.firstSeen) or 0
+        if first >= cutoff then
+          local linked = false
+          if TP.Discord and TP.Discord.IsLinked then
+            linked = TP.Discord.IsLinked(key) and true or false
+          end
+          if not linked then
+            table.insert(out, {
+              personKey = key,
+              firstSeen = first,
+              short = TP.ShortName(key),
+            })
+          end
         end
       end
     end
@@ -79,6 +86,35 @@ function TP.Members.NewCandidates(maxAgeDays)
     return (a.firstSeen or 0) > (b.firstSeen or 0)
   end)
   return out
+end
+
+function TP.Members.DismissAttention(personKey)
+  TP.EnsureDB()
+  TP.db.attentionDismissed = TP.db.attentionDismissed or {}
+  local short = (TP.ShortName(personKey) or ""):lower()
+  if short ~= "" and short ~= "?" then
+    TP.db.attentionDismissed[short] = TP.Now()
+  end
+  local row = rowFor(personKey)
+  if row then
+    row.alertNew = nil
+  end
+  if TP.UI and TP.UI.Refresh then
+    TP.UI.Refresh()
+  end
+end
+
+function TP.Members.ClearNewcomerAlerts()
+  local members = ensure()
+  for _, row in pairs(members) do
+    row.alertNew = nil
+  end
+  TP.EnsureDB()
+  TP.db.attentionDismissed = TP.db.attentionDismissed or {}
+  TP.Print("Cleared newcomer cards on Lead.")
+  if TP.UI and TP.UI.Refresh then
+    TP.UI.Refresh()
+  end
 end
 
 --- Officer override for when someone actually joined (unix time).
@@ -252,6 +288,13 @@ function TP.Members.IngestRosterRow(info)
   if not row.firstSeen then
     row.firstSeen = now
     isNew = true
+    -- Only flag Lead "new" after the roster has been seeded once.
+    -- First scan stamps everyone with firstSeen — that must not flood Lead.
+    TP.EnsureDB()
+    if TP.db.membersBootstrapped and not TP.db._rosterSeeding then
+      row.alertNew = true
+      row.alertNewAt = now
+    end
   end
   -- Always refresh from ShortName so Forever spaced names stay correct
   -- (older builds truncated "Bald Templar" to "Bald" via strsplit).

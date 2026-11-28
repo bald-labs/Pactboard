@@ -6,6 +6,9 @@ TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
+  ["3.10.1"] = {
+    "Lead Needs attention trimmed - not the whole guild; Dismiss / Clear new",
+  },
   ["3.10.0"] = {
     "Groups: Tank/Heal/DPS caps, Join/Leave, Invite +, auto-close when poster offline",
     "Lead Needs attention inbox + Settings companion status / secret fingerprint",
