@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.11.0
+- Live guild pass on Welcome (`/pact live`): Groups Join/Invite+, Discord verify, Lead promote
+- Lead dismiss sticks across `/reload` with Undo (`/pact undo`)
+- Week tab plain-English next-rank gates for members
+- Atlas defaults to Online; folds empty offline cards when viewing All
+
 ## 3.10.1
 - Lead Needs attention no longer lists the whole guild: newcomers only after real joins; promotes only when in-game rank is still behind
 - Dismiss / Clear new on Lead cards; cap how many cards show (rest via `/pact ready`)
