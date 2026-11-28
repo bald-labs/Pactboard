@@ -1335,7 +1335,7 @@ local function renderWelcome()
   vBtn:Show()
   bump(28)
   addText(
-    "Verify: paste !pact Name CODE in #get-verified — bot assigns Mercenary Pact / clears Pending Verify.",
+    "Verify: /pact verify → paste in #get-verified → /pact verified. Officers promote to Sworn Blade.",
     "GameFontDisableSmall",
     MUTED
   )
@@ -1530,7 +1530,18 @@ local function renderSettings()
         TP.Discord.StartVerify()
       end
     end,
+    btn2 = vStatus ~= "verified" and "Got role" or nil,
+    onClick2 = function()
+      if TP.Discord and TP.Discord.ConfirmVerified then
+        TP.Discord.ConfirmVerified()
+      end
+    end,
   })
+  addText(
+    "After Discord grants Mercenary Pact: click I got the role (or /pact verified). Officers then promote to Sworn Blade.",
+    "GameFontDisableSmall",
+    MUTED
+  )
 
   addText("About", "GameFontNormal", GOLD)
   addCard({
@@ -2677,9 +2688,34 @@ local function renderLead()
     bump(30)
   end
 
+  addText("Discord → Sworn Blade", "GameFontNormal", GOLD)
+  addText(
+    "After /pact verified, promote them to Sworn Blade in-game so Discord members are obvious on the roster.",
+    "GameFontDisableSmall",
+    MUTED
+  )
+  local swornCands = (TP.Ranks and TP.Ranks.DiscordSwornCandidates and TP.Ranks.DiscordSwornCandidates()) or {}
+  if #swornCands == 0 then
+    addCard({ title = "Clear", body = "No Discord-verified members waiting on Sworn Blade." })
+  else
+    for _, cand in ipairs(swornCands) do
+      local pk = cand.personKey
+      addCard({
+        title = TP.ShortName(pk) .. " → Sworn Blade",
+        body = "Guild now: " .. (cand.guildRank or "unknown") .. " · Discord linked",
+        badge = "DISCORD",
+        badgeColor = GOOD,
+        btn = "Promote",
+        onClick = function()
+          TP.Ranks.PromoteToSwornBlade(pk)
+        end,
+      })
+    end
+  end
+
   addText("Ranks (Pactboard ladder ↔ guild ranks)", "GameFontNormal", GOLD)
   addText(
-    "Lifetime thresholds for contribution. Map each row to a real guild rank for one-click promote.",
+    "Hireling → Sworn Blade (Discord) → Sellsword ~30d → Mercenary ~60d. Higher ranks are officer-appointed.",
     "GameFontDisableSmall",
     MUTED
   )
@@ -2692,15 +2728,22 @@ local function renderLead()
     end)
   end)
   importBtn:Show()
-  local pactNames = btn("rankPactNames", "Pact names", 110)
-  pactNames:ClearAllPoints()
-  pactNames:SetPoint("LEFT", importBtn, "RIGHT", 8, 0)
-  pactNames:SetScript("OnClick", function()
-    TP.Util.Confirm("Rename ladder to Hireling → Pactsworn (keeps thresholds)?", function()
-      TP.Ranks.ApplyDefaultNames()
+  local ladderBtn = btn("rankLadder", "Apply ladder", 110)
+  ladderBtn:ClearAllPoints()
+  ladderBtn:SetPoint("LEFT", importBtn, "RIGHT", 8, 0)
+  ladderBtn:SetScript("OnClick", function()
+    TP.Util.Confirm("Replace Pactboard ladder with Hireling → Sworn Blade → Sellsword → Mercenary?", function()
+      TP.Ranks.ApplyLeadershipLadder()
     end)
   end)
-  pactNames:Show()
+  ladderBtn:Show()
+  local tenureBtn = btn("rankTenure", "Apply tenure", 110)
+  tenureBtn:ClearAllPoints()
+  tenureBtn:SetPoint("LEFT", ladderBtn, "RIGHT", 8, 0)
+  tenureBtn:SetScript("OnClick", function()
+    TP.Ranks.ApplyTenureByName()
+  end)
+  tenureBtn:Show()
   bump(30)
 
   local guildRanks = TP.Ranks.GuildRanks() or {}

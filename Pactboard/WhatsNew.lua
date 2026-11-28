@@ -6,6 +6,14 @@ TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
+  ["3.7.0"] = {
+    "Leadership ladder: Sworn Blade (Discord) → Sellsword ~30d → Mercenary ~60d; higher ranks officer-only",
+    "/pact verified after Discord role · Lead: Discord → Sworn Blade promote queue",
+    "Lead: Apply ladder / Apply tenure (and Import guild ranks stamps the 30/60 day gates)",
+  },
+  ["3.6.2"] = {
+    "/pact verify starts Discord character verify (still /pact verify Main Alt for officers)",
+  },
   ["3.6.1"] = {
     "Discord verify works for every member — paste !pact Name CODE (no /reload / wowDir)",
     "One companion bot for the guild; shared verifySecret on Lead",

@@ -322,10 +322,33 @@ function TP.Discord.StartVerify()
   return code
 end
 
+function TP.Discord.IsLinked(personKey)
+  TP.EnsureDB()
+  personKey = TP.PersonKeyForPlayer(personKey or TP.PlayerKey())
+  if not personKey then
+    return false
+  end
+  local row = TP.db.discordLinked and TP.db.discordLinked[personKey]
+  if row then
+    return true, row
+  end
+  -- Legacy local short-name map
+  local d = cfg()
+  d.verify = d.verify or {}
+  local short = TP.ShortName(personKey)
+  if short and d.verify.linked and d.verify.linked[short] then
+    return true, d.verify.linked[short]
+  end
+  return false, nil
+end
+
 function TP.Discord.VerifyStatus()
   local d = cfg()
   d.verify = d.verify or {}
   local me = TP.PlayerKey()
+  if me and TP.Discord.IsLinked(me) then
+    return "verified", select(2, TP.Discord.IsLinked(me))
+  end
   local short = me and TP.ShortName(me) or nil
   if short and d.verify.linked and d.verify.linked[short] then
     return "verified", d.verify.linked[short]
@@ -336,22 +359,76 @@ function TP.Discord.VerifyStatus()
   return "none", nil
 end
 
-function TP.Discord.MarkLinked(characterShort, discordTag)
+function TP.Discord.MarkLinked(characterKey, discordTag)
+  TP.EnsureDB()
   local d = cfg()
   d.verify = d.verify or {}
   d.verify.linked = d.verify.linked or {}
-  characterShort = tostring(characterShort or "")
-  if characterShort == "" then
-    return
+  characterKey = TP.NormalizeKey(characterKey) or tostring(characterKey or "")
+  if characterKey == "" then
+    return nil
   end
-  d.verify.linked[characterShort] = {
+  local personKey = TP.PersonKeyForPlayer(characterKey) or characterKey
+  local short = TP.ShortName(personKey)
+  local row = {
     at = TP.Now(),
     discord = discordTag or "",
+    by = TP.PlayerKey(),
   }
-  if d.verify.pendingKey and TP.ShortName(d.verify.pendingKey) == characterShort then
+  d.verify.linked[short] = row
+  TP.db.discordLinked = TP.db.discordLinked or {}
+  local prev = TP.db.discordLinked[personKey]
+  if prev and prev.swornPromoted then
+    row.swornPromoted = true
+    row.swornAt = prev.swornAt
+  end
+  TP.db.discordLinked[personKey] = row
+  if d.verify.pendingKey and TP.ShortName(d.verify.pendingKey) == short then
     d.verify.pendingCode = nil
     d.verify.pendingKey = nil
   end
+  if TP.Comm and TP.Comm.BroadcastDiscordLinked then
+    TP.Comm.BroadcastDiscordLinked(personKey, row)
+  end
+  if TP.UI and TP.UI.Refresh then
+    TP.UI.Refresh()
+  end
+  return row
+end
+
+--- Member confirms Discord role was granted (bot cannot write into WoW).
+function TP.Discord.ConfirmVerified()
+  local me = TP.PlayerKey()
+  if not me then
+    TP.Print("Character not ready — try again.")
+    return false
+  end
+  TP.Discord.MarkLinked(me, "")
+  TP.Print(
+    "Discord linked for |cffffd100"
+      .. TP.ShortName(me)
+      .. "|r. Officers can promote you to Sworn Blade (Lead → Discord → Sworn Blade)."
+  )
+  if TP.IsOfficer and TP.IsOfficer() and TP.Ranks and TP.Ranks.PromoteToSwornBlade then
+    -- Officers verifying themselves can self-promote
+    TP.Ranks.PromoteToSwornBlade(me)
+  end
+  return true
+end
+
+function TP.Discord.OfficerMark(who)
+  if not TP.IsOfficer or not TP.IsOfficer() then
+    TP.Print("Officers only.")
+    return false
+  end
+  local key = TP.NormalizeKey(who) or who
+  if not key or key == "" then
+    TP.Print("Usage: /pact discordmark Name")
+    return false
+  end
+  TP.Discord.MarkLinked(key, "")
+  TP.Print("Marked " .. TP.ShortName(key) .. " as Discord-verified.")
+  return true
 end
 
 function TP.Discord.OnGuildChat(text, sender)

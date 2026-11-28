@@ -504,7 +504,7 @@ async function pollVerifyChannel(cfg, state) {
 
     try {
       await applyRoles(cfg, msg.author.id, cfg.dryRun);
-      const reply = `Verified **${shortName}** ↔ <@${msg.author.id}>. Welcome to Mercenary Pact.`;
+      const reply = `Verified **${shortName}** ↔ <@${msg.author.id}>. Welcome to Mercenary Pact.\nIn game: \`/pact verified\` so officers can promote you to **Sworn Blade**.`;
       await replyInChannel(cfg, cfg.verifyChannelId, msg.id, reply, cfg.dryRun);
       state.handledMessageIds[msg.id] = Date.now();
       if (state.pendingVerifies) delete state.pendingVerifies[code];

@@ -324,12 +324,27 @@ function TP.Comm.BroadcastRankUpsert(rank)
   end
   send(
     string.format(
-      "RANKDEF;%s;%s;%d;%s;%d",
+      "RANKDEF;%s;%s;%d;%s;%d;%d;%d",
       rank.id,
       enc(rank.name),
       tonumber(rank.minLifetime) or 0,
       rank.blizzardIndex ~= nil and tostring(rank.blizzardIndex) or "-",
-      tonumber(rank.minDays) or 0
+      tonumber(rank.minDays) or 0,
+      rank.requireDiscord and 1 or 0,
+      rank.officerOnly and 1 or 0
+    )
+  )
+end
+
+function TP.Comm.BroadcastDiscordLinked(personKey, row)
+  row = row or {}
+  send(
+    string.format(
+      "DISCORD;%s;%d;%d;%s",
+      personKey,
+      tonumber(row.at) or TP.Now(),
+      row.swornPromoted and 1 or 0,
+      enc(row.discord or "")
     )
   )
 end
@@ -660,9 +675,31 @@ function TP.Comm.OnAddonMessage(prefix, message, channel, sender)
     if d and d ~= "-" and d ~= "" then
       found.blizzardIndex = tonumber(d)
     end
+    if e ~= nil and e ~= "" then
+      found.minDays = tonumber(e) or found.minDays or 0
+    end
+    if f ~= nil and f ~= "" then
+      found.requireDiscord = (tonumber(f) or 0) == 1
+    end
+    if g ~= nil and g ~= "" then
+      found.officerOnly = (tonumber(g) or 0) == 1
+    end
     table.sort(live.ranks, function(x, y)
       return (x.minLifetime or 0) < (y.minLifetime or 0)
     end)
+    if TP.UI then
+      TP.UI.Refresh()
+    end
+  elseif kind == "DISCORD" and a then
+    TP.db.discordLinked = TP.db.discordLinked or {}
+    local personKey = TP.PersonKeyForPlayer(a) or a
+    local row = TP.db.discordLinked[personKey] or {}
+    row.at = tonumber(b) or row.at or TP.Now()
+    row.swornPromoted = (tonumber(c) or 0) == 1 or row.swornPromoted
+    if d and d ~= "" then
+      row.discord = d
+    end
+    TP.db.discordLinked[personKey] = row
     if TP.UI then
       TP.UI.Refresh()
     end

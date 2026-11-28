@@ -84,18 +84,22 @@ PactboardProfile = {
     tradePricedCompleted = 1,
   },
 
-  -- minDays = tenure gate (0 = off). Officers tune on Lead.
+  -- Leadership ladder (Grace/Nist): entrance ranks ~1 month each up to Mercenary.
+  -- Officer / Co-GM ranks stay manual (officerOnly).
+  -- minDays = guild tenure; requireDiscord = must /pact verified after Discord role.
   ranks = {
-    { id = "recruit", name = "Hireling", minLifetime = 0, minDays = 0, blizzardIndex = 9 },
-    { id = "member", name = "Bound", minLifetime = 25, minDays = 0, blizzardIndex = 8 },
-    { id = "regular", name = "Blade", minLifetime = 75, minDays = 0, blizzardIndex = 7 },
-    { id = "veteran", name = "Veteran", minLifetime = 150, minDays = 0, blizzardIndex = 6 },
-    { id = "elite", name = "Elite", minLifetime = 300, minDays = 0, blizzardIndex = 5 },
-    { id = "core", name = "Pactsworn", minLifetime = 500, minDays = 0, blizzardIndex = 4 },
+    { id = "recruit", name = "Hireling", minLifetime = 0, minDays = 0, requireDiscord = false, officerOnly = false, blizzardIndex = 9 },
+    { id = "sworn_blade", name = "Sworn Blade", minLifetime = 0, minDays = 0, requireDiscord = true, officerOnly = false, blizzardIndex = 8 },
+    { id = "sellsword", name = "Sellsword", minLifetime = 25, minDays = 30, requireDiscord = true, officerOnly = false, blizzardIndex = 7 },
+    { id = "mercenary", name = "Mercenary", minLifetime = 75, minDays = 60, requireDiscord = true, officerOnly = false, blizzardIndex = 6 },
+    { id = "veteran", name = "Veteran", minLifetime = 150, minDays = 90, requireDiscord = true, officerOnly = true, blizzardIndex = 5 },
+    { id = "elite", name = "Elite", minLifetime = 300, minDays = 120, requireDiscord = true, officerOnly = true, blizzardIndex = 4 },
+    { id = "core", name = "Pactsworn", minLifetime = 500, minDays = 180, requireDiscord = true, officerOnly = true, blizzardIndex = 3 },
   },
 
   autoSuggestPromotions = true,
-  promoteMaxBlizzardIndex = 4,
+  -- Safety: one-click promote never jumps above Mercenary (officers promote higher manually).
+  promoteMaxBlizzardIndex = 6,
 
   welcomePages = {
     {
@@ -104,7 +108,7 @@ PactboardProfile = {
     },
     {
       title = "How rank-ups work",
-      body = "Crafts, trades (especially Free to guild), and officer bonuses add lifetime contribution. Cross a threshold on This Week and officers can promote you.",
+      body = "Verify Discord (/pact verify) then confirm in-game (/pact verified) → officers promote you to Sworn Blade. Sellsword ~30 days, Mercenary ~60 days + contribution. Higher ranks are officer decision.",
     },
     {
       title = "Crafts & trades",
@@ -125,6 +129,6 @@ PactboardProfile = {
     "Verify alts on Atlas (pick + confirm on the alt)",
     "Check This Week for rank progress",
     "Say hi in guild chat",
-    "Join Discord",
+    "Verify Discord (/pact verify) and confirm (/pact verified)",
   },
 }

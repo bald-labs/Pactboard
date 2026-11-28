@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.7.0
+- Rank ladder defaults: Hireling → **Sworn Blade** (Discord) → **Sellsword** (~30 days) → **Mercenary** (~60 days); higher ranks are officer-appointed
+- `/pact verified` (or Settings → Got role) marks Discord link in-game so officers can promote
+- Lead: **Discord → Sworn Blade** queue + `/pact sworn Name`; Apply ladder / Apply tenure buttons
+- Import guild ranks auto-stamps tenure/discord rules by rank name
+
+## 3.6.2
+- `/pact verify` is Discord character verify; `/pact verify Main Alt` remains officer alt verify
+
 ## 3.6.1
 - Discord verify is guild-wide: shared secret codes (`!pact Name CODE`); one always-on companion bot; no per-player wowDir
 - Lead: Discord verify secret field (must match companion config)

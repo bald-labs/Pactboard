@@ -21,6 +21,8 @@ local function cloneDefaults()
       name = r.name,
       minLifetime = r.minLifetime or 0,
       minDays = r.minDays or 0,
+      requireDiscord = r.requireDiscord and true or false,
+      officerOnly = r.officerOnly and true or false,
       blizzardIndex = r.blizzardIndex,
     })
   end
@@ -39,6 +41,8 @@ function TP.Ranks.EnsureLive()
   for _, r in ipairs(live.ranks) do
     r.minDays = tonumber(r.minDays) or 0
     r.minLifetime = tonumber(r.minLifetime) or 0
+    r.requireDiscord = r.requireDiscord and true or false
+    r.officerOnly = r.officerOnly and true or false
   end
   return live.ranks
 end
@@ -59,6 +63,8 @@ local function profileRanks()
       name = r.name,
       minLifetime = r.minLifetime or 0,
       minDays = r.minDays or 0,
+      requireDiscord = r.requireDiscord and true or false,
+      officerOnly = r.officerOnly and true or false,
       blizzardIndex = r.blizzardIndex,
     }
   end
@@ -66,6 +72,23 @@ local function profileRanks()
     return (a.minLifetime or 0) < (b.minLifetime or 0)
   end)
   return copy
+end
+
+function TP.Ranks.FindByName(name)
+  name = tostring(name or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
+  if name == "" then
+    return nil
+  end
+  for _, r in ipairs(profileRanks()) do
+    if (r.name or ""):lower() == name or (r.id or "") == name:gsub("%s+", "_") then
+      return r
+    end
+  end
+  return nil
+end
+
+function TP.Ranks.SwornBlade()
+  return TP.Ranks.FindByName("Sworn Blade") or TP.Ranks.FindByName("sworn_blade")
 end
 
 function TP.Ranks.List()
@@ -183,6 +206,8 @@ function TP.Ranks.Add(name, minLifetime, blizzardIndex)
     name = name:sub(1, 40),
     minLifetime = minLifetime,
     minDays = 0,
+    requireDiscord = false,
+    officerOnly = false,
     blizzardIndex = blizzardIndex ~= nil and tonumber(blizzardIndex) or nil,
   }
   table.insert(ranks, rank)
@@ -275,7 +300,7 @@ function TP.Ranks.Delete(rankId)
   return false
 end
 
---- Rename ladder rows to Mercenary Pact defaults (Hireling → Pactsworn) by id.
+--- Rename / seed ladder to Hireling → Sworn Blade → Sellsword → Mercenary (+ officer ranks).
 function TP.Ranks.ApplyDefaultNames()
   if not TP.CanManagePact or not TP.CanManagePact() then
     TP.Print("Officers only.")
@@ -284,47 +309,135 @@ function TP.Ranks.ApplyDefaultNames()
   local defaults = cloneDefaults()
   local byId = {}
   for _, r in ipairs(defaults) do
-    byId[r.id] = r.name
+    byId[r.id] = r
   end
   local ranks = TP.Ranks.EnsureLive()
   local changed = 0
   for _, r in ipairs(ranks) do
     local want = byId[r.id]
-    if want and r.name ~= want then
-      r.name = want
+    if want then
+      if r.name ~= want.name then
+        r.name = want.name
+        changed = changed + 1
+      end
+      r.minDays = want.minDays or r.minDays
+      r.minLifetime = want.minLifetime or r.minLifetime
+      r.requireDiscord = want.requireDiscord and true or false
+      r.officerOnly = want.officerOnly and true or false
+      if TP.Comm and TP.Comm.BroadcastRankUpsert then
+        TP.Comm.BroadcastRankUpsert(r)
+      end
+    end
+  end
+  if changed == 0 and #ranks == 0 then
+    local live = TP.Profile.Live()
+    live.ranks = cloneDefaults()
+    live._updated = TP.Now()
+    for _, r in ipairs(live.ranks) do
+      if TP.Comm and TP.Comm.BroadcastRankUpsert then
+        TP.Comm.BroadcastRankUpsert(r)
+      end
+    end
+    TP.Print("Loaded Pactboard default ranks (Hireling → Mercenary).")
+    if TP.UI then
+      TP.UI.Refresh()
+    end
+    return true
+  end
+  if changed == 0 and #ranks > 0 and not byId[ranks[1].id] then
+    TP.Print("No matching rank ids. Use Lead → Apply ladder, or Import guild ranks then Apply tenure.")
+    return false
+  end
+  local live = TP.Profile.Live()
+  live._updated = TP.Now()
+  TP.Print(string.format("Applied Pact names/gates to %d rank(s).", math.max(changed, 1)))
+  if TP.UI then
+    TP.UI.Refresh()
+  end
+  return true
+end
+
+--- Replace live ladder with leadership defaults (Sworn Blade / Sellsword / Mercenary).
+function TP.Ranks.ApplyLeadershipLadder()
+  if not TP.CanManagePact or not TP.CanManagePact() then
+    TP.Print("Officers only.")
+    return false
+  end
+  local live = TP.Profile.Live()
+  -- Keep blizzardIndex when names match existing guild mapping
+  local oldByName = {}
+  for _, r in ipairs(TP.Ranks.List()) do
+    oldByName[(r.name or ""):lower()] = r
+  end
+  live.ranks = cloneDefaults()
+  for _, r in ipairs(live.ranks) do
+    local prev = oldByName[(r.name or ""):lower()]
+    if prev and prev.blizzardIndex ~= nil then
+      r.blizzardIndex = prev.blizzardIndex
+    end
+    if TP.Comm and TP.Comm.BroadcastRankUpsert then
+      TP.Comm.BroadcastRankUpsert(r)
+    end
+  end
+  live._updated = TP.Now()
+  live._by = TP.PlayerKey()
+  TP.Print("Applied leadership ladder: Hireling → Sworn Blade (Discord) → Sellsword 30d → Mercenary 60d. Higher = officers.")
+  if TP.UI then
+    TP.UI.Refresh()
+  end
+  return true
+end
+
+--- Stamp tenure/discord gates onto ranks by name (works after Import guild ranks).
+function TP.Ranks.ApplyTenureByName()
+  if not TP.CanManagePact or not TP.CanManagePact() then
+    TP.Print("Officers only.")
+    return false
+  end
+  local rules = {
+    ["hireling"] = { minDays = 0, minLifetime = 0, requireDiscord = false, officerOnly = false },
+    ["recruit"] = { minDays = 0, minLifetime = 0, requireDiscord = false, officerOnly = false },
+    ["sworn blade"] = { minDays = 0, minLifetime = 0, requireDiscord = true, officerOnly = false },
+    ["sellsword"] = { minDays = 30, minLifetime = 25, requireDiscord = true, officerOnly = false },
+    ["mercenary"] = { minDays = 60, minLifetime = 75, requireDiscord = true, officerOnly = false },
+  }
+  local officerNames = {
+    ["veteran"] = true,
+    ["elite"] = true,
+    ["pactsworn"] = true,
+    ["officer"] = true,
+    ["co-gm"] = true,
+    ["cogm"] = true,
+    ["guild master"] = true,
+    ["gm"] = true,
+  }
+  local changed = 0
+  for _, r in ipairs(TP.Ranks.EnsureLive()) do
+    local key = (r.name or ""):lower()
+    local rule = rules[key]
+    if rule then
+      r.minDays = rule.minDays
+      r.minLifetime = rule.minLifetime
+      r.requireDiscord = rule.requireDiscord
+      r.officerOnly = rule.officerOnly
+      changed = changed + 1
+      if TP.Comm and TP.Comm.BroadcastRankUpsert then
+        TP.Comm.BroadcastRankUpsert(r)
+      end
+    elseif officerNames[key] then
+      r.officerOnly = true
+      r.requireDiscord = true
       changed = changed + 1
       if TP.Comm and TP.Comm.BroadcastRankUpsert then
         TP.Comm.BroadcastRankUpsert(r)
       end
     end
   end
-  if changed == 0 then
-    -- No matching ids — seed from defaults if ladder empty-ish
-    if #ranks == 0 then
-      local live = TP.Profile.Live()
-      live.ranks = cloneDefaults()
-      live._updated = TP.Now()
-      for _, r in ipairs(live.ranks) do
-        if TP.Comm and TP.Comm.BroadcastRankUpsert then
-          TP.Comm.BroadcastRankUpsert(r)
-        end
-      end
-      TP.Print("Loaded Pactboard default ranks (Hireling → Pactsworn).")
-      if TP.UI then
-        TP.UI.Refresh()
-      end
-      return true
-    end
-    TP.Print("No default-id ranks to rename. Edit names on Lead, or Import guild ranks.")
-    return false
-  end
-  local live = TP.Profile.Live()
-  live._updated = TP.Now()
-  TP.Print(string.format("Applied Pact names to %d rank(s).", changed))
+  TP.Print(string.format("Applied tenure/discord rules to %d rank(s).", changed))
   if TP.UI then
     TP.UI.Refresh()
   end
-  return true
+  return changed > 0
 end
 
 --- Replace Pactboard ladder with current guild ranks (keeps mins when names match).
@@ -372,6 +485,9 @@ function TP.Ranks.ImportFromGuild()
       id = id,
       name = g.name,
       minLifetime = minLifetime,
+      minDays = (prev and prev.minDays) or 0,
+      requireDiscord = prev and prev.requireDiscord or false,
+      officerOnly = prev and prev.officerOnly or false,
       blizzardIndex = g.index,
     })
   end
@@ -383,6 +499,7 @@ function TP.Ranks.ImportFromGuild()
     end
   end
   TP.Print(string.format("Imported %d guild ranks into Pactboard.", #live.ranks))
+  TP.Ranks.ApplyTenureByName()
   if TP.UI then
     TP.UI.Refresh()
   end
@@ -437,6 +554,9 @@ function TP.Ranks.MeetsRequirements(personKey, rank)
     return false, "no rank"
   end
   personKey = TP.PersonKeyForPlayer(personKey)
+  if rank.officerOnly then
+    return false, "officer-appointed rank"
+  end
   local score = TP.DB.GetContribution(personKey)
   if score < (rank.minLifetime or 0) then
     return false, string.format("need %d lifetime (have %d)", rank.minLifetime or 0, score)
@@ -448,6 +568,12 @@ function TP.Ranks.MeetsRequirements(personKey, rank)
       return false, string.format("need %dd in guild (have %dd)", needDays, have)
     end
   end
+  if rank.requireDiscord then
+    local ok = TP.Discord and TP.Discord.IsLinked and TP.Discord.IsLinked(personKey)
+    if not ok then
+      return false, "need Discord verify (/pact verify → /pact verified)"
+    end
+  end
   return true, nil
 end
 
@@ -455,12 +581,17 @@ function TP.Ranks.GetForPerson(personKey)
   personKey = TP.PersonKeyForPlayer(personKey)
   local score = TP.DB.GetContribution(personKey)
   local tenure = (TP.Members and TP.Members.TenureDays and TP.Members.TenureDays(personKey)) or 0
+  local linked = TP.Discord and TP.Discord.IsLinked and TP.Discord.IsLinked(personKey)
   local ranks = profileRanks()
   local earned = ranks[1]
   for _, rank in ipairs(ranks) do
+    if rank.officerOnly then
+      break
+    end
     local lifeOk = score >= (rank.minLifetime or 0)
     local daysOk = tenure >= (tonumber(rank.minDays) or 0)
-    if lifeOk and daysOk then
+    local discOk = (not rank.requireDiscord) or linked
+    if lifeOk and daysOk and discOk then
       earned = rank
     else
       break
@@ -712,4 +843,121 @@ function TP.Ranks.MarkPromoted(personKey, rankId)
   meta.lastPromotedRankId = rankId
   meta.lastPromotedAt = TP.Now()
   TP.db.rankMeta[personKey] = meta
+end
+
+local function rosterRankIndex(personKey)
+  local idx = findGuildRosterIndex(personKey)
+  if not idx then
+    return nil, nil, nil
+  end
+  local name, rankName, rankIndex = GetGuildRosterInfo(idx)
+  return rankIndex, rankName, name
+end
+
+--- Discord-verified members who still sit below Sworn Blade in the guild roster.
+function TP.Ranks.DiscordSwornCandidates()
+  local sworn = TP.Ranks.SwornBlade()
+  if not sworn then
+    return {}
+  end
+  TP.EnsureDB()
+  local out = {}
+  local linked = (TP.db and TP.db.discordLinked) or {}
+  for personKey, row in pairs(linked) do
+    if row and not row.swornPromoted then
+      local guildIdx, guildName = rosterRankIndex(personKey)
+      local needPromote = true
+      if sworn.blizzardIndex ~= nil and guildIdx ~= nil then
+        -- Classic: lower index = higher authority. Already at/above Sworn Blade → skip.
+        if guildIdx <= sworn.blizzardIndex then
+          needPromote = false
+        end
+      elseif guildName and sworn.name and guildName:lower() == sworn.name:lower() then
+        needPromote = false
+      end
+      if needPromote then
+        table.insert(out, {
+          personKey = personKey,
+          at = row.at,
+          guildRank = guildName,
+          guildIndex = guildIdx,
+          target = sworn,
+        })
+      end
+    end
+  end
+  table.sort(out, function(a, b)
+    return (a.at or 0) < (b.at or 0)
+  end)
+  return out
+end
+
+--- Officer: set in-game guild rank to Sworn Blade after Discord verify.
+function TP.Ranks.PromoteToSwornBlade(who)
+  if not TP.IsOfficer() then
+    TP.Print("Officers only.")
+    return false
+  end
+  local sworn = TP.Ranks.SwornBlade()
+  if not sworn then
+    TP.Print("No Sworn Blade rank in the Pactboard ladder. Lead → Apply ladder (or rename a rank).")
+    return false
+  end
+  local personKey = TP.PersonKeyForPlayer(TP.NormalizeKey(who) or who)
+  if not (TP.Discord and TP.Discord.IsLinked and TP.Discord.IsLinked(personKey)) then
+    TP.Print(TP.ShortName(personKey) .. " is not Discord-linked yet (/pact verified).")
+    return false
+  end
+
+  local applied = false
+  local idx, rosterName = findGuildRosterIndex(personKey)
+  if sworn.blizzardIndex ~= nil and idx and rosterName and SetGuildMemberRank then
+    local ok = pcall(SetGuildMemberRank, rosterName, sworn.blizzardIndex)
+    if not ok and C_GuildInfo and C_GuildInfo.SetGuildMemberRank then
+      ok = pcall(C_GuildInfo.SetGuildMemberRank, idx, sworn.blizzardIndex)
+    end
+    applied = ok and true or false
+  elseif GuildPromote and idx and rosterName and sworn.blizzardIndex ~= nil then
+    local guildIdx = select(1, rosterRankIndex(personKey))
+    local guard = 0
+    while guildIdx and sworn.blizzardIndex and guildIdx > sworn.blizzardIndex and guard < 12 do
+      pcall(GuildPromote, rosterName)
+      guard = guard + 1
+      if GuildRoster then
+        GuildRoster()
+      end
+      guildIdx = select(1, rosterRankIndex(personKey))
+    end
+    applied = guildIdx ~= nil and guildIdx <= sworn.blizzardIndex
+  end
+
+  TP.EnsureDB()
+  TP.db.discordLinked = TP.db.discordLinked or {}
+  local row = TP.db.discordLinked[personKey] or { at = TP.Now() }
+  row.swornPromoted = true
+  row.swornAt = TP.Now()
+  TP.db.discordLinked[personKey] = row
+
+  TP.Ranks.MarkPromoted(personKey, sworn.id)
+  if TP.Comm and TP.Comm.BroadcastDiscordLinked then
+    TP.Comm.BroadcastDiscordLinked(personKey, row)
+  end
+  if TP.Comm and TP.Comm.BroadcastRankPromote then
+    TP.Comm.BroadcastRankPromote(personKey, sworn.id)
+  end
+
+  if applied then
+    TP.Print(string.format("Promoted %s to |cffffd100Sworn Blade|r (Discord verified).", TP.ShortName(personKey)))
+  else
+    TP.Print(
+      string.format(
+        "Marked %s for Sworn Blade — set their guild rank in the roster if the client blocked auto-promote.",
+        TP.ShortName(personKey)
+      )
+    )
+  end
+  if TP.UI then
+    TP.UI.Refresh()
+  end
+  return true
 end
