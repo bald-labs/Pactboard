@@ -14,8 +14,10 @@ Every member with Pactboard can verify — **no `wowDir` required** for verify.
 
 ### Officer setup (once)
 
-1. Create a Discord bot, invite it, put its role **above** Mercenary Pact + Pending Verify  
-2. `cp config.example.json config.json` and set:
+1. Create a Discord bot, invite it with **Manage Roles**, **View Channel**, **Read Message History**, **Send Messages**
+2. In Developer Portal → **Bot** → Privileged Gateway Intents → turn **Message Content Intent** **ON** (required or the bot cannot read `!pact …`)
+3. Put the bot’s role **above** Mercenary Pact + Pending Verify in Server Settings → Roles  
+4. `cp config.example.json config.json` and set:
 
 | Field | Value |
 | --- | --- |
@@ -26,12 +28,13 @@ Every member with Pactboard can verify — **no `wowDir` required** for verify.
 | `pendingRoleId` | Pending Verify role ID |
 | `verifySecret` | Same string as in-game (**Lead → Discord verify secret**). Default `MercPactVerify` |
 
-3. Run and leave running (Node.js **22+** recommended so the bot shows Online):
+5. Run and leave running (Node.js **22+** recommended so the bot shows Online):
    ```bash
    node pactboard-bridge.mjs
    ```
    You should see `verify bot: ON`, `token OK`, and `discord: ONLINE as …`.
    If it says `bot token FAILED`, reset the token in the Discord Developer Portal and update `config.json`.
+   If it says **EMPTY message content**, Message Content Intent is still off — flip it on and restart.
 
 Members only need the addon. They never install the companion.
 

@@ -416,8 +416,19 @@ async function applyRoles(cfg, userId, dryRun) {
   }
 }
 
+async function replyInChannel(cfg, channelId, messageId, content, dryRun) {
+  if (dryRun) {
+    console.log("[dry-run] reply:", content);
+    return;
+  }
+  await discordApi(cfg, "POST", `/channels/${channelId}/messages`, {
+    content,
+    message_reference: { message_id: messageId },
+  });
+}
+
 async function pollVerifyChannel(cfg, state) {
-  if (!botConfigured(cfg)) return { matched: 0 };
+  if (!botConfigured(cfg)) return { matched: 0, emptyContent: 0 };
 
   const messages = await discordApi(
     cfg,
@@ -425,13 +436,20 @@ async function pollVerifyChannel(cfg, state) {
     `/channels/${cfg.verifyChannelId}/messages?limit=40`,
   );
   let matched = 0;
+  let emptyContent = 0;
+  let humans = 0;
   const prefix = (cfg.verifyPrefix || "!pact").toLowerCase();
   state.handledMessageIds = state.handledMessageIds || {};
 
   for (const msg of messages || []) {
     if (!msg?.id || state.handledMessageIds[msg.id]) continue;
     if (msg.author?.bot) continue;
+    humans += 1;
     const content = String(msg.content || "").trim();
+    if (!content) {
+      emptyContent += 1;
+      continue;
+    }
     const lower = content.toLowerCase();
     if (!lower.startsWith(prefix)) continue;
 
@@ -450,35 +468,79 @@ async function pollVerifyChannel(cfg, state) {
       const row = pending[code];
       if (row) shortName = row.short;
     }
-    if (!code || !shortName) continue;
+
+    if (!code || !shortName) {
+      try {
+        await replyInChannel(
+          cfg,
+          cfg.verifyChannelId,
+          msg.id,
+          "Usage: `!pact CharacterName CODE` (copy from `/pact verify` in-game).",
+          cfg.dryRun,
+        );
+      } catch (err) {
+        console.error("Reply failed:", err.message || err);
+      }
+      state.handledMessageIds[msg.id] = Date.now();
+      continue;
+    }
+
     if (!codeValid(cfg, shortName, code)) {
+      console.warn(`Bad code for ${shortName}: ${code} (check verifySecret matches Lead)`);
+      try {
+        await replyInChannel(
+          cfg,
+          cfg.verifyChannelId,
+          msg.id,
+          `Code for **${shortName}** is invalid or expired. Run \`/pact verify\` again in-game and paste the new line.`,
+          cfg.dryRun,
+        );
+      } catch (err) {
+        console.error("Reply failed:", err.message || err);
+      }
+      state.handledMessageIds[msg.id] = Date.now();
       continue;
     }
 
     try {
       await applyRoles(cfg, msg.author.id, cfg.dryRun);
       const reply = `Verified **${shortName}** ↔ <@${msg.author.id}>. Welcome to Mercenary Pact.`;
-      if (!cfg.dryRun) {
-        await discordApi(cfg, "POST", `/channels/${cfg.verifyChannelId}/messages`, {
-          content: reply,
-          message_reference: { message_id: msg.id },
-        });
-      } else {
-        console.log("[dry-run]", reply);
-      }
+      await replyInChannel(cfg, cfg.verifyChannelId, msg.id, reply, cfg.dryRun);
       state.handledMessageIds[msg.id] = Date.now();
       if (state.pendingVerifies) delete state.pendingVerifies[code];
       matched += 1;
       console.log(`Verified ${shortName} → Discord ${msg.author.username} (${msg.author.id})`);
     } catch (err) {
       console.error("Verify failed:", err.message || err);
+      try {
+        await replyInChannel(
+          cfg,
+          cfg.verifyChannelId,
+          msg.id,
+          "Could not assign roles. An officer must put the bot role **above** Mercenary Pact + Pending Verify, and give the bot **Manage Roles**.",
+          cfg.dryRun,
+        );
+        state.handledMessageIds[msg.id] = Date.now();
+      } catch (replyErr) {
+        console.error("Reply failed:", replyErr.message || replyErr);
+      }
     }
+  }
+
+  if (humans > 0 && emptyContent === humans && !state._warnedEmptyContent) {
+    state._warnedEmptyContent = true;
+    console.error(
+      "Discord returns EMPTY message content. Enable Privileged Gateway Intent → MESSAGE CONTENT INTENT",
+    );
+    console.error(
+      "  https://discord.com/developers/applications → your bot → Bot → Privileged Gateway Intents → Message Content Intent ON",
+    );
   }
 
   for (const [id, at] of Object.entries(state.handledMessageIds)) {
     if (Date.now() - at > 7 * 86400000) delete state.handledMessageIds[id];
   }
-  return { matched };
+  return { matched, emptyContent, humans };
 }
 
 async function tick(cfg, state) {
@@ -525,8 +587,14 @@ async function tick(cfg, state) {
     try {
       const result = await pollVerifyChannel(cfg, state);
       verified = result.matched || 0;
+      if (result.emptyContent > 0 && result.humans > 0 && result.emptyContent === result.humans) {
+        // already logged once via state._warnedEmptyContent
+      }
     } catch (err) {
       console.error("Verify poll failed:", err.message || err);
+      if (String(err.message || "").includes("403") || String(err.message || "").includes("50001")) {
+        console.error("  Bot cannot see #get-verified — invite it and allow View Channel + Read Message History.");
+      }
     }
   }
 
