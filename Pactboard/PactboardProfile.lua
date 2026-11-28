@@ -107,24 +107,16 @@ PactboardProfile = {
 
   welcomePages = {
     {
-      title = "Welcome",
-      body = "You're in Mercenary Pact. Pactboard is the in-game desk - alts, crafts, trades, and weekly ranks. Open with /pact. Discord is for voice.",
+      title = "Ranks",
+      body = "Verify Discord, confirm in-game (/pact verified), officers promote to Sworn Blade. Sellsword ~30d, Mercenary ~60d + contribution.",
     },
     {
-      title = "How rank-ups work",
-      body = "Verify Discord (/pact verify) then confirm in-game (/pact verified) -> officers promote you to Sworn Blade. Sellsword ~30 days, Mercenary ~60 days + contribution. Higher ranks are officer decision.",
-    },
-    {
-      title = "Crafts & trades",
-      body = "Need a craft? Craft tab. BoE or mats? Trade tab. Pick from the lists - no typing names by hand.",
+      title = "Boards",
+      body = "Craft tab for enchants/crafts. Trade tab for BoEs and mats. Atlas to link alts and set specialty.",
     },
     {
       title = "Alts",
-      body = "Atlas: pick your alt from the guild roster, then log onto that character and Confirm. Officers can force-verify.",
-    },
-    {
-      title = "Who to whisper",
-      body = "Replace this page with crafting leads, bank officers, and recruiters.",
+      body = "Atlas: pick alt from the roster, then log onto that character and Confirm.",
     },
   },
 

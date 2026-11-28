@@ -6,6 +6,10 @@ TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
+  ["3.8.4"] = {
+    "Cleaner desk: clearer sections, less clutter on Welcome",
+    "Week ladder + filters tightened; Craft/Trade search and sort share a row",
+  },
   ["3.8.3"] = {
     "Empty [] boxes fixed - Forever fonts lack arrows/checkmarks/dots; UI is ASCII now",
     "Online status: trust zone column + guild/party chat presence when roster lag marks people Offline",

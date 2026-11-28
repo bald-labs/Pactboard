@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.8.4
+- Cleaner UI: section hierarchy, tighter cards, less Welcome clutter
+- Week ladder in one card; Craft/Trade filters + sort on one row
+- Guide collapsed into a single How-it-works card
+
 ## 3.8.3
 - Fix empty-square glyphs (arrows, checkmarks, status dots) — Forever fonts lack those Unicode chars
 - Harden guild online detection: trust zone column + recent guild/party chat presence
