@@ -2,7 +2,7 @@
 ## Title: |cffffd100Pactboard|r
 ## Notes: Mercenary Pact guild desk for WoW Forever — alts, crafts, trades, ranks. Type /pact
 ## Author: Mercenary Pact
-## Version: 3.8.0
+## Version: 3.8.1
 ## SavedVariables: PactboardDB
 ## DefaultState: enabled
 ## Category: Guild
@@ -30,5 +30,6 @@ Ranks.lua
 Craft.lua
 Trade.lua
 Welcome.lua
+Manual.lua
 Week.lua
 UI.lua

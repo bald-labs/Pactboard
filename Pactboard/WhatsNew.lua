@@ -6,6 +6,9 @@ TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
+  ["3.8.1"] = {
+    "/pact manual opens the in-addon Manual panel (Welcome + Settings buttons too)",
+  },
   ["3.8.0"] = {
     "Atlas: guild rank in title · Pact rank / Discord / next-rank tip on hover",
     "You pin to top of Atlas · officers get new-roster + Discord-linked alerts",

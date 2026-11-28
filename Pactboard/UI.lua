@@ -1355,7 +1355,15 @@ local function renderWelcome()
     "GameFontDisableSmall",
     MUTED
   )
-  addText("Webhook toggles live on the Settings tab.", "GameFontDisableSmall", MUTED)
+  local man = btn("welcomeManual", "Manual", 90)
+  man:ClearAllPoints()
+  man:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
+  man:SetScript("OnClick", function()
+    TP.UI.ShowTab("manual")
+  end)
+  man:Show()
+  bump(28)
+  addText("Webhook toggles live on the Settings tab. Full guide: /pact manual", "GameFontDisableSmall", MUTED)
   TP.Welcome.MarkSeen()
   finish()
 end
@@ -1567,9 +1575,7 @@ local function renderSettings()
     badgeColor = GOOD,
     btn = "Manual",
     onClick = function()
-      if SlashCmdList and SlashCmdList.PACTBOARD then
-        SlashCmdList.PACTBOARD("manual")
-      end
+      TP.UI.ShowTab("manual")
     end,
   })
   addText("/pact manual  ·  /pact settings  ·  keys 1–7", "GameFontDisableSmall", MUTED)
@@ -3238,6 +3244,43 @@ local function renderLead()
 end
 
 
+local function renderManual()
+  reset()
+  addText("Manual", "GameFontNormalLarge", GOLD)
+  addText("How to use Pactboard — also /pact help for the command list.", "GameFontHighlight", CREAM)
+  addRule()
+  local pages = (TP.Manual and TP.Manual.Pages and TP.Manual.Pages()) or {}
+  if #pages == 0 then
+    addCard({
+      title = "Manual unavailable",
+      body = "Update Pactboard or open Pactboard/MANUAL.md from the zip.",
+    })
+  else
+    for _, page in ipairs(pages) do
+      addCard({ title = page.title, body = page.body })
+    end
+  end
+  bump(6)
+  local back = btn("manualWelcome", "Welcome", 90)
+  back:ClearAllPoints()
+  back:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", CONTENT_X, y())
+  back:SetScript("OnClick", function()
+    TP.UI.ShowTab("welcome")
+  end)
+  back:Show()
+  local help = btn("manualHelp", "Help chat", 90)
+  help:ClearAllPoints()
+  help:SetPoint("LEFT", back, "RIGHT", 8, 0)
+  help:SetScript("OnClick", function()
+    if SlashCmdList and SlashCmdList.PACTBOARD then
+      SlashCmdList.PACTBOARD("help")
+    end
+  end)
+  help:Show()
+  bump(32)
+  finish()
+end
+
 local renderers = {
   welcome = renderWelcome,
   atlas = renderAtlas,
@@ -3246,6 +3289,7 @@ local renderers = {
   week = renderWeek,
   settings = renderSettings,
   lead = renderLead,
+  manual = renderManual,
 }
 
 local function setTab(tab)
@@ -3258,7 +3302,10 @@ local function setTab(tab)
   if TP.EnsureDB then
     TP.EnsureDB()
     if TP.db and TP.db.settings then
-      TP.db.settings.lastTab = tab
+      -- Don't remember ephemeral views (manual) as the reopen tab
+      if tab ~= "manual" then
+        TP.db.settings.lastTab = tab
+      end
     end
   end
   paintHeader()

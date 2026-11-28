@@ -2,7 +2,7 @@ Pactboard = Pactboard or {}
 local TP = Pactboard
 
 TP.ADDON_NAME = "Pactboard"
-TP.VERSION = "3.8.0"
+TP.VERSION = "3.8.1"
 
 BINDING_HEADER_PACTBOARD = "Pactboard"
 BINDING_NAME_PACTBOARD_TOGGLE = "Toggle Pactboard"
@@ -325,6 +325,23 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     end
     if TP.Ranks then
       TP.Ranks.CheckSelfProgress(true)
+    end
+    if TP.IsOfficer and TP.IsOfficer() then
+      TP.After(8, function()
+        if not (TP.IsOfficer and TP.IsOfficer()) then
+          return
+        end
+        local n = 0
+        if TP.Ranks and TP.Ranks.DiscordSwornCandidates then
+          n = n + #(TP.Ranks.DiscordSwornCandidates() or {})
+        end
+        if TP.Ranks and TP.Ranks.PromotionCandidates then
+          n = n + #(TP.Ranks.PromotionCandidates() or {})
+        end
+        if n > 0 then
+          TP.Print(string.format("%d member(s) waiting — |cffffff00/pact ready|r", n))
+        end
+      end)
     end
     TP.Print("Loaded v" .. TP.VERSION .. ". Type |cffffff00/pact|r")
     if TP.WhatsNew and TP.WhatsNew.MaybeAnnounce then
@@ -674,11 +691,11 @@ local function handleSlash(msg)
     return
   end
   if cmd == "manual" or cmd == "guide" then
-    TP.Print("|cffffd100Pactboard manual|r (also Pactboard/MANUAL.md)")
-    TP.Print("Members: /pact → Atlas (alts + specialty) → Craft/Trade → Discord → /pact verify → /pact verified")
-    TP.Print("Ranks: Hireling → Sworn Blade (Discord) → Sellsword ~30d → Mercenary ~60d → higher = officers")
-    TP.Print("Officers: Lead → set Lead access names · Import guild ranks · Discord→Sworn Blade promote")
-    TP.Print("More: /pact help · Settings · Lead")
+    if TP.UI and TP.UI.ShowTab then
+      TP.UI.ShowTab("manual")
+    else
+      TP.Print("Open /pact first, then /pact manual.")
+    end
     return
   end
   if cmd == "help" then
