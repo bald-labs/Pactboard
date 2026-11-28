@@ -6,6 +6,10 @@ TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
+  ["3.23.1"] = {
+    "Minimap ring fixed (no double border)",
+    "Verify whisper says Discord #get-verified",
+  },
   ["3.23.0"] = {
     "New spade logo + CurseForge / WowUp listing pack",
   },

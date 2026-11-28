@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.23.1
+- Fix: minimap double gold ring — SpadeMini is spade-only; Forever tracking border is the single rim
+- Welcome whisper / verify copy: `#get-verified` is labeled as Discord
+
 ## 3.23.0
 - New black-and-gold spade logo (minimap, header, CurseForge thumbnail)
 - CurseForge / WowUp listing pack: full description, Forever install notes, store assets in `docs/`

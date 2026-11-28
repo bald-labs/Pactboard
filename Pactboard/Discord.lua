@@ -322,13 +322,13 @@ function TP.Discord.StartVerify()
   -- Optional notice for webhook dashboards (not required for the bot to work)
   enqueue("verify", string.format("VERIFY|%s|%s|%s", code, me, short), {
     title = "Character verify",
-    description = string.format("%s - paste `%s` in #get-verified", short, cmd),
+    description = string.format("%s - paste `%s` in Discord #get-verified", short, cmd),
     color = 0x5865f2,
   })
 
   TP.Print(
     string.format(
-      "Discord verify - paste this in |cffffd100#get-verified|r:\n|cffffff00%s|r",
+      "Discord verify - paste this in Discord |cffffd100#get-verified|r:\n|cffffff00%s|r",
       cmd
     )
   )

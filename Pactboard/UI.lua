@@ -1997,7 +1997,7 @@ local function renderSettings()
     vBody = "This character is marked verified in Pactboard."
   elseif vStatus == "pending" then
     local me = (TP.DiscordName and TP.DiscordName(TP.PlayerKey())) or TP.ShortName(TP.PlayerKey())
-    vBody = "Paste in #get-verified: |cffffff00!pact "
+    vBody = "Paste in Discord #get-verified: |cffffff00!pact "
       .. me
       .. " "
       .. tostring(vDetail)
@@ -4234,7 +4234,7 @@ local function renderLead()
         btn = "Whisper",
         onClick = function()
           if TP.Roster and TP.Roster.Whisper then
-            TP.Roster.Whisper(pk, "Welcome - /pact verify then paste !pact Name CODE in #get-verified")
+            TP.Roster.Whisper(pk, "Welcome - /pact verify then paste !pact Name CODE in Discord #get-verified")
           end
         end,
         btn2 = "Dismiss",
@@ -5250,14 +5250,19 @@ function TP.UI.UpdateAttentionBadge(throttled)
   end
   TP._attnBadgeAt = now
   if not mini.attnBadge then
-    -- Circular red badge (WHITE8X8 looked like a stuck-on square).
     mini.attnBadge = mini:CreateTexture(nil, "OVERLAY")
     mini.attnBadge:SetTexture("Interface\\AddOns\\Pactboard\\Media\\Badge")
-    mini.attnBadge:SetSize(16, 16)
-    mini.attnBadge:SetPoint("TOPRIGHT", 2, -1)
+    mini.attnBadge:SetSize(14, 14)
+    mini.attnBadge:SetPoint("TOPRIGHT", 4, 2)
     mini.attnCount = mini:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     mini.attnCount:SetPoint("CENTER", mini.attnBadge, "CENTER", 0, 0)
     mini.attnCount:SetTextColor(1, 0.97, 0.9)
+    if mini.attnBadge.SetDrawLayer then
+      mini.attnBadge:SetDrawLayer("OVERLAY", 7)
+    end
+    if mini.attnCount.SetDrawLayer then
+      mini.attnCount:SetDrawLayer("OVERLAY", 7)
+    end
   end
   local snap = TP.Attention and TP.Attention.Snapshot and TP.Attention.Snapshot()
   local n = snap and snap.total or 0
@@ -5517,20 +5522,21 @@ function TP.UI.Init()
     mini:SetScript("OnDragStop", function(self)
       self:SetScript("OnUpdate", nil)
     end)
-    -- LibDBIcon-exact layout so the gold ring centers like other Forever buttons.
+    -- LibDBIcon layout. SpadeMini is the spade ONLY (no baked gold ring) —
+    -- MiniMap-TrackingBorder supplies the single Forever ring (no double rim).
     local bg = mini:CreateTexture(nil, "BACKGROUND")
     bg:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
     bg:SetSize(20, 20)
     bg:SetPoint("TOPLEFT", 7, -5)
     local icon = mini:CreateTexture(nil, "ARTWORK")
     icon:SetTexture("Interface\\AddOns\\Pactboard\\Media\\SpadeMini")
-    icon:SetSize(18, 18)
-    icon:SetPoint("TOPLEFT", 7, -5)
+    icon:SetSize(17, 17)
+    icon:SetPoint("TOPLEFT", 7, -6)
     mini.icon = icon
     local border = mini:CreateTexture(nil, "OVERLAY")
     border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
     border:SetSize(53, 53)
-    border:SetPoint("TOPLEFT", -1, 1)
+    border:SetPoint("TOPLEFT")
     mini.border = border
     pcall(function()
       mini:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
