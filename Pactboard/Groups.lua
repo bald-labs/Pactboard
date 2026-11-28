@@ -489,6 +489,9 @@ function TP.Groups.Post(opts)
   if TP.Discord and TP.Discord.Group then
     TP.Discord.Group(entry)
   end
+  if TP.Doctor and TP.Doctor.MarkLive then
+    TP.Doctor.MarkLive("groups")
+  end
   if TP.UI then
     TP.UI.Refresh()
   end
@@ -555,6 +558,9 @@ function TP.Groups.Join(id, role)
     table.insert(g.joined, { key = me, role = role, at = TP.Now() })
   end
   TP.Print("Joined " .. tostring(g.activity) .. " as " .. role)
+  if TP.Doctor and TP.Doctor.MarkLive then
+    TP.Doctor.MarkLive("groups")
+  end
   if TP.Comm and TP.Comm.BroadcastGroup then
     TP.Comm.BroadcastGroup(g)
   end
@@ -637,6 +643,9 @@ function TP.Groups.InviteJoined(id)
       TP.InviteUnit(row.key)
     end
     n = n + 1
+  end
+  if n > 0 and TP.Doctor and TP.Doctor.MarkLive then
+    TP.Doctor.MarkLive("groups")
   end
   TP.Print(n > 0 and ("Invited " .. n .. " joiner(s).") or "Nobody has joined yet.")
 end

@@ -437,6 +437,9 @@ function TP.Discord.ConfirmVerified()
       .. TP.ShortName(me)
       .. "|r. Officers can promote you to Sworn Blade (Lead -> Discord -> Sworn Blade)."
   )
+  if TP.Doctor and TP.Doctor.MarkLive then
+    TP.Doctor.MarkLive("verify")
+  end
   if TP.IsOfficer and TP.IsOfficer() and TP.Ranks and TP.Ranks.PromoteToSwornBlade then
     -- Officers verifying themselves can self-promote
     TP.Ranks.PromoteToSwornBlade(me)

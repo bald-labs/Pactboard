@@ -1279,6 +1279,41 @@ local function renderWelcome()
     end or nil),
   })
 
+  if TP.Doctor and TP.Doctor.LiveSteps then
+    local steps, complete, total = TP.Doctor.LiveSteps()
+    if complete < total then
+      local lines = {}
+      local nextTab = nil
+      for _, s in ipairs(steps) do
+        table.insert(lines, (s.done and "OK · " or "·· · ") .. s.label)
+        if not s.done and not nextTab then
+          nextTab = s.tab
+        end
+      end
+      addCard({
+        title = string.format("Live guild pass · %d/%d", complete, total),
+        body = table.concat(lines, "\n"),
+        badge = "TRY",
+        badgeColor = WARN,
+        btn = "Next step",
+        onClick = function()
+          if nextTab then
+            TP.UI.ShowTab(nextTab)
+          end
+          if TP.Doctor.LivePrint then
+            TP.Doctor.LivePrint()
+          end
+        end,
+        btn2 = "List",
+        onClick2 = function()
+          if TP.Doctor.LivePrint then
+            TP.Doctor.LivePrint()
+          end
+        end,
+      })
+    end
+  end
+
   addSection("Start here")
   local vStatus = TP.Discord and TP.Discord.VerifyStatus and select(1, TP.Discord.VerifyStatus()) or "none"
   local verifyLabel = vStatus == "verified" and "Verified"
@@ -1781,6 +1816,10 @@ local function renderAtlas()
   end
 
   addSection("Roster")
+  -- Default to Online so half-offline guilds aren't a wall of dead cards
+  if filters.atlasOnline == nil then
+    filters.atlasOnline = "online"
+  end
   local tagFilter = getPick("atlasTagFilter", 130, "All specialties")
   local curTag = filters.atlasTag or "all"
   setPick(
@@ -1813,8 +1852,8 @@ local function renderAtlas()
   end)
   tagFilter:Show()
 
-  local onlineFilter = getPick("atlasOnlineFilter", 90, "All")
-  local curOnline = filters.atlasOnline or "all"
+  local onlineFilter = getPick("atlasOnlineFilter", 90, "Online")
+  local curOnline = filters.atlasOnline or "online"
   setPick(
     "atlasOnlineFilter",
     curOnline,
@@ -1884,9 +1923,11 @@ local function renderAtlas()
   local list = TP.Atlas.List()
   local q = (filters.atlasQuery or ""):lower()
   local tagWant = filters.atlasTag or "all"
-  local onlineWant = filters.atlasOnline or "all"
+  local onlineWant = filters.atlasOnline or "online"
   local onlineMap = (TP.Roster and TP.Roster.OnlineMap and TP.Roster.OnlineMap()) or {}
   local shown = 0
+  local quietOffline = 0
+  local collapsedOffline = filters.atlasCollapseOffline ~= false
   if #list == 0 then
     addCard({
       title = "Roster loading...",
@@ -1926,13 +1967,23 @@ local function renderAtlas()
             hay = hay .. " " .. TP.ShortName(a.key):lower()
           end
           if q == "" or hay:find(q, 1, true) then
-            shown = shown + 1
-            local prog = TP.Ranks.Progress(row.main)
             local myKey = TP.PlayerKey()
             local myPerson = TP.PersonKeyForPlayer(myKey)
             local isYou = (myPerson and myPerson == row.main)
               or (myKey and myKey == row.main)
               or (myKey and TP.ShortName(myKey):lower() == TP.ShortName(row.main):lower())
+            local hasSignal = isYou
+              or isOnline
+              or (row.tags and row.tags ~= "")
+              or (row.publicNote and row.publicNote ~= "")
+              or (#row.alts > 0)
+              or (TP.CanManagePact and TP.CanManagePact() and row.officerNote and row.officerNote ~= "")
+            -- When browsing All, fold empty offline cards into one summary
+            if onlineWant == "all" and collapsedOffline and not hasSignal then
+              quietOffline = quietOffline + 1
+            else
+            shown = shown + 1
+            local prog = TP.Ranks.Progress(row.main)
             local altBits = {}
             local allVerified = true
             for _, a in ipairs(row.alts) do
@@ -2058,24 +2109,60 @@ local function renderAtlas()
               end
             end
             addCard(cardOpts)
+            end
           end
         end
       end
     end
-    if shown == 0 then
+    if quietOffline > 0 then
       addCard({
-        title = "No matches",
-        body = "Try clearing search, specialty, or online filter.",
-        btn = "Clear",
+        title = quietOffline .. " offline with empty cards",
+        body = "Hidden so Atlas stays readable. Switch to Offline to browse them, or Show all empty.",
+        badge = "OFF",
+        badgeColor = MUTED,
+        btn = "Show offline",
         onClick = function()
-          filters.atlasQuery = ""
-          filters.atlasTag = "all"
+          filters.atlasOnline = "offline"
+          TP.UI.Refresh()
+        end,
+        btn2 = "Show empty",
+        onClick2 = function()
+          filters.atlasCollapseOffline = false
           filters.atlasOnline = "all"
           TP.UI.Refresh()
         end,
       })
+    end
+    if shown == 0 and quietOffline == 0 then
+      addCard({
+        title = onlineWant == "online" and "Nobody online on Atlas" or "No matches",
+        body = onlineWant == "online"
+            and ((totalN - onlineN) .. " offline hidden. Switch filter to All or Offline.")
+          or "Try clearing search, specialty, or online filter.",
+        btn = onlineWant == "online" and "Show all" or "Clear",
+        onClick = function()
+          if onlineWant == "online" then
+            filters.atlasOnline = "all"
+          else
+            filters.atlasQuery = ""
+            filters.atlasTag = "all"
+            filters.atlasOnline = "online"
+          end
+          TP.UI.Refresh()
+        end,
+      })
     else
-      addText(string.format("Showing %d of %d", shown, #list), "GameFontDisableSmall", MUTED)
+      addText(
+        string.format(
+          "Showing %d%s of %d · filter: %s",
+          shown,
+          quietOffline > 0 and (" + " .. quietOffline .. " folded") or "",
+          #list,
+          onlineWant == "online" and "Online" or (onlineWant == "offline" and "Offline" or "All")
+        ),
+        "GameFontDisableSmall",
+        MUTED
+      )
     end
   end
   finish()
@@ -2951,67 +3038,69 @@ local function renderWeek()
   local selfKey = TP.PersonKeyForPlayer(TP.PlayerKey())
   local weekPts = TP.db.week.scores[selfKey] or 0
   addText("Week · " .. TP.Week.Id(), "GameFontNormalLarge", GOLD)
-  addText("Contribution climbs the ladder.", "GameFontHighlight", CREAM)
+  addText("How ranks work: help guildmates → earn life points → climb.", "GameFontHighlight", CREAM)
   addRule()
 
-  local nextLine = selfProg.next
-    and string.format(
-      "Next %s · %d pts%s",
-      selfProg.next.name,
-      (selfProg.next.minLifetime or 0) - selfProg.score,
-      ((selfProg.next.minDays or 0) > 0 and (" · " .. tostring(selfProg.next.minDays) .. "d tenure")) or ""
-    )
-    or "Top rank"
-
+  local explain = (TP.Ranks.ExplainNext and TP.Ranks.ExplainNext(selfProg))
+    or (selfProg.next and ("Next: " .. selfProg.next.name) or "Top of the ladder")
   local guildRankName = TP.Roster and TP.Roster.GuildRank and select(1, TP.Roster.GuildRank(TP.PlayerKey()))
+  local tenure = (TP.Members and TP.Members.FormatTenure and TP.Members.FormatTenure(selfKey)) or nil
+  local youBody = string.format(
+    "This week: %d points · Life total: %d%s\n%s",
+    weekPts,
+    selfProg.score or 0,
+    tenure and (" · " .. tenure) or "",
+    explain
+  )
+  if guildRankName then
+    youBody = youBody .. "\nIn-game guild rank: " .. guildRankName
+  end
   addCard({
     title = "You · " .. (selfProg.current and selfProg.current.name or "?"),
-    body = string.format(
-      "Week %d · Life %d\n%s%s",
-      weekPts,
-      selfProg.score,
-      nextLine,
-      guildRankName and ("\nGuild: " .. guildRankName) or ""
-    ),
+    body = youBody,
     badge = "YOU",
     badgeColor = GOLD,
     pct = selfProg.next and selfProg.pct or 1,
     tipTitle = "Your progress",
-    tipBody = nextLine .. (guildRankName and ("\nGuild: " .. guildRankName) or ""),
+    tipBody = explain .. (guildRankName and ("\nGuild: " .. guildRankName) or ""),
   })
 
-  -- Ladder: plain English thresholds
+  addText(
+    "Life points = crafts and trades finished for the guild. Days = how long you've been tracked here.",
+    "GameFontDisableSmall",
+    MUTED
+  )
+
   local ladderLines = {}
   for _, r in ipairs(TP.Ranks.List()) do
-    local you = selfProg.current and selfProg.current.id == r.id
-    local need = (r.minLifetime or 0) .. " life"
-    if (r.minDays or 0) > 0 then
-      need = need .. " + " .. r.minDays .. "d"
+    if TP.Ranks.ExplainRank then
+      table.insert(ladderLines, TP.Ranks.ExplainRank(r, selfProg.current and selfProg.current.id))
+    else
+      table.insert(ladderLines, r.name)
     end
-    if r.requireDiscord then
-      need = need .. " + Discord"
-    end
-    if r.officerOnly then
-      need = need .. " (officer)"
-    end
-    table.insert(ladderLines, string.format("%s%s - %s", you and "> " or "  ", r.name, need))
   end
   addCard({
-    title = "Ladder",
-    body = "Life = contribution pts · Days = time in guild\n" .. table.concat(ladderLines, "\n"),
+    title = "Rank path",
+    body = table.concat(ladderLines, "\n"),
   })
 
   if TP.IsOfficer() or (TP.CanManagePact and TP.CanManagePact()) then
     local candidates = TP.Ranks.PromotionCandidates()
-    addSection("Promote")
+    addSection("Officer: in-game promotes")
     if #candidates == 0 then
-      addText("Nobody waiting.", "GameFontDisableSmall", MUTED)
+      addText("Nobody waiting with gates met and guild rank still behind.", "GameFontDisableSmall", MUTED)
     else
+      local shown = 0
       for _, cand in ipairs(candidates) do
+        shown = shown + 1
+        if shown > 5 then
+          addText("+" .. (#candidates - 5) .. " more · Lead → Needs attention", "GameFontDisableSmall", MUTED)
+          break
+        end
         local person = cand.personKey
         addCard({
           title = TP.ShortName(person) .. " -> " .. cand.current.name,
-          body = cand.score .. " lifetime",
+          body = (cand.score or 0) .. " life · guild rank still behind",
           badge = "READY",
           btn = "Promote",
           onClick = function()
@@ -3022,11 +3111,11 @@ local function renderWeek()
     end
   end
 
-  addSection("Standings")
+  addSection("This week's standings")
   local scores = TP.Week.Scores()
   local onlineMap = (TP.Roster and TP.Roster.OnlineMap and TP.Roster.OnlineMap()) or {}
   if #scores == 0 then
-    addText("Complete crafts and trades to climb.", "GameFontDisableSmall", MUTED)
+    addText("Finish a craft or trade to appear here.", "GameFontDisableSmall", MUTED)
   else
     local rank = 0
     for _, row in ipairs(scores) do
@@ -3173,16 +3262,18 @@ local function renderLead()
         attn.swornTotal or #attn.sworn,
         attn.promoTotal or #attn.promo
       ),
-      body = "Only people who still need an in-game promote. Dismiss hides a card. /pact ready for the full chat list.",
+      body = "Only people who still need an in-game promote. Dismiss sticks across /reload — Undo brings the last one back.",
       badge = "ACT",
       badgeColor = WARN,
       btn = "/pact ready",
       onClick = function()
         SlashCmdList.PACTBOARD("ready")
       end,
-      btn2 = "Clear new",
+      btn2 = (TP.Members and TP.Members.DismissedCount and TP.Members.DismissedCount() > 0) and "Undo" or "Clear new",
       onClick2 = function()
-        if TP.Members and TP.Members.ClearNewcomerAlerts then
+        if TP.Members and TP.Members.DismissedCount and TP.Members.DismissedCount() > 0 and TP.Members.UndoLastDismiss then
+          TP.Members.UndoLastDismiss()
+        elseif TP.Members and TP.Members.ClearNewcomerAlerts then
           TP.Members.ClearNewcomerAlerts()
         end
       end,
@@ -3206,7 +3297,7 @@ local function renderLead()
         btn2 = "Dismiss",
         onClick2 = function()
           if TP.Members and TP.Members.DismissAttention then
-            TP.Members.DismissAttention(pk)
+            TP.Members.DismissAttention(pk, "new")
           end
         end,
       })
@@ -3228,7 +3319,7 @@ local function renderLead()
         btn2 = "Dismiss",
         onClick2 = function()
           if TP.Members and TP.Members.DismissAttention then
-            TP.Members.DismissAttention(pk)
+            TP.Members.DismissAttention(pk, "sworn")
           end
         end,
       })
@@ -3250,7 +3341,7 @@ local function renderLead()
         btn2 = "Dismiss",
         onClick2 = function()
           if TP.Members and TP.Members.DismissAttention then
-            TP.Members.DismissAttention(pk)
+            TP.Members.DismissAttention(pk, "promo")
           end
         end,
       })

@@ -2,7 +2,7 @@ Pactboard = Pactboard or {}
 local TP = Pactboard
 
 TP.ADDON_NAME = "Pactboard"
-TP.VERSION = "3.10.1"
+TP.VERSION = "3.11.0"
 
 BINDING_HEADER_PACTBOARD = "Pactboard"
 BINDING_NAME_PACTBOARD_TOGGLE = "Toggle Pactboard"
@@ -303,6 +303,9 @@ function TP.EnsureDB()
   db.discordLinked = db.discordLinked or {}
   db.pendingAlts = db.pendingAlts or {}
   db.liveProfile = db.liveProfile or {}
+  db.attentionDismissed = db.attentionDismissed or {}
+  db.attentionDismissStack = db.attentionDismissStack or {}
+  db.livePass = db.livePass or {}
   db.week = db.week or { weekId = TP.WeekId(), scores = {}, events = {} }
   db.settings = db.settings or { showMinimap = true, welcomeSeen = {}, announceGuild = true, defaultTab = "welcome" }
   if db.settings.announceGuild == nil then
@@ -538,6 +541,26 @@ local function handleSlash(msg)
       TP.Doctor.Print()
     else
       TP.Print("Doctor module missing - update Pactboard.")
+    end
+    return
+  end
+  if cmd == "live" or cmd == "pass" then
+    if rest == "reset" and TP.Doctor and TP.Doctor.ResetLive then
+      TP.Doctor.ResetLive()
+      return
+    end
+    if TP.Doctor and TP.Doctor.LivePrint then
+      TP.Doctor.LivePrint()
+    else
+      TP.Print("Live pass missing - update Pactboard.")
+    end
+    return
+  end
+  if cmd == "undo" then
+    if TP.Members and TP.Members.UndoLastDismiss then
+      TP.Members.UndoLastDismiss()
+    else
+      TP.Print("Nothing to undo.")
     end
     return
   end
@@ -800,7 +823,7 @@ local function handleSlash(msg)
   end
   if cmd == "help" then
     TP.Print("/pact · /pact welcome|atlas|craft|trade|groups|week|settings|lead|discord")
-    TP.Print("/pact groups · /pact lfg · /pact doctor · /pact ready · /pact who Name")
+    TP.Print("/pact groups · /pact lfg · /pact doctor · /pact live · /pact undo · /pact ready")
     TP.Print("/pact verify · /pact verified · /pact sworn Name · /pact verify Main Alt")
     TP.Print("/pact unlink Main Alt · /pact tenure Name [daysAgo] · /pact bonus Name 5")
     TP.Print("/pact export [n|copy] · /pact copy · /pact digest · /pact bump · /pact sync · /pact purge")

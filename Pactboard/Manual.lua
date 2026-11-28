@@ -27,7 +27,11 @@ function TP.Manual.Pages()
     },
     {
       title = "Handy commands",
-      body = "/pact · /pact doctor · /pact verify · /pact verified · /pact who Name · /pact find Specialty · /pact who online · /pact help · /pact version",
+      body = "/pact · /pact doctor · /pact live · /pact undo · /pact verify · /pact verified · /pact who Name · /pact find Specialty · /pact who online · /pact help · /pact version",
+    },
+    {
+      title = "Live guild pass",
+      body = "Welcome shows a 3-step check: Groups Join or Invite+, Discord verify, Lead promote. /pact live lists progress; actions mark steps done. /pact live reset clears it.",
     },
     {
       title = "Updates",

@@ -53,7 +53,7 @@ function TP.Members.NewCandidates(maxAgeDays)
   maxAgeDays = tonumber(maxAgeDays) or 3
   local members = ensure()
   TP.EnsureDB()
-  local dismissed = TP.db.attentionDismissed or {}
+  local dismissed = TP.Members.DismissLookup and TP.Members.DismissLookup() or {}
   local now = TP.Now()
   local cutoff = now - (maxAgeDays * 86400)
   local out = {}
@@ -88,12 +88,42 @@ function TP.Members.NewCandidates(maxAgeDays)
   return out
 end
 
-function TP.Members.DismissAttention(personKey)
+local function dismissKey(personKey)
+  local short = (TP.ShortName(personKey) or ""):lower()
+  if short == "" or short == "?" then
+    return nil
+  end
+  return short
+end
+
+--- Persist dismiss across /reload. Stores structured rows for undo.
+function TP.Members.DismissAttention(personKey, kind)
   TP.EnsureDB()
   TP.db.attentionDismissed = TP.db.attentionDismissed or {}
-  local short = (TP.ShortName(personKey) or ""):lower()
-  if short ~= "" and short ~= "?" then
-    TP.db.attentionDismissed[short] = TP.Now()
+  local short = dismissKey(personKey)
+  if not short then
+    return
+  end
+  local prev = TP.db.attentionDismissed[short]
+  -- Legacy: bare number timestamp → upgrade
+  if type(prev) == "number" then
+    prev = { at = prev, kind = "legacy" }
+  end
+  TP.db.attentionDismissed[short] = {
+    at = TP.Now(),
+    kind = kind or (prev and prev.kind) or "attention",
+    personKey = TP.NormalizeKey(personKey) or personKey,
+    short = TP.ShortName(personKey),
+  }
+  TP.db.attentionDismissStack = TP.db.attentionDismissStack or {}
+  table.insert(TP.db.attentionDismissStack, 1, {
+    short = short,
+    at = TP.Now(),
+    kind = kind or "attention",
+    personKey = TP.NormalizeKey(personKey) or personKey,
+  })
+  while #TP.db.attentionDismissStack > 30 do
+    table.remove(TP.db.attentionDismissStack)
   end
   local row = rowFor(personKey)
   if row then
@@ -102,6 +132,56 @@ function TP.Members.DismissAttention(personKey)
   if TP.UI and TP.UI.Refresh then
     TP.UI.Refresh()
   end
+end
+
+function TP.Members.IsAttentionDismissed(personKey)
+  TP.EnsureDB()
+  local short = dismissKey(personKey)
+  if not short then
+    return false
+  end
+  local row = TP.db.attentionDismissed and TP.db.attentionDismissed[short]
+  return row ~= nil
+end
+
+function TP.Members.UndoAttention(personKey)
+  TP.EnsureDB()
+  TP.db.attentionDismissed = TP.db.attentionDismissed or {}
+  local short = dismissKey(personKey)
+  if short then
+    TP.db.attentionDismissed[short] = nil
+  end
+  if TP.UI and TP.UI.Refresh then
+    TP.UI.Refresh()
+  end
+  TP.Print("Restored " .. (TP.ShortName(personKey) or "?") .. " on Needs attention.")
+end
+
+--- Undo the most recent dismiss (sticky across /reload via SavedVariables).
+function TP.Members.UndoLastDismiss()
+  TP.EnsureDB()
+  TP.db.attentionDismissStack = TP.db.attentionDismissStack or {}
+  local top = table.remove(TP.db.attentionDismissStack, 1)
+  if not top then
+    TP.Print("Nothing to undo.")
+    return false
+  end
+  TP.db.attentionDismissed = TP.db.attentionDismissed or {}
+  TP.db.attentionDismissed[top.short] = nil
+  TP.Print("Undo dismiss: " .. (top.short or "?"))
+  if TP.UI and TP.UI.Refresh then
+    TP.UI.Refresh()
+  end
+  return true
+end
+
+function TP.Members.DismissedCount()
+  TP.EnsureDB()
+  local n = 0
+  for _ in pairs(TP.db.attentionDismissed or {}) do
+    n = n + 1
+  end
+  return n
 end
 
 function TP.Members.ClearNewcomerAlerts()
@@ -115,6 +195,19 @@ function TP.Members.ClearNewcomerAlerts()
   if TP.UI and TP.UI.Refresh then
     TP.UI.Refresh()
   end
+end
+
+--- True if dismissed table entry exists (supports legacy number or row).
+function TP.Members.DismissLookup()
+  TP.EnsureDB()
+  local raw = TP.db.attentionDismissed or {}
+  local out = {}
+  for short, v in pairs(raw) do
+    if v then
+      out[short] = true
+    end
+  end
+  return out
 end
 
 --- Officer override for when someone actually joined (unix time).

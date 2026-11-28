@@ -6,6 +6,10 @@ TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
+  ["3.11.0"] = {
+    "Live guild pass on Welcome (/pact live) - Groups, Discord verify, Lead promote",
+    "Dismiss sticks + Undo (/pact undo); Week plain-English gates; Atlas Online default",
+  },
   ["3.10.1"] = {
     "Lead Needs attention trimmed - not the whole guild; Dismiss / Clear new",
   },

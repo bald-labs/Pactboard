@@ -183,3 +183,73 @@ function TP.Doctor.Print()
   end
   return checks, failed
 end
+
+local LIVE_STEPS = {
+  { id = "groups", label = "Groups: Join a listing or Invite + joiners", tab = "groups" },
+  { id = "verify", label = "Discord: /pact verify → paste !pact Name CODE → /pact verified", tab = "settings" },
+  { id = "promote", label = "Lead: Promote someone (Discord→Sworn or contribution)", tab = "lead" },
+}
+
+function TP.Doctor.MarkLive(stepId)
+  if not stepId then
+    return
+  end
+  TP.EnsureDB()
+  TP.db.livePass = TP.db.livePass or {}
+  if not TP.db.livePass[stepId] then
+    TP.db.livePass[stepId] = TP.Now()
+    TP.Print("Live check: |cff88ff88" .. tostring(stepId) .. "|r done.")
+    if TP.UI and TP.UI.Refresh then
+      TP.UI.Refresh()
+    end
+  end
+end
+
+function TP.Doctor.LiveSteps()
+  TP.EnsureDB()
+  local done = TP.db.livePass or {}
+  local out = {}
+  local complete = 0
+  for _, step in ipairs(LIVE_STEPS) do
+    local at = done[step.id]
+    local row = {
+      id = step.id,
+      label = step.label,
+      tab = step.tab,
+      done = at and true or false,
+      at = at,
+    }
+    if row.done then
+      complete = complete + 1
+    end
+    table.insert(out, row)
+  end
+  return out, complete, #LIVE_STEPS
+end
+
+function TP.Doctor.LivePrint()
+  local steps, complete, total = TP.Doctor.LiveSteps()
+  TP.Print(string.format("|cffffd100Live guild pass|r · %d/%d", complete, total))
+  for _, s in ipairs(steps) do
+    if s.done then
+      TP.Print("|cff88ff88OK|r  " .. s.label)
+    else
+      TP.Print("|cffffaa00··|r  " .. s.label)
+    end
+  end
+  if complete >= total then
+    TP.Print("All live checks done for this character.")
+  else
+    TP.Print("Do the open steps in-game — Pactboard marks them when you use Join/Invite+, verify, or Promote.")
+  end
+  return steps, complete, total
+end
+
+function TP.Doctor.ResetLive()
+  TP.EnsureDB()
+  TP.db.livePass = {}
+  TP.Print("Live guild pass reset.")
+  if TP.UI and TP.UI.Refresh then
+    TP.UI.Refresh()
+  end
+end

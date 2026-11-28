@@ -645,10 +645,71 @@ function TP.Ranks.Progress(personKey)
   }
 end
 
+--- Member-facing plain English for the next rank gate.
+function TP.Ranks.ExplainNext(prog)
+  prog = prog or TP.Ranks.Progress(TP.PlayerKey())
+  if not prog or not prog.next then
+    return "You're at the top of the contribution ladder.", nil
+  end
+  local nextName = prog.next.name or "next rank"
+  local needLife = math.max(0, (prog.next.minLifetime or 0) - (prog.score or 0))
+  local needDays = 0
+  local haveDays = prog.tenureDays or 0
+  local minDays = tonumber(prog.next.minDays) or 0
+  if minDays > 0 then
+    needDays = math.max(0, minDays - haveDays)
+  end
+  local bits = {}
+  if needLife > 0 then
+    table.insert(bits, needLife .. " more life points (from crafts/trades)")
+  end
+  if needDays > 0 then
+    table.insert(bits, needDays .. " more days in the guild")
+  end
+  if prog.next.requireDiscord then
+    local linked = TP.Discord and TP.Discord.IsLinked and TP.Discord.IsLinked(prog.personKey)
+    if not linked then
+      table.insert(bits, "Discord verify (/pact verify)")
+    end
+  end
+  if prog.next.officerOnly then
+    table.insert(bits, "officer appointment")
+  end
+  if #bits == 0 then
+    return "You've met the gates for " .. nextName .. " — an officer can promote you in-game.", nextName
+  end
+  return "To reach " .. nextName .. " you still need: " .. table.concat(bits, " · "), nextName
+end
+
+function TP.Ranks.ExplainRank(rank, currentId)
+  if not rank then
+    return "?"
+  end
+  local parts = {}
+  local life = tonumber(rank.minLifetime) or 0
+  if life <= 0 then
+    table.insert(parts, "starting rank")
+  else
+    table.insert(parts, life .. " life points")
+  end
+  local days = tonumber(rank.minDays) or 0
+  if days > 0 then
+    table.insert(parts, days .. " days in guild")
+  end
+  if rank.requireDiscord then
+    table.insert(parts, "Discord linked")
+  end
+  if rank.officerOnly then
+    table.insert(parts, "officer pick only")
+  end
+  local mark = (currentId and rank.id == currentId) and " (you)" or ""
+  return rank.name .. mark .. " — " .. table.concat(parts, " · ")
+end
+
 function TP.Ranks.PromotionCandidates()
   local out = {}
   TP.EnsureDB()
-  local dismissed = TP.db.attentionDismissed or {}
+  local dismissed = (TP.Members and TP.Members.DismissLookup and TP.Members.DismissLookup()) or {}
   for personKey, score in pairs(TP.db.contribution) do
     local short = (TP.ShortName(personKey) or ""):lower()
     if short ~= "" and not dismissed[short] then
@@ -855,6 +916,9 @@ function TP.Ranks.PromoteToEarned(who)
   if TP.Settings and TP.Settings.Get("announceGuild") and TP.Roster and TP.Roster.Announce then
     TP.Roster.Announce(string.format("[Pactboard] %s promoted to %s", TP.ShortName(personKey), rank.name))
   end
+  if TP.Doctor and TP.Doctor.MarkLive then
+    TP.Doctor.MarkLive("promote")
+  end
   if TP.UI then
     TP.UI.Refresh()
   end
@@ -886,7 +950,7 @@ function TP.Ranks.DiscordSwornCandidates()
     return {}
   end
   TP.EnsureDB()
-  local dismissed = TP.db.attentionDismissed or {}
+  local dismissed = (TP.Members and TP.Members.DismissLookup and TP.Members.DismissLookup()) or {}
   local out = {}
   local linked = (TP.db and TP.db.discordLinked) or {}
   for personKey, row in pairs(linked) do
@@ -982,6 +1046,9 @@ function TP.Ranks.PromoteToSwornBlade(who)
         TP.ShortName(personKey)
       )
     )
+  end
+  if TP.Doctor and TP.Doctor.MarkLive then
+    TP.Doctor.MarkLive("promote")
   end
   if TP.UI then
     TP.UI.Refresh()
