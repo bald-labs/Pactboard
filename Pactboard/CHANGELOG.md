@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.10.0
+- Groups: Tank/Heal/DPS role caps, Join/Leave, Invite + for joiners; auto-close ~10m after poster goes offline
+- Lead: Needs attention inbox (newcomers, Discord→Sworn, promote-ready)
+- Settings: companion status (queue, heartbeat, secret fingerprint / mismatch)
+- `/pact doctor` in-game smoke checklist; companion writes heartbeat into SavedVariables
+
 ## 3.9.3
 - Fix Forever spaced names: "Bald Templar" no longer truncates to "Bald"
 - Invite / Whisper / Discord verify use the full character name
