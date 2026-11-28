@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.18.0
+- Go-live polish: clearer tabs (Home / Group / Ranks / Prefs), tooltips on hover
+- Buttons fit Forever fonts (wider auto-size); shortened clipped labels across Lead/Prefs
+- Empty states for Recruit / Ranks / Groups; frame widened; TOC notes ASCII-safe
+
 ## 3.17.0
 - Fix duplicate roster names (`Bald Templar-` vs `Bald Templar`) via FoldName + member key merge
 - Tenure list is current guild roster only (no unguilded / invite ghosts like Magus)

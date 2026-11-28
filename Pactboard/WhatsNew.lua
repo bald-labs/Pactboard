@@ -6,6 +6,9 @@ TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
+  ["3.18.0"] = {
+    "Go-live polish: Home/Group/Ranks/Prefs tabs, roomier buttons, clearer empty states",
+  },
   ["3.17.0"] = {
     "Roster cleanup: no more Bald Templar- duplicates; tenure is guild-only",
     "Member lists paginate (Lead tenure, Week, pickers); Welcome desk has more info",

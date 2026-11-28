@@ -29,7 +29,7 @@ Releases ship `Pactboard-<ver>-forever.zip` plus `release.json` so WowUp Forever
 
 ## Suggested short description
 
-> Guild desk for Mercenary Pact on WoW Forever — alts, crafts, trades, groups, weekly ranks, Discord verify. Type /pact.
+> Guild desk for Mercenary Pact on WoW Forever - alts, crafts, trades, groups, ranks, Discord verify. Type /pact.
 
 ## Suggested long description
 

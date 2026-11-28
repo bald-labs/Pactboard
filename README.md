@@ -1,6 +1,6 @@
 # Pactboard
 
-Guild desk for **Mercenary Pact** on **WoW Forever** (`Interface: 16001`). Version **3.16.1**.
+Guild desk for **Mercenary Pact** on **WoW Forever** (`Interface: 16001`). Version **3.18.0**.
 
 A focused in-game HQ: verified alts, craft queue, trade board, weekly contribution ranks, and officer tools — black and gold, built for Forever.
 
@@ -37,21 +37,21 @@ Build a release zip:
 
 ```bash
 ./scripts/package-pactboard.sh
-# → dist/Pactboard-3.16.1.zip (+ -forever.zip)
+# → dist/Pactboard-3.18.0.zip (+ -forever.zip)
 ```
 
 ## Features
 
 | Tab | What it does |
 |---|---|
-| **Welcome** | Board glance, live guild pass, Discord / Manual / Got role |
+| **Home** | Board glance, live guild pass, Discord / Manual / Got role |
 | **Atlas** | Main/alt linking, specialties, online dots, officer verify — **syncs to the guild** |
 | **Craft** | Request queue, claim / release, pin, specialty hints |
 | **Trade** | BoE / mats board with Mail / Meet / COD; claim / release |
-| **Groups** | LFM/LFG with roles; Join pings Invite+ |
+| **Group** | LFM/LFG with roles; Join pings Invite+ |
 | **Recruit** | Zone-themed guild recruitment lines for chat paste |
-| **Week** | Contribution ladder, digests, copy/export |
-| **Settings** | Minimap, alerts, stale days, Discord companion doctor |
+| **Ranks** | Contribution ladder, digests, copy/export |
+| **Prefs** | Minimap, alerts, stale days, Discord companion doctor |
 | **Lead** | Officers: ranks, tenure, policies, pending alts, purge |
 
 ## Quick start for a new member
@@ -88,7 +88,7 @@ Primary: `/pact`
 /pact ranks · /pact ranks import · /pact ranks names
 ```
 
-With the board open, keys **1–7** switch tabs. Key Bindings: Toggle, Atlas, Craft, Trade, Week, Settings.
+With the board open, keys **1-9** switch tabs. Key Bindings: Toggle, Atlas, Craft, Trade, Ranks, Prefs.
 
 Aliases: `/pactboard`, `/haven`
 

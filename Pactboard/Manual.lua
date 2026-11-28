@@ -9,7 +9,7 @@ function TP.Manual.Pages()
   local pages = {
     {
       title = "Open Pactboard",
-      body = "Type /pact. Tabs: Welcome - Atlas - Craft - Trade - Groups - Recruit - Week - Settings"
+      body = "Type /pact. Tabs: Home - Atlas - Craft - Trade - Group - Recruit - Ranks - Prefs (- Lead for officers)"
         .. (officer and " - Lead" or "")
         .. ". Keys 1-9 switch tabs while the window is open.",
     },
@@ -27,7 +27,7 @@ function TP.Manual.Pages()
     },
     {
       title = "Ranks",
-      body = "Life = contribution points from crafts/trades. Days = time tracked in the guild. Path: Recruit -> Sworn Blade (after Discord verify) -> Sellsword (~30d + life) -> Mercenary (~60d + life). Officers set the ladder on Lead. Check Week for your progress.",
+      body = "Life = contribution points from crafts/trades. Days = time tracked in the guild. Path: Recruit -> Sworn Blade (after Discord verify) -> Sellsword (~30d + life) -> Mercenary (~60d + life). Officers set the ladder on Lead. Check Ranks for your progress.",
     },
     {
       title = "Handy commands",

@@ -123,7 +123,7 @@ PactboardProfile = {
   welcomeChecklist = {
     "Open /pact and skim every tab",
     "Verify alts on Atlas (pick + confirm on the alt)",
-    "Check This Week for rank progress",
+    "Check Ranks for contribution and ladder progress",
     "Say hi in guild chat",
     "Verify Discord (/pact verify) and confirm (/pact verified)",
   },

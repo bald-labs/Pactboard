@@ -1,6 +1,6 @@
 # Pactboard manual (Mercenary Pact)
 
-Open the addon with **`/pact`**. Tabs: Welcome · Atlas · Craft · Trade · Week · Settings · Lead (officers).
+Open the addon with **`/pact`**. Tabs: Home · Atlas · Craft · Trade · Group · Recruit · Ranks · Prefs · Lead (officers).
 
 ## Members
 
@@ -21,7 +21,7 @@ Open the addon with **`/pact`**. Tabs: Welcome · Atlas · Craft · Trade · Wee
 | Mercenary | ~60 days + contribution (top auto rank for regular members) |
 | Higher | Officer decision |
 
-Contribution comes from crafts, trades (especially Free), and officer bonuses. Check **Week**.
+Contribution comes from crafts, trades (especially Free), and officer bonuses. Check **Ranks**.
 
 ### Handy commands
 - `/pact` — open UI  

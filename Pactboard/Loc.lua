@@ -8,9 +8,9 @@ local enUS = {
   TOGGLE = "Toggle Pactboard",
   OPEN_CRAFT = "Open Craft",
   OPEN_TRADE = "Open Trade",
-  OPEN_WEEK = "Open Week",
+  OPEN_WEEK = "Open Ranks",
   OPEN_ATLAS = "Open Atlas",
-  OPEN_SETTINGS = "Open Settings",
+  OPEN_SETTINGS = "Open Prefs",
 }
 
 TP.L = setmetatable({}, {

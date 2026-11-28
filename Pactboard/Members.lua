@@ -324,11 +324,11 @@ function TP.Members.PromptTenure(playerKey, anchor)
     { label = "Today (0d)", value = "0" },
     { label = "7 days", value = "7" },
     { label = "14 days", value = "14" },
-    { label = "30 days (Sellsword)", value = "30" },
+    { label = "30d Sellsword", value = "30" },
     { label = "45 days", value = "45" },
-    { label = "60 days (Mercenary)", value = "60" },
+    { label = "60d Mercenary", value = "60" },
     { label = "90 days", value = "90" },
-    { label = "Custom... (now " .. cur .. "d)", value = "custom" },
+    { label = "Custom (now " .. cur .. "d)", value = "custom" },
   }
   local function apply(days)
     if TP.Members.SetJoinedDaysAgo(playerKey, days) then
