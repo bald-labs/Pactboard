@@ -16,6 +16,8 @@ local DEFAULTS = {
   lastSeenVersion = "",
   lastSyncAt = 0,
   discordJoined = false,
+  layerHost = true, -- offer Invites when guildmates ask to swap layers
+  layerAnnounce = true, -- also post ask line to guild chat
 }
 
 function TP.Settings.All()

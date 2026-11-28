@@ -24,7 +24,7 @@ local TAB_HINTS = {
   atlas = "Roster, alts, specialty",
   craft = "Enchant / craft requests",
   trade = "BoEs and mats",
-  groups = "LFM / LFG listings",
+  groups = "LFM / LFG + layer swap",
   recruit = "Zone recruit pastes",
   week = "Contribution and rank path",
   settings = "Options and Discord",
@@ -1172,8 +1172,10 @@ local function refreshTabs()
       label = string.format("Trade %d", g.openT)
     elseif id == "groups" then
       local gn = TP.Groups and TP.Groups.OpenCount and TP.Groups.OpenCount() or 0
-      if gn > 0 then
-        label = string.format("Group %d", gn)
+      local ln = TP.Layer and TP.Layer.OpenCount and TP.Layer.OpenCount() or 0
+      local total = gn + ln
+      if total > 0 then
+        label = string.format("Group %d", total)
       end
     elseif id == "atlas" then
       local pending = #(TP.Atlas and TP.Atlas.PendingForMe and TP.Atlas.PendingForMe() or {})
@@ -1498,6 +1500,10 @@ local function renderWelcome()
   if openAltInv > 0 then
     table.insert(extraBits, openAltInv .. " alt guild invite(s) needed")
   end
+  local layerN = TP.Layer and TP.Layer.OpenCount and TP.Layer.OpenCount() or 0
+  if layerN > 0 and TP.Layer.IsHost and TP.Layer.IsHost() then
+    table.insert(extraBits, layerN .. " layer swap ask(s)")
+  end
   if g.staleN > 0 then
     table.insert(extraBits, g.staleN .. " stale")
   end
@@ -1528,15 +1534,19 @@ local function renderWelcome()
         TP.UI.ShowTab("craft")
       end
     end,
-    btn2 = (pendingAlts > 0 or openAltInv > 0) and "Atlas" or (g.staleN > 0 and "Stale" or "Ranks"),
+    btn2 = (pendingAlts > 0 or openAltInv > 0) and "Atlas"
+      or (layerN > 0 and "Group")
+      or (g.staleN > 0 and "Stale" or "Ranks"),
     onClick2 = (pendingAlts > 0 or openAltInv > 0) and function()
       TP.UI.ShowTab("atlas")
+    end or (layerN > 0 and function()
+      TP.UI.ShowTab("groups")
     end or (g.staleN > 0 and function()
       filters.craft = "stale"
       TP.UI.ShowTab("craft")
     end or function()
       TP.UI.ShowTab("week")
-    end),
+    end)),
   })
 
   addSection("Getting started")
@@ -1769,6 +1779,13 @@ local function renderSettings()
 
   addSection("Preferences")
   toggleSetting("announceGuild", "set_announce", "Announce: ON", "Announce: OFF", 130)
+  toggleSetting("layerHost", "set_layerhost", "Layer host: ON", "Layer host: OFF", 140)
+  toggleSetting("layerAnnounce", "set_layerann", "Layer chat: ON", "Layer chat: OFF", 140)
+  addText(
+    "Layer host: show Invite when guildmates ask to swap. Layer chat: also post asks to guild chat.",
+    "GameFontDisableSmall",
+    MUTED
+  )
   toggleSetting("showMinimap", "set_mini", "Minimap: ON", "Minimap: OFF", 120)
   toggleSetting("compactCards", "set_compact", "Compact: ON", "Compact: OFF", 120)
   toggleSetting("rememberLastTab", "set_lasttab", "Remember tab: ON", "Remember tab: OFF", 150)
@@ -3164,6 +3181,92 @@ local function renderGroups()
   addText("Group", "GameFontNormalLarge", GOLD)
   addText("LFM need players - LFG need a group. Dungeons, quests, open world.", "GameFontHighlight", CREAM)
   addRule()
+
+  -- Forever: layer IDs are hidden; swaps work via party invite from another layer.
+  addSection("Layer swap")
+  addText(
+    "Ask the guild for a party invite from another layer. Accept it and stay grouped briefly.",
+    "GameFontDisableSmall",
+    MUTED
+  )
+  local myLayer = TP.Layer and TP.Layer.MyOpen and TP.Layer.MyOpen()
+  local hostOn = not TP.Layer or not TP.Layer.IsHost or TP.Layer.IsHost()
+  if myLayer then
+    addCard({
+      title = "You asked - waiting",
+      body = "Zone: "
+        .. (myLayer.zone or "?")
+        .. "\nAccept the party invite when a host sends it. Stay grouped to keep their layer.",
+      badge = "ASK",
+      badgeColor = WARN,
+      btn = "Cancel",
+      onClick = function()
+        if TP.Layer and TP.Layer.Cancel then
+          TP.Layer.Cancel(myLayer.id)
+        end
+      end,
+    })
+  else
+    addCard({
+      title = "Need a different layer?",
+      body = hostOn and "Hosts in the guild see your ask and can Invite you."
+        or "Turn on Layer host in Prefs if you want to help others too.",
+      badge = "SWAP",
+      badgeColor = GOLD,
+      btn = "Ask guild",
+      onClick = function()
+        if TP.Layer and TP.Layer.Ask then
+          TP.Layer.Ask()
+        end
+      end,
+      btn2 = "Prefs",
+      onClick2 = function()
+        TP.UI.ShowTab("settings")
+      end,
+    })
+  end
+  local layerReqs = (TP.Layer and TP.Layer.ListOpen and TP.Layer.ListOpen()) or {}
+  local meKey = TP.PlayerKey and TP.PlayerKey()
+  local meFold = meKey and TP.FoldName and TP.FoldName(meKey) or ""
+  local shownHost = 0
+  for _, req in ipairs(layerReqs) do
+    local reqFold = req.requester and TP.FoldName and TP.FoldName(req.requester) or ""
+    if reqFold == "" or reqFold ~= meFold then
+      shownHost = shownHost + 1
+      local who = req.requester
+      local rid = req.id
+      addCard({
+        title = TP.ShortName(who) .. " needs a layer",
+        body = "From "
+          .. (req.zone or "?")
+          .. ((req.note and req.note ~= "") and (" - " .. req.note) or "")
+          .. "\nInvite them to your party (your layer).",
+        badge = "HOST",
+        badgeColor = GOOD,
+        btn = "Invite",
+        onClick = function()
+          if TP.Layer and TP.Layer.Invite then
+            TP.Layer.Invite(rid)
+          end
+        end,
+        btn2 = "Whisper",
+        onClick2 = function()
+          if TP.Roster and TP.Roster.Whisper then
+            TP.Roster.Whisper(who, "I can layer-invite you - accept the party invite.")
+          end
+        end,
+      })
+    end
+  end
+  if shownHost == 0 and hostOn then
+    addText("No open layer asks right now.", "GameFontDisableSmall", MUTED)
+  elseif not hostOn and shownHost > 0 then
+    addText(
+      shownHost .. " ask(s) waiting - turn on Layer host in Prefs to help.",
+      "GameFontDisableSmall",
+      MUTED
+    )
+  end
 
   addSection("Post")
   local curKind = picks.grpKind and picks.grpKind.value or "dungeon"

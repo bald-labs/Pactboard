@@ -465,6 +465,30 @@ function TP.Comm.BroadcastAltInviteDel(id)
   send("ALTINVDEL;" .. tostring(id))
 end
 
+function TP.Comm.BroadcastLayerReq(entry)
+  if not entry then
+    return false
+  end
+  return send(
+    string.format(
+      "LAYERREQ;%s;%s;%s;%d;%s",
+      entry.id or "",
+      entry.requester or "",
+      enc(entry.zone),
+      entry.created or TP.Now(),
+      enc(entry.note)
+    )
+  )
+end
+
+function TP.Comm.BroadcastLayerOk(id, host)
+  return send(string.format("LAYEROK;%s;%s", id or "", host or ""))
+end
+
+function TP.Comm.BroadcastLayerDel(id)
+  return send(string.format("LAYERDEL;%s", id or ""))
+end
+
 function TP.Comm.BroadcastWeekReset(weekId)
   send(string.format("WEEKRESET;%s", weekId or TP.WeekId()))
 end
@@ -999,6 +1023,34 @@ function TP.Comm.OnAddonMessage(prefix, message, channel, sender)
       TP.UI.Refresh()
     end
   elseif kind == "REFRESH" then
+    if TP.UI then
+      TP.UI.Refresh()
+    end
+  elseif kind == "LAYERREQ" and a and b then
+    if TP.Layer and TP.Layer.ApplyRemote then
+      TP.Layer.ApplyRemote({
+        id = a,
+        requester = b,
+        zone = c or "?",
+        created = tonumber(d) or TP.Now(),
+        note = e or "",
+        status = "open",
+      })
+    end
+    if TP.UI then
+      TP.UI.Refresh()
+    end
+  elseif kind == "LAYEROK" and a then
+    if TP.Layer and TP.Layer.ApplyOk then
+      TP.Layer.ApplyOk(a, b)
+    end
+    if TP.UI then
+      TP.UI.Refresh()
+    end
+  elseif kind == "LAYERDEL" and a then
+    if TP.Layer and TP.Layer.ApplyDel then
+      TP.Layer.ApplyDel(a)
+    end
     if TP.UI then
       TP.UI.Refresh()
     end

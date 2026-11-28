@@ -2,7 +2,7 @@ Pactboard = Pactboard or {}
 local TP = Pactboard
 
 TP.ADDON_NAME = "Pactboard"
-TP.VERSION = "3.18.2"
+TP.VERSION = "3.19.0"
 
 BINDING_HEADER_PACTBOARD = "Pactboard"
 BINDING_NAME_PACTBOARD_TOGGLE = "Toggle Pactboard"
@@ -314,6 +314,7 @@ function TP.EnsureDB()
   db.crafts = db.crafts or {}
   db.trades = db.trades or {}
   db.groups = db.groups or {}
+  db.layerReqs = db.layerReqs or {}
   db.contribution = db.contribution or {}
   db.rankMeta = db.rankMeta or {}
   db.discordLinked = db.discordLinked or {}
@@ -711,6 +712,40 @@ local function handleSlash(msg)
     end
     return
   end
+  if cmd == "layer" or cmd == "layers" or cmd == "swap" then
+    local sub = (rest or ""):lower()
+    if sub == "cancel" or sub == "stop" then
+      if TP.Layer and TP.Layer.Cancel then
+        TP.Layer.Cancel()
+      end
+      return
+    end
+    if sub == "host" or sub == "host on" then
+      if TP.Settings then
+        TP.Settings.Set("layerHost", true)
+        TP.Print("Layer host ON - you'll see Invite on Group when someone asks.")
+      end
+      return
+    end
+    if sub == "host off" or sub == "nohost" then
+      if TP.Settings then
+        TP.Settings.Set("layerHost", false)
+        TP.Print("Layer host OFF.")
+      end
+      return
+    end
+    if sub == "" or sub == "ask" then
+      if TP.Layer and TP.Layer.Ask then
+        TP.Layer.Ask()
+      end
+      if TP.UI and TP.UI.ShowTab then
+        TP.UI.ShowTab("groups")
+      end
+      return
+    end
+    TP.Print("Usage: /pact layer | /pact layer cancel | /pact layer host | /pact layer host off")
+    return
+  end
   if cmd == "options" or cmd == "config" then
     TP.UI.ShowTab("settings")
     return
@@ -867,7 +902,7 @@ local function handleSlash(msg)
   end
   if cmd == "help" then
     TP.Print("/pact - /pact welcome|atlas|craft|trade|groups|recruit|week|settings|lead|discord")
-    TP.Print("/pact invite AltName - /pact groups - /pact recruit - /pact doctor - /pact live - /pact undo")
+    TP.Print("/pact invite AltName - /pact layer - /pact groups - /pact recruit - /pact doctor - /pact live")
     TP.Print("/pact verify - /pact verified - /pact sworn Name - /pact verify Main Alt")
     TP.Print("/pact unlink Main Alt - /pact tenure Name [daysAgo] - /pact bonus Name 5")
     TP.Print("/pact export [n|copy] - /pact copy - /pact digest - /pact bump - /pact sync - /pact purge")

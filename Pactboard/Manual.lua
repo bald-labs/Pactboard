@@ -22,6 +22,10 @@ function TP.Manual.Pages()
       body = "Groups tab (or /pact groups / /pact lfg): post LFM or LFG. LFM sets Tank/Heal/DPS caps - Join fills a slot, Leave frees it. Poster gets a toast + chat nudge to Invite +. Listings auto-close after 2 hours, or ~10 minutes after the poster goes offline.",
     },
     {
+      title = "Layer swap",
+      body = "Forever hides layer IDs - swaps work by party invite. Group tab -> Ask guild (or /pact layer). Hosts with Layer host ON (Prefs) see Invite. Accept the party invite and stay grouped briefly. /pact layer cancel stops your ask.",
+    },
+    {
       title = "Recruit",
       body = "Recruit tab: one button per zone with a themed guild pitch. Paste fills the chat box - pick Say/Yell/General and press Enter. /pact recruit or Paste here uses your current zone.",
     },
@@ -31,7 +35,7 @@ function TP.Manual.Pages()
     },
     {
       title = "Handy commands",
-      body = "/pact - /pact doctor - /pact live - /pact undo - /pact verify - /pact verified - /pact who Name - /pact find Specialty - /pact who online - /pact help - /pact version",
+      body = "/pact - /pact layer - /pact doctor - /pact live - /pact verify - /pact verified - /pact who Name - /pact find Specialty - /pact help - /pact version",
     },
     {
       title = "Live guild pass",

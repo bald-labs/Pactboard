@@ -6,6 +6,9 @@ TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
+  ["3.19.0"] = {
+    "Guild layer swap on Group tab - Ask guild, hosts Invite (/pact layer)",
+  },
   ["3.18.2"] = {
     "More login/logout lag fixes - presence updates stay light",
   },

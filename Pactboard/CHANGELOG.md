@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.19.0
+- Guild layer swap: Ask guild / Host Invite on Group tab (Forever has no readable layer IDs - party invite is the swap)
+- Prefs: Layer host + Layer chat; `/pact layer` / `cancel` / `host`
+
 ## 3.18.2
 - Further cut login/logout lag: online-only roster diffs (no LastOnline scan), skip UI redraw on presence flips
 
