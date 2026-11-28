@@ -1,12 +1,19 @@
 #!/usr/bin/env bash
-# Zip Pactboard/ for CurseForge / manual install. Output: dist/Pactboard-<version>.zip
+# Zip Pactboard/ for CurseForge / WowUp / manual install.
+# Outputs:
+#   dist/Pactboard-<ver>.zip
+#   dist/Pactboard-<ver>-forever.zip   (same payload; WowUp Forever looks for -forever)
+#   dist/release.json                  (WowUp / Wago flavor map)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 VER="$(grep -E '^## Version:' "$ROOT/Pactboard/Pactboard.toc" | awk '{print $3}')"
+IFACE="$(grep -E '^## Interface:' "$ROOT/Pactboard/Pactboard.toc" | awk '{print $3}')"
 OUT="$ROOT/dist"
 mkdir -p "$OUT"
 ZIP="$OUT/Pactboard-${VER}.zip"
-rm -f "$ZIP"
+ZIP_FOREVER="$OUT/Pactboard-${VER}-forever.zip"
+JSON="$OUT/release.json"
+rm -f "$ZIP" "$ZIP_FOREVER" "$JSON"
 
 # Keep license + changelog inside the addon folder for CF reviewers
 cp -f "$ROOT/LICENSE" "$ROOT/Pactboard/LICENSE.txt"
@@ -15,9 +22,39 @@ cp -f "$ROOT/README.md" "$ROOT/Pactboard/README.md"
 
 (
   cd "$ROOT"
-  zip -r "$ZIP" Pactboard \
+  zip -qr "$ZIP" Pactboard \
     -x 'Pactboard/.DS_Store' \
     -x 'Pactboard/**/.DS_Store'
 )
+cp -f "$ZIP" "$ZIP_FOREVER"
+
+# WowUp Forever uses release.json when present on the GitHub Release
+cat > "$JSON" <<EOF
+{
+  "releases": [
+    {
+      "name": "Pactboard",
+      "version": "v${VER}",
+      "filename": "Pactboard-${VER}-forever.zip",
+      "nolib": false,
+      "metadata": [
+        { "flavor": "forever", "interface": ${IFACE} }
+      ]
+    },
+    {
+      "name": "Pactboard",
+      "version": "v${VER}",
+      "filename": "Pactboard-${VER}.zip",
+      "nolib": false,
+      "metadata": [
+        { "flavor": "forever", "interface": ${IFACE} }
+      ]
+    }
+  ]
+}
+EOF
+
 echo "Wrote $ZIP ($(du -h "$ZIP" | awk '{print $1}'))"
-ls -la "$ZIP"
+echo "Wrote $ZIP_FOREVER"
+echo "Wrote $JSON"
+ls -la "$ZIP" "$ZIP_FOREVER" "$JSON"

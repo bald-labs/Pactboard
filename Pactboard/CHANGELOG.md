@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.8.2
+- WowUp Forever packaging: ship `release.json` + `Pactboard-*-forever.zip` on every GitHub Release
+- TOC marks GitHub repo for managers; clearer update path if a manual install was stuck
+
 ## 3.8.1
 - `/pact manual` opens an in-game Manual panel (Welcome + Settings buttons too)
 - Officers get a soft `/pact ready` reminder on login when people are waiting

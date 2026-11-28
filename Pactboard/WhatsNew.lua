@@ -6,6 +6,10 @@ TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
+  ["3.8.2"] = {
+    "WowUp Forever: release.json + -forever.zip so updates detect correctly",
+    "If stuck on an old build: WowUp → Install from URL → github.com/bald-labs/Pactboard (or replace the zip and fully restart)",
+  },
   ["3.8.1"] = {
     "/pact manual opens the in-addon Manual panel (Welcome + Settings buttons too)",
   },
