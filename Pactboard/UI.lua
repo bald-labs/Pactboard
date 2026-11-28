@@ -111,7 +111,12 @@ end
 
 local function hideWidget(w)
   -- Forever/WoW frames are userdata; also accept tables with Hide.
-  if w and w.Hide then
+  -- Never index numbers/strings — chrome stores counters like _secRuleI.
+  local t = type(w)
+  if t ~= "userdata" and t ~= "table" then
+    return
+  end
+  if w.Hide then
     w:Hide()
   end
 end
@@ -640,11 +645,20 @@ local function hideEdits()
   end
 end
 
+local CHROME_META = {
+  _y = true,
+  _ti = true,
+  _ri = true,
+  _secRuleI = true,
+  _secRules = true,
+}
+
 local function hideChrome()
   -- IMPORTANT: WoW frames are userdata, not tables - never gate on type()=="table"
   -- or leftover buttons/labels from other tabs bleed through (Lead text on Welcome).
+  -- Skip layout counters / section-rule pools stored on chrome.
   for k, b in pairs(chrome) do
-    if k ~= "_y" and k ~= "_ti" and k ~= "_ri" then
+    if not CHROME_META[k] then
       hideWidget(b)
     end
   end
