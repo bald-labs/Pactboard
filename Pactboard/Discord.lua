@@ -621,6 +621,10 @@ function TP.Discord.CompanionStatus()
         table.insert(lines, "Last verify poll: " .. math.max(1, math.floor(pollAge / 60)) .. "m ago")
       end
     end
+    if hb.openInvites ~= nil then
+      table.insert(lines, "Open Discord→Atlas invites: " .. tostring(tonumber(hb.openInvites) or 0))
+    end
+    table.insert(lines, "Bot cmds: !pact help | status | invite | invites | cancel | clear")
     if fix then
       table.insert(lines, fix)
     end

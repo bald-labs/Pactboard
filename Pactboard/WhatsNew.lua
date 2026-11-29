@@ -6,6 +6,10 @@ TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
+  ["3.27.1"] = {
+    "Verify webhook shows full !pact Name CODE line",
+    "Doctor/companion show open Atlas invite count",
+  },
   ["3.27.0"] = {
     "Discord bot: help, status, invites list, cancel/clear",
     "Invite cards cancel cleanly from Discord or Atlas",

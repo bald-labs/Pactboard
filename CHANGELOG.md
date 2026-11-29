@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.27.1
+- Fix verify Discord notice to include character name + code
+- Companion heartbeat reports open Atlas invite count; Doctor shows it
+
 ## 3.27.0
 - Discord bot: `!pact help`, `status`, `invites`, `cancel`, `clear` (+ better verify/invite replies)
 - Duplicate alt invites rejected; Discord cancel writes InviteDone so Atlas stays clear

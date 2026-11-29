@@ -132,14 +132,16 @@ function TP.Doctor.Run()
     local ageTxt = age < 120 and "just now"
       or (age < 3600 and (math.floor(age / 60) .. "m ago") or (math.floor(age / 3600) .. "h ago"))
     local bot = hb.bot and "bot ON" or "bot OFF"
+    local openInv = tonumber(hb.openInvites) or 0
     table.insert(
       checks,
       ok(
         string.format(
-          "Companion heartbeat %s - %s - queue %d%s",
+          "Companion heartbeat %s - %s - queue %d - Atlas invites %d%s",
           ageTxt,
           bot,
           q,
+          openInv,
           hb.ok == false and (" - " .. tostring(hb.detail or "issue")) or ""
         )
       )

@@ -587,6 +587,7 @@ function writeCompanionHeartbeat(luaPath, status) {
     `\t\t["secretFp"] = "${escLua(status.secretFp)}",\n` +
     `\t\t["botName"] = "${escLua(status.botName)}",\n` +
     `\t\t["lastPoll"] = ${Number(status.lastPoll) || 0},\n` +
+    `\t\t["openInvites"] = ${Number(status.openInvites) || 0},\n` +
     `\t\t["detail"] = "${escLua(status.detail)}",\n`;
   return patchDbBlock(luaPath, "companionHeartbeat", body);
 }
@@ -760,7 +761,7 @@ async function postDiscord(webhookUrl, entry, username, dryRun) {
         {
           title: "Character verify started",
           description: parsed
-            ? `**${parsed.short}** — paste \`!pact ${parsed.code}\` in the verify channel.`
+            ? `**${parsed.short}** — paste \`!pact ${normalizeVerifyName(parsed.short)} ${parsed.code}\` in the verify channel.`
             : entry.content.slice(0, 400),
           color: embedColor("verify"),
           timestamp: new Date().toISOString(),
@@ -1422,21 +1423,6 @@ async function tick(cfg, state) {
     }
   }
 
-  if (luaPath) {
-    writeCompanionHeartbeat(luaPath, {
-      at: Math.floor(Date.now() / 1000),
-      bot: botConfigured(cfg),
-      ok: tickOk,
-      secretFp: secretFingerprint(cfg.verifySecret),
-      botName: state._botUsername || "",
-      lastPoll,
-      detail: tickDetail,
-    });
-    if (state.discordAltInvites) {
-      writeDiscordAltInvites(luaPath, state.discordAltInvites);
-    }
-  }
-
   // Prune stale open invites so InviteDrop stops re-seeding old Atlas cards
   let invitesPruned = false;
   ensureInviteState(state);
@@ -1471,6 +1457,20 @@ async function tick(cfg, state) {
     flushInviteDrop(cfg, state, { forceLog: inviteReqs > 0 || invitesPruned });
   }
   state._lastTickDetail = tickDetail;
+
+  if (luaPath) {
+    writeCompanionHeartbeat(luaPath, {
+      at: Math.floor(Date.now() / 1000),
+      bot: botConfigured(cfg),
+      ok: tickOk,
+      secretFp: secretFingerprint(cfg.verifySecret),
+      botName: state._botUsername || "",
+      lastPoll,
+      openInvites: openCount,
+      detail: tickDetail,
+    });
+    writeDiscordAltInvites(luaPath, state.discordAltInvites);
+  }
 
   saveJson(STATE_PATH, state);
   return { ok: true, luaPath, queued: queue.length, posted, verified, invites: inviteReqs };
