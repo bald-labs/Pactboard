@@ -186,27 +186,38 @@ end
 --- Parse InviteDrop.lua text without loadstring (safe for Forever).
 local function parseInviteDropBody(body)
   if type(body) ~= "string" or body == "" then
-    return nil, 0
+    return nil, 0, nil
   end
   local at = tonumber(body:match("PactboardInviteDropAt%s*=%s*(%d+)")) or 0
+  local dropSection = body:match("PactboardInviteDrop%s*=%s*%{(.-)%}%s*PactboardInviteDone")
+    or body:match("PactboardInviteDrop%s*=%s*%{(.-)%}")
+  local doneSection = body:match("PactboardInviteDone%s*=%s*%{(.-)%}")
   local drop = {}
-  for id, block in body:gmatch('%[%s*"([^"]+)"%s*%]%s*=%s*%{([^}]*)%}') do
-    if id and id ~= "" then
-      local altName = block:match('%[%s*"altName"%s*%]%s*=%s*"([^"]*)"')
-      local status = block:match('%[%s*"status"%s*%]%s*=%s*"([^"]*)"') or "open"
-      if altName and altName ~= "" and status == "open" then
-        drop[id] = {
-          id = block:match('%[%s*"id"%s*%]%s*=%s*"([^"]*)"') or id,
-          altName = altName,
-          requester = block:match('%[%s*"requester"%s*%]%s*=%s*"([^"]*)"') or "Discord",
-          note = block:match('%[%s*"note"%s*%]%s*=%s*"([^"]*)"') or "via Discord",
-          status = status,
-          created = tonumber(block:match('%[%s*"created"%s*%]%s*=%s*(%d+)')) or at or TP.Now(),
-        }
+  if dropSection then
+    for id, block in dropSection:gmatch('%[%s*"([^"]+)"%s*%]%s*=%s*%{([^}]*)%}') do
+      if id and id ~= "" then
+        local altName = block:match('%[%s*"altName"%s*%]%s*=%s*"([^"]*)"')
+        local status = block:match('%[%s*"status"%s*%]%s*=%s*"([^"]*)"') or "open"
+        if altName and altName ~= "" and status == "open" then
+          drop[id] = {
+            id = block:match('%[%s*"id"%s*%]%s*=%s*"([^"]*)"') or id,
+            altName = altName,
+            requester = block:match('%[%s*"requester"%s*%]%s*=%s*"([^"]*)"') or "Discord",
+            note = block:match('%[%s*"note"%s*%]%s*=%s*"([^"]*)"') or "via Discord",
+            status = status,
+            created = tonumber(block:match('%[%s*"created"%s*%]%s*=%s*(%d+)')) or at or TP.Now(),
+          }
+        end
       end
     end
   end
-  return drop, at
+  local done = {}
+  if doneSection then
+    for id, ts in doneSection:gmatch('%[%s*"([^"]+)"%s*%]%s*=%s*(%d+)') do
+      done[id] = tonumber(ts) or at
+    end
+  end
+  return drop, at, done
 end
 
 --- Best-effort disk poll (io only). Never uses loadstring.
@@ -234,12 +245,15 @@ local function pollInviteDropFile()
       return data
     end)
     if ok and type(body) == "string" and body ~= "" then
-      local drop, at = parseInviteDropBody(body)
+      local drop, at, done = parseInviteDropBody(body)
       if drop then
         local prevAt = tonumber(_G.PactboardInviteDropAt) or 0
-        if at > prevAt or next(drop) then
+        if at > prevAt or next(drop) or (done and next(done)) then
           _G.PactboardInviteDrop = drop
           _G.PactboardInviteDropAt = at
+          if type(done) == "table" then
+            _G.PactboardInviteDone = done
+          end
         end
         return drop
       end
@@ -248,12 +262,43 @@ local function pollInviteDropFile()
   return nil
 end
 
+--- Apply companion "done" markers so Discord cancel/clear sticks in-game.
+local function ingestInviteDone()
+  local done = _G.PactboardInviteDone
+  if type(done) ~= "table" then
+    return 0
+  end
+  local remove = {}
+  for id, _ in pairs(done) do
+    local key = tostring(id)
+    if key ~= "" then
+      TP.AltInvite.Dismiss(key)
+      remove[key] = true
+    end
+  end
+  if not next(remove) then
+    return 0
+  end
+  local n = 0
+  local keep = {}
+  for _, row in ipairs(ensure()) do
+    if remove[tostring(row.id)] then
+      n = n + 1
+    else
+      table.insert(keep, row)
+    end
+  end
+  TP.db.altInvites = keep
+  return n
+end
+
 --- Pull InviteDrop (memory + optional safe disk poll). No loadstring.
 function TP.AltInvite.IngestDrop(opts)
   opts = opts or {}
   if opts.poll ~= false then
     pcall(pollInviteDropFile)
   end
+  ingestInviteDone()
   local drop = _G.PactboardInviteDrop
   if type(drop) ~= "table" then
     return 0

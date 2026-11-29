@@ -21,6 +21,9 @@ done
 echo "Lua OK (${#files[@]} files)"
 
 node --check companion/pactboard-bridge.mjs
+node --check companion/bot-commands.mjs
+node companion/bot-commands.test.mjs
+lua scripts/stress-altinvite.lua
 echo "Companion OK"
 
 ./scripts/package-pactboard.sh

@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.27.0
+- Discord bot: `!pact help`, `status`, `invites`, `cancel`, `clear` (+ better verify/invite replies)
+- Duplicate alt invites rejected; Discord cancel writes InviteDone so Atlas stays clear
+- Safer name validation; verify accepts space/hyphen name variants
+- Companion unit tests for command parsing
+
 ## 3.26.6
 - Fix: Cancel on Discord alt-invite cards actually sticks (InviteDrop no longer resurrects them)
 - Anyone can Cancel; Atlas has Clear all; `/pact invites clear`

@@ -2251,7 +2251,7 @@ local function renderAtlas()
   if #openInvites == 0 then
     addEmpty(
       "No alt invite requests",
-      "Anyone: Discord !pact invite AltName - then Invite here (Pactboard only).",
+      "Discord: !pact invite AltName · !pact invites · !pact help\nThen Invite here (Pactboard only).",
       { badge = "QUIET" }
     )
   else

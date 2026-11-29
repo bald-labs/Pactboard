@@ -44,6 +44,20 @@ Or:
 node setup-wowdir.mjs "C:\Program Files (x86)\World of Warcraft\_forever_"
 ```
 
+## Bot commands
+
+| Command | What it does |
+|---|---|
+| `!pact help` | Command list |
+| `!pact status` | Bridge / Atlas sync health |
+| `!pact CharacterName CODE` | Discord verify (from `/pact verify` in game) |
+| `!pact invite CharacterName` | Queue a guild invite on Atlas (also `!invite Name`) |
+| `!pact invites` | List open invite requests |
+| `!pact cancel CharacterName` | Dismiss an open invite (`!pact done Name` works too) |
+| `!pact clear` | Dismiss every open invite |
+
+Open invites auto-expire after **6 hours**. Duplicate invites for the same alt are rejected with a pointer to the existing card.
+
 ## Config fields
 
 | Field | Required | Purpose |
@@ -63,9 +77,10 @@ node setup-wowdir.mjs "C:\Program Files (x86)\World of Warcraft\_forever_"
 ## Test
 
 ```bat
+node bot-commands.test.mjs
 node pactboard-bridge.mjs
 ```
 
-Then in Discord: `!pact invite Testname`  
+Then in Discord: `!pact help` and `!pact invite Testname`  
 Bridge log should show `InviteDrop.lua → ...\AddOns\Pactboard`  
 In game: `/pact invites` or open Atlas ( `/reload` once if needed on the bridge host ).

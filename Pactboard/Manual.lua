@@ -17,7 +17,7 @@ function TP.Manual.Pages()
     },
     {
       title = "First steps",
-      body = "1) Atlas - link alts and set your craft specialty.\n2) Need an alt invited? On the alt, Discord: !pact invite AltName - guild mates Invite from Atlas or /ginvite.\n3) Craft / Trade - post or claim jobs.\n4) Groups - LFM/LFG. Layer - swap layers.\n5) Join Discord from Welcome.\n6) /pact verify -> paste in Discord #get-verified -> Got role.",
+      body = "1) Atlas - link alts and set your craft specialty.\n2) Need an alt invited? Discord: !pact invite AltName - guild mates Invite from Atlas (or !pact cancel / !pact clear).\n3) Craft / Trade - post or claim jobs.\n4) Groups - LFM/LFG. Layer - swap layers.\n5) Join Discord from Welcome.\n6) /pact verify -> paste in Discord #get-verified -> Got role. Bot: !pact help",
     },
     {
       title = "Groups",
@@ -26,7 +26,7 @@ function TP.Manual.Pages()
     {
       title = "Layer swap",
       body = "Layer tab (or /pact layer / key 6). Forever hides layer IDs - swaps use party invites. Ask guild; hosts Invite. With Layer leave ON, auto Leave Party after a delay (8/15/20s - Delay button). Leave now / Stay while counting down. /pact layer cancel stops your ask.",
-    }
+    },
     {
       title = "Recruit",
       body = "Recruit tab: one button per zone with a themed guild pitch. Paste fills the chat box - pick Say/Yell/General and press Enter. /pact recruit or Paste here uses your current zone.",
@@ -37,7 +37,7 @@ function TP.Manual.Pages()
     },
     {
       title = "Handy commands",
-      body = "/pact - /pact layer - /pact doctor - /pact live - /pact verify - /pact verified - /pact who Name - /pact find Specialty - /pact help - /pact version",
+      body = "/pact - /pact layer - /pact doctor - /pact live - /pact verify - /pact verified - /pact invites [clear] - /pact who Name - /pact find Specialty - /pact help - /pact version\nDiscord bot: !pact help | status | invite | invites | cancel | clear",
     },
     {
       title = "Live guild pass",
