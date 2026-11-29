@@ -1,5 +1,8 @@
 # Changelog
 
+## 3.26.2
+- Fix: PowerShell UTF-8 BOM in config.json no longer clears botToken (silent JSON parse failure)
+
 ## 3.26.1
 - Bridge prints exact config.json path + which bot fields are missing
 

@@ -50,8 +50,14 @@ const DEFAULTS = {
 
 function loadJson(file, fallback) {
   try {
-    return { ...fallback, ...JSON.parse(fs.readFileSync(file, "utf8")) };
-  } catch {
+    // PowerShell Set-Content -Encoding utf8 writes a BOM; strip it or JSON.parse fails
+    // and we'd silently fall back to empty defaults (bot looks "OFF").
+    let text = fs.readFileSync(file, "utf8");
+    if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
+    text = text.replace(/^\uFEFF/, "");
+    return { ...fallback, ...JSON.parse(text) };
+  } catch (err) {
+    console.error(`Failed to read ${file}:`, err.message || err);
     return { ...fallback };
   }
 }
