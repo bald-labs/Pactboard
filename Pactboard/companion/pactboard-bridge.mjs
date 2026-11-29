@@ -604,10 +604,41 @@ function codeValid(cfg, shortName, code) {
   return false;
 }
 
+class DiscordRateLimitError extends Error {
+  constructor(retryAfterSec, body) {
+    super(`Discord 429: rate limited, retry in ${retryAfterSec}s`);
+    this.retryAfterSec = retryAfterSec;
+    this.body = body;
+  }
+}
+
+async function discordWebhookPost(webhookUrl, payload) {
+  const res = await fetch(webhookUrl, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (res.status === 429) {
+    const text = await res.text();
+    let retryAfter = Number(res.headers.get("retry-after")) || 1;
+    try {
+      const j = JSON.parse(text);
+      if (j.retry_after != null) retryAfter = Number(j.retry_after) || retryAfter;
+    } catch {
+      /* ignore */
+    }
+    throw new DiscordRateLimitError(retryAfter, text.slice(0, 200));
+  }
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`Discord ${res.status}: ${text.slice(0, 200)}`);
+  }
+  return true;
+}
+
 async function postDiscord(webhookUrl, entry, username, dryRun) {
   if (entry.kind === "altinvite") {
     // Plain text (not embeds) so Forever guild↔Discord sync can mirror into game chat.
-    // In-game Pactboard parses that line onto everyone's Atlas — members only install the addon.
     const payload = {
       username: username || "Pactboard",
       content: String(entry.content || "").slice(0, 1900),
@@ -616,19 +647,9 @@ async function postDiscord(webhookUrl, entry, username, dryRun) {
       console.log("[dry-run] altinvite", entry.id, entry.content.slice(0, 120));
       return true;
     }
-    const res = await fetch(webhookUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) {
-      const text = await res.text();
-      throw new Error(`Discord ${res.status}: ${text.slice(0, 200)}`);
-    }
-    return true;
+    return discordWebhookPost(webhookUrl, payload);
   }
   if (entry.kind === "verify") {
-    // Handled by bot path; still allow a soft channel notice via webhook if desired
     const parsed = parseVerifyContent(entry.content);
     const payload = {
       username: username || "Pactboard",
@@ -647,16 +668,7 @@ async function postDiscord(webhookUrl, entry, username, dryRun) {
       console.log("[dry-run] verify notice", entry.id);
       return true;
     }
-    const res = await fetch(webhookUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) {
-      const text = await res.text();
-      throw new Error(`Discord ${res.status}: ${text.slice(0, 200)}`);
-    }
-    return true;
+    return discordWebhookPost(webhookUrl, payload);
   }
 
   const payload = {
@@ -681,16 +693,7 @@ async function postDiscord(webhookUrl, entry, username, dryRun) {
     console.log("[dry-run]", entry.kind, entry.id, entry.content.slice(0, 120));
     return true;
   }
-  const res = await fetch(webhookUrl, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(`Discord ${res.status}: ${text.slice(0, 200)}`);
-  }
-  return true;
+  return discordWebhookPost(webhookUrl, payload);
 }
 
 function botConfigured(cfg) {
@@ -1097,19 +1100,32 @@ async function tick(cfg, state) {
   let tickDetail = "";
   if (webhookUrl) {
     state.sent = state.sent || {};
-    const ordered = [...queue].reverse();
-    for (const entry of ordered) {
-      if (state.sent[entry.id]) continue;
-      try {
-        await postDiscord(webhookUrl, entry, cfg.username, cfg.dryRun);
-        state.sent[entry.id] = Date.now();
-        posted += 1;
-        await new Promise((r) => setTimeout(r, 350));
-      } catch (err) {
-        console.error("Post failed:", err.message || err);
-        tickOk = false;
-        tickDetail = String(err.message || err).slice(0, 80);
-        break;
+    // Honor Discord rate limits — a big SV queue was hammering the webhook (429s).
+    if (state._webhookCooldownUntil && Date.now() < state._webhookCooldownUntil) {
+      tickDetail = `webhook cooldown ${Math.ceil((state._webhookCooldownUntil - Date.now()) / 1000)}s`;
+    } else {
+      const ordered = [...queue].reverse();
+      const maxPerTick = Math.max(1, Number(cfg.webhookMaxPerTick) || 2);
+      for (const entry of ordered) {
+        if (posted >= maxPerTick) break;
+        if (state.sent[entry.id]) continue;
+        try {
+          await postDiscord(webhookUrl, entry, cfg.username, cfg.dryRun);
+          state.sent[entry.id] = Date.now();
+          posted += 1;
+          await new Promise((r) => setTimeout(r, Number(cfg.webhookGapMs) || 1200));
+        } catch (err) {
+          if (err && err.retryAfterSec != null) {
+            const waitMs = Math.ceil((Number(err.retryAfterSec) + 0.25) * 1000);
+            state._webhookCooldownUntil = Date.now() + waitMs;
+            console.warn(`Webhook rate limited — pausing ${Math.ceil(waitMs / 1000)}s (queue ${queue.length})`);
+          } else {
+            console.error("Post failed:", err.message || err);
+          }
+          tickOk = false;
+          tickDetail = String(err.message || err).slice(0, 80);
+          break;
+        }
       }
     }
     const ids = new Set(queue.map((e) => e.id));
@@ -1176,13 +1192,17 @@ async function tick(cfg, state) {
     }
   }
 
-  // Keep InviteDrop.lua fresh so Atlas can pull without waiting for a new !pact invite.
+  // Keep InviteDrop.lua fresh (cached addon dirs — avoid registry scan every poll).
   if (inviteReqs > 0 || (state.discordAltInvites && Object.keys(state.discordAltInvites).length)) {
     const open = Object.fromEntries(
       Object.entries(state.discordAltInvites || {}).filter(([, row]) => row && row.status !== "done"),
     );
     if (Object.keys(open).length) {
-      writeInviteDrop(findPactboardAddonDirs(cfg), open);
+      if (!cfg._addonDirsCache || Date.now() - (cfg._addonDirsCacheAt || 0) > 60000) {
+        cfg._addonDirsCache = findPactboardAddonDirs(cfg);
+        cfg._addonDirsCacheAt = Date.now();
+      }
+      writeInviteDrop(cfg._addonDirsCache, open, { forceLog: inviteReqs > 0 });
     }
   }
 

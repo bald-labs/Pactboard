@@ -1,5 +1,8 @@
 # Changelog
 
+## 3.26.4
+- Bridge: Discord webhook rate-limit backoff (fixes 429 spam); slower queue flush; quieter InviteDrop
+
 ## 3.26.3
 - Quieter bridge: hide registry miss noise; stop spam-writing InviteDrop every 2s
 
