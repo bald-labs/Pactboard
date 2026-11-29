@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.23.2
+- Fix: Discord `!pact invite` now seeds Atlas for the guild (broadcast on ingest + parse guild/Discord-bridge chat)
+- Companion: clearer invite reply when `wowDir` is missing; webhook posts `[Pactboard] Need guild invite…` line
+- Workaround: anyone online can `/pact invite AltName` to put it on everyone's Atlas
+
 ## 3.23.1
 - Fix: minimap double gold ring — SpadeMini is spade-only; Forever tracking border is the single rim
 - Welcome whisper / verify copy: `#get-verified` is labeled as Discord

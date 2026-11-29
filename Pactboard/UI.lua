@@ -2194,7 +2194,7 @@ local function renderAtlas()
   addSection("Guild invite for alts")
   addCard({
     title = "Best from Discord (on your alt)",
-    body = "While on the alt (or phone), paste in Discord:\n|cffffff00!pact invite YourAltName|r\nThe bot pings the guild. Online members Invite here or /ginvite.",
+    body = "While on the alt (or phone), paste in Discord:\n|cffffff00!pact invite YourAltName|r\nBot pings the guild. Online: Invite here, |cffffff00/pact invite Name|r (shares to Atlas), or /ginvite.",
     badge = "DISCORD",
     badgeColor = GOOD,
     btn = "Copy",

@@ -1,6 +1,6 @@
 {
   "webhookUrl": "https://discord.com/api/webhooks/ID/TOKEN",
-  "wowDir": "",
+  "wowDir": "C:\\\\Program Files (x86)\\\\World of Warcraft\\\\_forever_",
   "savedVariablesPath": "",
   "pollMs": 2000,
   "dryRun": false,

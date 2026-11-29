@@ -525,9 +525,14 @@ function TP.Discord.Init()
   f:SetScript("OnEvent", function(_, event, msg, sender)
     if event == "CHAT_MSG_GUILD" then
       TP.Discord.OnGuildChat(msg, sender)
+      if TP.AltInvite and TP.AltInvite.OnChatLine then
+        TP.AltInvite.OnChatLine(msg, sender)
+      end
     elseif event == "CHAT_MSG_GUILD_DISCORD" then
-      -- Already on Discord via Forever - do not re-queue (avoids loops)
-      return
+      -- Forever Discord bridge: do not re-queue to Discord, but seed Atlas invites.
+      if TP.AltInvite and TP.AltInvite.OnChatLine then
+        TP.AltInvite.OnChatLine(msg, sender)
+      end
     end
   end)
 end

@@ -62,7 +62,9 @@ Paste that in `#mercenary-pactboard` (or `#get-verified`). The bot replies and p
 - In-game **Atlas → Invite**, or
 - `/ginvite YourAltName`
 
-With `wowDir` set, the companion also writes the request into SavedVariables so Atlas shows it after `/reload` / login.
+With `wowDir` set (Forever folder path in `config.json`), the companion writes the request into SavedVariables so Atlas shows **Invite** after logout/login (or when the SV file is loaded).
+
+**If Atlas stays empty:** your `wowDir` is blank. Either set it and restart the bridge, or anyone online can type `/pact invite AltName` to put the request on everyone's Atlas. `/ginvite` still works as a fallback.
 
 Optional: from your **main** in-game, Atlas still has a Request form (queues Discord + guild chat).
 

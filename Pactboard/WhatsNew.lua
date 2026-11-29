@@ -6,6 +6,9 @@ TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
+  ["3.23.2"] = {
+    "Discord alt invites show on Atlas (or /pact invite Name)",
+  },
   ["3.23.1"] = {
     "Minimap ring fixed (no double border)",
     "Verify whisper says Discord #get-verified",

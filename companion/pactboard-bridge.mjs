@@ -631,13 +631,20 @@ async function handleInviteRequest(cfg, state, msg, channelId, altName) {
   }
 
   const ping = cfg.invitePingRoleId ? `<@&${cfg.invitePingRoleId}> ` : "";
+  const luaPath = findSavedVariablesLua(cfg);
+  const atlasHint = luaPath
+    ? `Atlas should show **Invite** after the companion writes SavedVariables (log out/in or \`/reload\` if needed).`
+    : `Atlas sync needs \`wowDir\` in companion/config.json. Until then: in-game type \`/pact invite ${displayName}\` (puts it on everyone's Atlas) or \`/ginvite ${displayName}\`.`;
   const reply =
     `${ping}**Guild invite needed** for **${displayName}** (asked by ${mention}).\n` +
-    `Online with invite rights: in-game **Atlas -> Invite**, or \`/ginvite ${displayName}\`.\n` +
+    `Online with invite rights: \`/pact invite ${displayName}\` (Atlas for guild), or \`/ginvite ${displayName}\`.\n` +
+    `${atlasHint}\n` +
     `Alt should be logged in and able to accept.`;
 
   await replyInChannel(cfg, channelId, msg.id, reply, cfg.dryRun);
 
+  // Structured line Forever guild↔Discord bridges can mirror into game chat → Atlas.
+  const boardLine = `[Pactboard] Need guild invite for ${displayName} (from Discord:${who}) - /pact atlas`;
   if (!cfg.dryRun && cfg.webhookUrl) {
     try {
       await postDiscord(
@@ -646,8 +653,9 @@ async function handleInviteRequest(cfg, state, msg, channelId, altName) {
           id: `wh-${id}`,
           kind: "altinvite",
           content:
+            `${boardLine}\n` +
             `**${displayName}** needs a guild invite (Discord: ${who}).\n` +
-            `\`/ginvite ${displayName}\` or Pactboard Atlas -> Invite.`,
+            `\`/pact invite ${displayName}\` or \`/ginvite ${displayName}\`.`,
         },
         cfg.username,
         cfg.dryRun,
@@ -657,9 +665,19 @@ async function handleInviteRequest(cfg, state, msg, channelId, altName) {
     }
   }
 
-  const luaPath = findSavedVariablesLua(cfg);
   if (luaPath) {
-    writeDiscordAltInvites(luaPath, state.discordAltInvites);
+    const wrote = writeDiscordAltInvites(luaPath, state.discordAltInvites);
+    console.log(
+      wrote
+        ? `Wrote discordAltInvites → ${luaPath}`
+        : `Could not patch discordAltInvites in ${luaPath}`,
+    );
+  } else {
+    console.warn(
+      "wowDir/savedVariablesPath not set — Discord invite will NOT appear on Atlas automatically. " +
+        "Set wowDir to your Forever folder, or have someone online run /pact invite " +
+        displayName,
+    );
   }
   console.log(`Alt invite requested: ${displayName} by ${who}`);
   return true;

@@ -21,39 +21,6 @@ local function ensure()
   return TP.db.altInvites
 end
 
---- Pull open requests written by the Discord companion into SavedVariables.
-function TP.AltInvite.IngestDiscord()
-  TP.EnsureDB()
-  local incoming = TP.db.discordAltInvites
-  if type(incoming) ~= "table" then
-    return 0
-  end
-  local n = 0
-  for id, row in pairs(incoming) do
-    if type(row) == "table" and (row.status or "open") == "open" and row.altName then
-      local existing = TP.AltInvite.Find(id)
-      if not existing then
-        TP.AltInvite.Upsert({
-          id = tostring(row.id or id),
-          status = "open",
-          requester = row.requester or "Discord",
-          altName = tostring(row.altName),
-          note = tostring(row.note or "via Discord"),
-          created = tonumber(row.created) or TP.Now(),
-          fromDiscord = true,
-        })
-        n = n + 1
-      elseif existing.status == "open" then
-        -- keep freshest note
-        if row.note and row.note ~= "" then
-          existing.note = tostring(row.note)
-        end
-      end
-    end
-  end
-  return n
-end
-
 local function samePlayer(a, b)
   if not a or not b then
     return false
@@ -79,6 +46,114 @@ local function cleanName(raw)
     return nil
   end
   return short
+end
+
+--- Upsert an open invite and push it to the guild so every Atlas sees it.
+function TP.AltInvite.SeedOpen(entry, opts)
+  opts = opts or {}
+  if not entry or not entry.altName then
+    return nil
+  end
+  local altName = cleanName(entry.altName)
+  if not altName then
+    return nil
+  end
+  local id = tostring(entry.id or ("ginv-d-" .. altName:lower():gsub("%s+", "-") .. "-" .. tostring(TP.Now())))
+  local existing = TP.AltInvite.Find(id)
+  if existing then
+    if existing.status == "open" and entry.note and entry.note ~= "" then
+      existing.note = tostring(entry.note)
+    end
+    return existing
+  end
+  -- Dedupe by open alt name (any requester)
+  for _, row in ipairs(ensure()) do
+    if row.status == "open" and (row.altName or ""):lower() == altName:lower() then
+      return row
+    end
+  end
+  local seeded = {
+    id = id,
+    status = "open",
+    requester = entry.requester or "Discord",
+    altName = altName,
+    note = tostring(entry.note or "via Discord"),
+    created = tonumber(entry.created) or TP.Now(),
+    fromDiscord = entry.fromDiscord ~= false,
+  }
+  TP.AltInvite.Upsert(seeded)
+  if opts.broadcast ~= false and TP.Comm and TP.Comm.BroadcastAltInvite then
+    TP.Comm.BroadcastAltInvite(seeded)
+  end
+  return seeded
+end
+
+--- Pull open requests written by the Discord companion into SavedVariables.
+function TP.AltInvite.IngestDiscord()
+  TP.EnsureDB()
+  local incoming = TP.db.discordAltInvites
+  if type(incoming) ~= "table" then
+    return 0
+  end
+  local n = 0
+  for id, row in pairs(incoming) do
+    if type(row) == "table" and (row.status or "open") == "open" and row.altName then
+      local before = TP.AltInvite.Find(tostring(row.id or id))
+      local seeded = TP.AltInvite.SeedOpen({
+        id = tostring(row.id or id),
+        requester = row.requester or "Discord",
+        altName = tostring(row.altName),
+        note = tostring(row.note or "via Discord"),
+        created = tonumber(row.created) or TP.Now(),
+        fromDiscord = true,
+      })
+      if seeded and not before then
+        n = n + 1
+      end
+    end
+  end
+  return n
+end
+
+--- Parse guild / Forever Discord-bridge chat for invite notices (no wowDir needed).
+function TP.AltInvite.OnChatLine(msg, sender)
+  msg = tostring(msg or "")
+  if msg == "" then
+    return nil
+  end
+  local alt =
+    msg:match("%[Pactboard%] Need guild invite for ([^%(]+)")
+    or msg:match("Guild invite needed%s+for%s+%*%*%s*([^*]+)%s*%*%*")
+    or msg:match("Guild invite needed%s+for%s+([^%(]+)")
+    or msg:match("needs a guild invite.-`?/ginvite%s+([^`\n]+)")
+  if not alt then
+    return nil
+  end
+  alt = alt:gsub("%s+$", ""):gsub("^%s+", ""):gsub("%.$", "")
+  alt = cleanName(alt)
+  if not alt then
+    return nil
+  end
+  local who = "Discord"
+  local fromBit = msg:match("%(from%s+([^%)]+)%)") or msg:match("%(asked by%s+([^%)]+)%)")
+  if fromBit and fromBit ~= "" then
+    who = fromBit:gsub("^Discord:%s*", ""):gsub("^@", ""):gsub("%s+$", "")
+  elseif sender and sender ~= "" then
+    who = TP.ShortName(sender) or sender
+  end
+  local seeded = TP.AltInvite.SeedOpen({
+    id = "ginv-chat-" .. alt:lower():gsub("%s+", "-"),
+    requester = who,
+    altName = alt,
+    note = "via Discord chat",
+    fromDiscord = true,
+  })
+  if seeded and TP.UI and TP.UI.RefreshIfOpen then
+    TP.UI.RefreshIfOpen()
+  elseif seeded and TP.UI and TP.UI.Refresh then
+    TP.UI.Refresh()
+  end
+  return seeded
 end
 
 function TP.AltInvite.ExpireSeconds()
