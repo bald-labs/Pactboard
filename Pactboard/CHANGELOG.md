@@ -1,5 +1,8 @@
 # Changelog
 
+## 3.26.5
+- Fix: opening Pactboard no longer freezes/crashes (Pull→Refresh re-entry + loadstring disk read removed)
+
 ## 3.26.4
 - Bridge: Discord webhook rate-limit backoff (fixes 429 spam); slower queue flush; quieter InviteDrop
 

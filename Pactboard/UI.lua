@@ -2157,8 +2157,12 @@ end
 
 local function renderAtlas()
   reset()
-  if TP.AltInvite and TP.AltInvite.Pull then
-    TP.AltInvite.Pull()
+  -- Soft ingest only — never Pull→Refresh here (caused open-button freeze loops).
+  if TP.AltInvite and TP.AltInvite.IngestDrop then
+    pcall(TP.AltInvite.IngestDrop)
+  end
+  if TP.AltInvite and TP.AltInvite.IngestDiscord then
+    pcall(TP.AltInvite.IngestDiscord)
   end
   if TP.Roster and TP.Roster.Request then
     TP.Roster.Request(false)

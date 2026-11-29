@@ -49,14 +49,15 @@ local function cleanName(raw)
 end
 
 --- Upsert an open invite and push it to the guild so every Atlas sees it.
+--- Returns: entry, created (true only when a new open row was inserted).
 function TP.AltInvite.SeedOpen(entry, opts)
   opts = opts or {}
   if not entry or not entry.altName then
-    return nil
+    return nil, false
   end
   local altName = cleanName(entry.altName)
   if not altName then
-    return nil
+    return nil, false
   end
   local id = tostring(entry.id or ("ginv-d-" .. altName:lower():gsub("%s+", "-") .. "-" .. tostring(TP.Now())))
   local existing = TP.AltInvite.Find(id)
@@ -64,12 +65,12 @@ function TP.AltInvite.SeedOpen(entry, opts)
     if existing.status == "open" and entry.note and entry.note ~= "" then
       existing.note = tostring(entry.note)
     end
-    return existing
+    return existing, false
   end
   -- Dedupe by open alt name (any requester)
   for _, row in ipairs(ensure()) do
     if row.status == "open" and (row.altName or ""):lower() == altName:lower() then
-      return row
+      return row, false
     end
   end
   local seeded = {
@@ -85,10 +86,8 @@ function TP.AltInvite.SeedOpen(entry, opts)
   if opts.broadcast ~= false and TP.Comm and TP.Comm.BroadcastAltInvite then
     TP.Comm.BroadcastAltInvite(seeded)
   end
-  return seeded
+  return seeded, true
 end
-
-local lastDropAt = 0
 
 --- Ingest a table of open Discord invites (from SV or InviteDrop.lua).
 function TP.AltInvite.IngestTable(incoming, source)
@@ -99,8 +98,7 @@ function TP.AltInvite.IngestTable(incoming, source)
   for id, row in pairs(incoming) do
     if type(row) == "table" and (row.status or "open") == "open" and row.altName then
       local key = tostring(row.id or id)
-      local before = TP.AltInvite.Find(key)
-      local seeded = TP.AltInvite.SeedOpen({
+      local _, created = TP.AltInvite.SeedOpen({
         id = key,
         requester = row.requester or "Discord",
         altName = tostring(row.altName),
@@ -108,7 +106,7 @@ function TP.AltInvite.IngestTable(incoming, source)
         created = tonumber(row.created) or TP.Now(),
         fromDiscord = true,
       })
-      if seeded and not before then
+      if created then
         n = n + 1
       end
     end
@@ -122,89 +120,49 @@ function TP.AltInvite.IngestDiscord()
   return TP.AltInvite.IngestTable(TP.db.discordAltInvites, "Discord SV")
 end
 
-function TP.AltInvite.TryReadDropFromDisk()
-  local body = nil
-  if type(_G.ReadFile) == "function" then
-    local ok, data = pcall(_G.ReadFile, "Interface/AddOns/Pactboard/InviteDrop.lua")
-    if ok and type(data) == "string" and #data > 20 then
-      body = data
-    end
-  end
-  if not body and io and io.open then
-    local ok, f = pcall(io.open, "Interface\\AddOns\\Pactboard\\InviteDrop.lua", "r")
-    if ok and f then
-      local ok2, data = pcall(function()
-        return f:read("*a")
-      end)
-      pcall(function()
-        f:close()
-      end)
-      if ok2 and type(data) == "string" and #data > 20 then
-        body = data
-      end
-    end
-  end
-  if not body or not loadstring then
-    return 0
-  end
-  local at = tonumber(body:match("PactboardInviteDropAt%s*=%s*(%d+)")) or 0
-  if at > 0 and at <= lastDropAt then
-    return 0
-  end
-  local fn = loadstring(body)
-  if not fn then
-    return 0
-  end
-  local env = {}
-  if setfenv then
-    setfenv(fn, env)
-  end
-  local ok = pcall(fn)
-  if not ok then
-    return 0
-  end
-  local drop = env.PactboardInviteDrop or _G.PactboardInviteDrop
+--- Pull InviteDrop.lua globals (loaded with the addon on login/reload).
+--- No loadstring/io — those freeze/crash Forever when the UI opens.
+function TP.AltInvite.IngestDrop()
+  local drop = _G.PactboardInviteDrop
   if type(drop) ~= "table" then
     return 0
-  end
-  _G.PactboardInviteDrop = drop
-  _G.PactboardInviteDropAt = env.PactboardInviteDropAt or at
-  if at > 0 then
-    lastDropAt = at
   end
   return TP.AltInvite.IngestTable(drop, "Discord drop")
 end
 
---- Pull InviteDrop.lua (companion writes into Interface/AddOns/Pactboard/).
-function TP.AltInvite.IngestDrop()
-  local n = 0
-  local drop = _G.PactboardInviteDrop
-  local at = tonumber(_G.PactboardInviteDropAt) or 0
-  if type(drop) == "table" then
-    n = n + TP.AltInvite.IngestTable(drop, "Discord drop")
-  end
-  n = n + (TP.AltInvite.TryReadDropFromDisk() or 0)
-  if at > 0 then
-    lastDropAt = math.max(lastDropAt, at)
-  end
-  return n
-end
+local pullLock = false
 
---- Login / Atlas / timer entry point.
-function TP.AltInvite.Pull()
+--- Login / slash entry. Never refreshes UI inline (avoids open-button freeze loops).
+function TP.AltInvite.Pull(opts)
+  opts = opts or {}
+  if pullLock then
+    return 0
+  end
+  pullLock = true
   local n = 0
-  n = n + (TP.AltInvite.IngestDiscord() or 0)
-  n = n + (TP.AltInvite.IngestDrop() or 0)
-  if n > 0 then
+  local ok, err = pcall(function()
+    n = n + (TP.AltInvite.IngestDiscord() or 0)
+    n = n + (TP.AltInvite.IngestDrop() or 0)
+  end)
+  pullLock = false
+  if not ok then
+    return 0
+  end
+  if n > 0 and opts.notify ~= false then
     TP.Print(string.format("%d Discord alt invite(s) - |cffffd100/pact atlas|r to Invite", n))
     if TP.UI and TP.UI.Toast then
       TP.UI.Toast(n .. " alt invite(s) on Atlas", 4)
     end
-    if TP.UI and TP.UI.Refresh then
-      TP.UI.Refresh()
-    end
     if TP.UI and TP.UI.UpdateAttentionBadge then
-      TP.UI.UpdateAttentionBadge()
+      TP.UI.UpdateAttentionBadge(true)
+    end
+    -- Defer refresh so we never re-enter renderAtlas mid-draw (freeze/crash).
+    if opts.refresh and TP.UI and TP.UI.Refresh and TP.After then
+      TP.After(0.15, function()
+        if TP.UI and TP.UI.Refresh then
+          TP.UI.Refresh()
+        end
+      end)
     end
   end
   return n

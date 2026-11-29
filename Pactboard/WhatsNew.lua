@@ -6,6 +6,9 @@ TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
+  ["3.26.5"] = {
+    "Fix freeze/crash when opening the addon",
+  },
   ["3.26.0"] = {
     "Bridge must target Forever AddOns (setup-wowdir) so Discord invites hit Atlas",
   },

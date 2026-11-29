@@ -2,7 +2,7 @@ Pactboard = Pactboard or {}
 local TP = Pactboard
 
 TP.ADDON_NAME = "Pactboard"
-TP.VERSION = "3.26.4"
+TP.VERSION = "3.26.5"
 
 BINDING_HEADER_PACTBOARD = "Pactboard"
 BINDING_NAME_PACTBOARD_TOGGLE = "Toggle Pactboard"
@@ -424,19 +424,10 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     if TP.Discord and TP.Discord.Init then
       TP.Discord.Init()
     end
+    -- Seed Discord invites once at login (InviteDrop.lua loaded with the addon).
+    -- Do not poll/loadstring from disk — that froze Forever when opening the UI.
     if TP.AltInvite and TP.AltInvite.Pull then
-      TP.AltInvite.Pull()
-    end
-    -- Keep pulling Discord drop-file invites while playing (live when disk read works;
-    -- otherwise a /reload after the bridge writes InviteDrop.lua seeds the guild).
-    if TP.AltInvite and TP.AltInvite.Pull and TP.After then
-      local function tickDrop()
-        if TP.AltInvite and TP.AltInvite.Pull then
-          TP.AltInvite.Pull()
-        end
-        TP.After(8, tickDrop)
-      end
-      TP.After(8, tickDrop)
+      TP.AltInvite.Pull({ notify = true, refresh = false })
     end
     if TP.Welcome then
       TP.Welcome.MaybePrompt()
@@ -513,7 +504,7 @@ local function handleSlash(msg)
   end
   if cmd == "invites" or cmd == "altinvites" then
     if TP.AltInvite and TP.AltInvite.Pull then
-      TP.AltInvite.Pull()
+      TP.AltInvite.Pull({ notify = true, refresh = true })
     end
     local open = (TP.AltInvite and TP.AltInvite.List and TP.AltInvite.List({ openOnly = true })) or {}
     TP.Print(string.format("Open alt invites: %d", #open))
