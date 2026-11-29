@@ -1,5 +1,8 @@
 # Changelog
 
+## 3.26.1
+- Bridge prints exact config.json path + which bot fields are missing
+
 ## 3.26.0
 - Fix Atlas Discord invites: bridge only writes InviteDrop into real Forever AddOns path; auto-detect/save wowDir; `setup-wowdir.mjs` helper
 - Companion ships inside the addon zip (`Interface/AddOns/Pactboard/companion`) so path discovery works

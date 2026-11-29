@@ -1164,12 +1164,35 @@ async function tick(cfg, state) {
   return { ok: true, luaPath, queued: queue.length, posted, verified, invites: inviteReqs };
 }
 
+function configFieldStatus(cfg) {
+  const need = ["botToken", "guildId", "verifyChannelId", "memberRoleId"];
+  return need.map((k) => {
+    const v = cfg[k];
+    const ok = !!(v && String(v).trim() && !String(v).includes("YOUR_") && v !== "ID/TOKEN");
+    return { key: k, ok, preview: ok ? `${String(v).slice(0, 6)}…` : "(empty)" };
+  });
+}
+
 async function main() {
+  console.log(`  config file: ${CONFIG_PATH}`);
   if (!fs.existsSync(CONFIG_PATH)) {
-    console.error("Missing config.json — copy config.example.json and edit webhookUrl + wowDir");
+    console.error("Missing config.json in that folder.");
+    console.error("  copy config.example.json config.json");
+    console.error("  then put your real botToken / guildId / etc in config.json (Notepad)");
     process.exit(1);
   }
-  const cfg = loadJson(CONFIG_PATH, DEFAULTS);
+  // Catch accidental config.json.txt from Notepad
+  const txtMistake = path.join(__dirname, "config.json.txt");
+  if (fs.existsSync(txtMistake) && !fs.statSync(CONFIG_PATH).size) {
+    console.error("Found config.json.txt — Notepad may have saved the wrong name. Rename it to config.json");
+  }
+  let cfg;
+  try {
+    cfg = loadJson(CONFIG_PATH, DEFAULTS);
+  } catch (err) {
+    console.error("config.json is not valid JSON:", err.message || err);
+    process.exit(1);
+  }
   const state = loadJson(STATE_PATH, {
     sent: {},
     pendingVerifies: {},
@@ -1181,6 +1204,7 @@ async function main() {
   console.log(`  poll ${cfg.pollMs}ms · dryRun=${!!cfg.dryRun}`);
   if (cfg.webhookUrl) console.log("  webhook: (from config.json)");
   else console.log("  webhook: (will use in-game /pact bridge <url> if set)");
+  if (cfg.wowDir) console.log(`  wowDir: ${cfg.wowDir}`);
   const addonDirs = findPactboardAddonDirs(cfg);
   if (addonDirs.length) {
     console.log("  Atlas InviteDrop target(s) [Forever AddOns]:");
@@ -1189,9 +1213,8 @@ async function main() {
     console.error("============================================================");
     console.error("  Atlas sync OFF: Forever AddOns/Pactboard not found.");
     console.error("  Edit companion/config.json and set:");
-    console.error('    "wowDir": "C:\\\\Path\\\\To\\\\_forever_"');
-    console.error("  (folder that contains Interface\\\\AddOns\\\\Pactboard)");
-    console.error("  Then restart this bridge. Verify still works; invites need wowDir.");
+    console.error('    "wowDir": "C:\\\\Program Files (x86)\\\\World of Warcraft\\\\_forever_"');
+    console.error("  Then restart this bridge.");
     console.error("============================================================");
   }
   if (botConfigured(cfg)) {
@@ -1212,7 +1235,15 @@ async function main() {
       console.error("  bot token FAILED:", err.message || err);
       console.error("  Fix: Discord Developer Portal → Bot → Reset Token → paste into config.json botToken");
     }
-  } else console.log("  verify bot: OFF (set botToken, guildId, verifyChannelId, memberRoleId)");
+  } else {
+    console.error("  verify bot: OFF");
+    console.error("  config.json is missing required fields:");
+    for (const row of configFieldStatus(cfg)) {
+      console.error(`    ${row.key}: ${row.ok ? "ok " + row.preview : "MISSING"}`);
+    }
+    console.error(`  Edit THIS file in Notepad: ${CONFIG_PATH}`);
+    console.error("  Save as config.json (not .txt), then restart: node pactboard-bridge.mjs");
+  }
 
   const loop = async () => {
     try {
