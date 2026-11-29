@@ -1,5 +1,8 @@
 # Changelog
 
+## 3.26.3
+- Quieter bridge: hide registry miss noise; stop spam-writing InviteDrop every 2s
+
 ## 3.26.2
 - Fix: PowerShell UTF-8 BOM in config.json no longer clears botToken (silent JSON parse failure)
 
