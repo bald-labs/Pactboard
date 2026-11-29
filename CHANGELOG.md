@@ -1,5 +1,8 @@
 # Changelog
 
+## 3.24.1
+- In-game alt-invite Discord queue uses the same Atlas board line format
+
 ## 3.24.0
 - Members only need the addon: Discord `!pact invite` posts a plain `[Pactboard] Need guild invite…` line Forever syncs into game chat → Atlas for everyone
 - No `wowDir` / companion setup for guildmates; bridge is guild infrastructure only
