@@ -88,22 +88,23 @@ function TP.AltInvite.SeedOpen(entry, opts)
   return seeded
 end
 
---- Pull open requests written by the Discord companion into SavedVariables.
-function TP.AltInvite.IngestDiscord()
-  TP.EnsureDB()
-  local incoming = TP.db.discordAltInvites
+local lastDropAt = 0
+
+--- Ingest a table of open Discord invites (from SV or InviteDrop.lua).
+function TP.AltInvite.IngestTable(incoming, source)
   if type(incoming) ~= "table" then
     return 0
   end
   local n = 0
   for id, row in pairs(incoming) do
     if type(row) == "table" and (row.status or "open") == "open" and row.altName then
-      local before = TP.AltInvite.Find(tostring(row.id or id))
+      local key = tostring(row.id or id)
+      local before = TP.AltInvite.Find(key)
       local seeded = TP.AltInvite.SeedOpen({
-        id = tostring(row.id or id),
+        id = key,
         requester = row.requester or "Discord",
         altName = tostring(row.altName),
-        note = tostring(row.note or "via Discord"),
+        note = tostring(row.note or ("via " .. (source or "Discord"))),
         created = tonumber(row.created) or TP.Now(),
         fromDiscord = true,
       })
@@ -115,7 +116,101 @@ function TP.AltInvite.IngestDiscord()
   return n
 end
 
---- Parse guild / Forever Discord-bridge chat for invite notices (no wowDir needed).
+--- Pull open requests written by the Discord companion into SavedVariables.
+function TP.AltInvite.IngestDiscord()
+  TP.EnsureDB()
+  return TP.AltInvite.IngestTable(TP.db.discordAltInvites, "Discord SV")
+end
+
+function TP.AltInvite.TryReadDropFromDisk()
+  local body = nil
+  if type(_G.ReadFile) == "function" then
+    local ok, data = pcall(_G.ReadFile, "Interface/AddOns/Pactboard/InviteDrop.lua")
+    if ok and type(data) == "string" and #data > 20 then
+      body = data
+    end
+  end
+  if not body and io and io.open then
+    local ok, f = pcall(io.open, "Interface\\AddOns\\Pactboard\\InviteDrop.lua", "r")
+    if ok and f then
+      local ok2, data = pcall(function()
+        return f:read("*a")
+      end)
+      pcall(function()
+        f:close()
+      end)
+      if ok2 and type(data) == "string" and #data > 20 then
+        body = data
+      end
+    end
+  end
+  if not body or not loadstring then
+    return 0
+  end
+  local at = tonumber(body:match("PactboardInviteDropAt%s*=%s*(%d+)")) or 0
+  if at > 0 and at <= lastDropAt then
+    return 0
+  end
+  local fn = loadstring(body)
+  if not fn then
+    return 0
+  end
+  local env = {}
+  if setfenv then
+    setfenv(fn, env)
+  end
+  local ok = pcall(fn)
+  if not ok then
+    return 0
+  end
+  local drop = env.PactboardInviteDrop or _G.PactboardInviteDrop
+  if type(drop) ~= "table" then
+    return 0
+  end
+  _G.PactboardInviteDrop = drop
+  _G.PactboardInviteDropAt = env.PactboardInviteDropAt or at
+  if at > 0 then
+    lastDropAt = at
+  end
+  return TP.AltInvite.IngestTable(drop, "Discord drop")
+end
+
+--- Pull InviteDrop.lua (companion writes into Interface/AddOns/Pactboard/).
+function TP.AltInvite.IngestDrop()
+  local n = 0
+  local drop = _G.PactboardInviteDrop
+  local at = tonumber(_G.PactboardInviteDropAt) or 0
+  if type(drop) == "table" then
+    n = n + TP.AltInvite.IngestTable(drop, "Discord drop")
+  end
+  n = n + (TP.AltInvite.TryReadDropFromDisk() or 0)
+  if at > 0 then
+    lastDropAt = math.max(lastDropAt, at)
+  end
+  return n
+end
+
+--- Login / Atlas / timer entry point.
+function TP.AltInvite.Pull()
+  local n = 0
+  n = n + (TP.AltInvite.IngestDiscord() or 0)
+  n = n + (TP.AltInvite.IngestDrop() or 0)
+  if n > 0 then
+    TP.Print(string.format("%d Discord alt invite(s) - |cffffd100/pact atlas|r to Invite", n))
+    if TP.UI and TP.UI.Toast then
+      TP.UI.Toast(n .. " alt invite(s) on Atlas", 4)
+    end
+    if TP.UI and TP.UI.Refresh then
+      TP.UI.Refresh()
+    end
+    if TP.UI and TP.UI.UpdateAttentionBadge then
+      TP.UI.UpdateAttentionBadge()
+    end
+  end
+  return n
+end
+
+--- Parse guild / Forever Discord-bridge chat for invite notices.
 function TP.AltInvite.OnChatLine(msg, sender)
   msg = tostring(msg or "")
   if msg == "" then
@@ -199,6 +294,7 @@ end
 function TP.AltInvite.List(opts)
   opts = opts or {}
   TP.AltInvite.IngestDiscord()
+  TP.AltInvite.IngestDrop()
   TP.AltInvite.Sweep()
   local out = {}
   for _, row in ipairs(ensure()) do

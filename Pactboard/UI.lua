@@ -2157,6 +2157,9 @@ end
 
 local function renderAtlas()
   reset()
+  if TP.AltInvite and TP.AltInvite.Pull then
+    TP.AltInvite.Pull()
+  end
   if TP.Roster and TP.Roster.Request then
     TP.Roster.Request(false)
   end

@@ -2,7 +2,7 @@ Pactboard = Pactboard or {}
 local TP = Pactboard
 
 TP.ADDON_NAME = "Pactboard"
-TP.VERSION = "3.24.1"
+TP.VERSION = "3.25.0"
 
 BINDING_HEADER_PACTBOARD = "Pactboard"
 BINDING_NAME_PACTBOARD_TOGGLE = "Toggle Pactboard"
@@ -424,11 +424,19 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     if TP.Discord and TP.Discord.Init then
       TP.Discord.Init()
     end
-    if TP.AltInvite and TP.AltInvite.IngestDiscord then
-      local n = TP.AltInvite.IngestDiscord()
-      if n and n > 0 then
-        TP.Print(string.format("%d Discord alt invite(s) - |cffffff00/pact atlas|r to Invite", n))
+    if TP.AltInvite and TP.AltInvite.Pull then
+      TP.AltInvite.Pull()
+    end
+    -- Keep pulling Discord drop-file invites while playing (live when disk read works;
+    -- otherwise a /reload after the bridge writes InviteDrop.lua seeds the guild).
+    if TP.AltInvite and TP.AltInvite.Pull and TP.After then
+      local function tickDrop()
+        if TP.AltInvite and TP.AltInvite.Pull then
+          TP.AltInvite.Pull()
+        end
+        TP.After(8, tickDrop)
       end
+      TP.After(8, tickDrop)
     end
     if TP.Welcome then
       TP.Welcome.MaybePrompt()
@@ -500,6 +508,22 @@ local function handleSlash(msg)
   if cmd == "lfgmsg" or cmd == "recruitmsg" then
     if TP.Recruit and TP.Recruit.PasteCurrent then
       TP.Recruit.PasteCurrent()
+    end
+    return
+  end
+  if cmd == "invites" or cmd == "altinvites" then
+    if TP.AltInvite and TP.AltInvite.Pull then
+      TP.AltInvite.Pull()
+    end
+    local open = (TP.AltInvite and TP.AltInvite.List and TP.AltInvite.List({ openOnly = true })) or {}
+    TP.Print(string.format("Open alt invites: %d", #open))
+    for i, row in ipairs(open) do
+      if i <= 8 then
+        TP.Print(string.format("  - %s (from %s)", tostring(row.altName), TP.ShortName(row.requester) or "?"))
+      end
+    end
+    if #open > 0 and TP.UI and TP.UI.ShowTab then
+      TP.UI.ShowTab("atlas")
     end
     return
   end

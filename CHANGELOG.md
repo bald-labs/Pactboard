@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.25.0
+- Fix: Discord `!pact invite` writes `InviteDrop.lua` into Forever AddOns — Atlas populates for the guild (members still only install the addon)
+- Bridge auto-finds Forever/`addonDir`; in-game pulls drop on login, Atlas open, and every few seconds
+- `/pact invites` lists open Discord alt invites
+
 ## 3.24.1
 - In-game alt-invite Discord queue uses the same Atlas board line format
 

@@ -6,6 +6,9 @@ TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
+  ["3.25.0"] = {
+    "Discord invites land on Atlas via InviteDrop (set wowDir on the bridge host once)",
+  },
   ["3.24.1"] = {
     "In-game invite queue matches Discord Atlas board line",
   },

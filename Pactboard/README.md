@@ -4,7 +4,7 @@
   <img src="docs/logo.png" alt="Pactboard logo" width="160" />
 </p>
 
-Guild desk for **Mercenary Pact** on **WoW Forever** (`Interface: 16001`). Version **3.24.1**.
+Guild desk for **Mercenary Pact** on **WoW Forever** (`Interface: 16001`). Version **3.25.0**.
 
 A focused in-game HQ: verified alts, craft queue, trade board, layer hops, weekly ranks, and officer tools — black and gold, built for Forever.
 
@@ -40,7 +40,7 @@ Copy the `Pactboard/` folder into `Interface\AddOns\` as above.
 
 ```bash
 ./scripts/package-pactboard.sh
-# → dist/Pactboard-3.24.1.zip (+ -forever.zip) + release.json
+# → dist/Pactboard-3.25.0.zip (+ -forever.zip) + release.json
 ```
 
 ## Features
@@ -68,11 +68,11 @@ Copy the `Pactboard/` folder into `Interface\AddOns\` as above.
 
 ## Discord bridge
 
-**Guild members only install Pactboard.** One guild-run companion handles Discord verify and `!pact invite`.
+**Guild members only install Pactboard.**
 
-Alt invites post a plain `[Pactboard] Need guild invite…` line into Discord; Forever’s guild↔Discord sync brings that into the game and Pactboard shows **Atlas → Invite** for everyone online.
+One guild machine runs `companion/pactboard-bridge.mjs` with `wowDir` (or `addonDir`) set to your Forever folder. `!pact invite` writes `InviteDrop.lua` into the addon folder; in-game Pactboard loads it onto **Atlas → Invite** and syncs it to the guild.
 
-Officers: see `companion/README.md` (bot token + webhook pointed at your Forever-synced channel). `wowDir` is optional.
+See `companion/README.md`.
 
 ## Slash commands
 

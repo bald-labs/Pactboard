@@ -1,38 +1,39 @@
 # Pactboard Discord bridge
 
-**Guild members only install the Pactboard addon.** They do not run this bridge or set `wowDir`.
+**Guild members only install the Pactboard addon.** They never run this bridge.
 
-One always-on bridge for the guild handles Discord verify + `!pact invite`. Forever’s guild↔Discord sync carries invite lines into the game; Pactboard puts them on **Atlas → Invite** for everyone online.
+One always-on bridge machine for the guild handles Discord verify + `!pact invite`. When someone asks for an alt invite, the bridge writes `InviteDrop.lua` into Forever’s `Interface/AddOns/Pactboard/` folder. In-game Pactboard picks that up and puts **Atlas → Invite** on everyone’s board (via guild sync).
 
-## Members (install addon only)
+## Members
 
-1. Install Pactboard (WowUp / zip)
-2. Discord verify: `/pact` → Verify → paste `!pact Name CODE` in `#get-verified`
-3. Alt invite: on the alt (or phone) paste `!pact invite AltName` in Discord → guildmates open **Atlas → Invite**
+1. Install Pactboard
+2. Verify: `/pact` → Verify → paste in Discord `#get-verified`
+3. Alt invite: Discord `!pact invite AltName` → guildmates use **Atlas → Invite**
 
-## Officers / host (one machine)
+## Bridge host (one machine — you)
 
-1. Create a Discord bot with **Manage Roles**, **View Channel**, **Read Message History**, **Send Messages**
-2. Enable **Message Content Intent**
-3. `cp config.example.json config.json` and fill:
+1. Discord bot with **Manage Roles**, **View Channel**, **Read Message History**, **Send Messages**, **Message Content Intent**
+2. `cp config.example.json config.json`
+3. Set at least:
 
-| Field | Purpose |
-|---|---|
-| `botToken` | Bot token |
-| `guildId` | Discord server id |
-| `verifyChannelId` | `#get-verified` channel id |
-| `memberRoleId` | Role granted on verify |
-| `pendingRoleId` | Optional role removed on verify |
-| `verifySecret` | Must match in-game Lead / `PactboardProfile` |
-| `inviteChannelId` | Optional; auto-finds `#mercenary-pactboard` / `#get-verified` by name |
-| `webhookUrl` | Channel Forever syncs with guild chat (plain `[Pactboard] Need guild invite…` lines) |
-| `wowDir` | Optional — craft/trade queue + heartbeat only; **not required for invites** |
+```json
+"wowDir": "C:\\Program Files (x86)\\World of Warcraft\\_forever_"
+```
 
-4. `node pactboard-bridge.mjs` (keep running)
+(or `"addonDir": "C:\\...\\_forever_\\Interface\\AddOns\\Pactboard"`)
 
-### Forever sync tip
+Without this path, Discord invites **cannot** reach Atlas.
 
-Point `webhookUrl` at the Discord channel your Forever client mirrors into **guild Discord chat**. Invites post as plain text so the game receives them; every Pactboard user then sees **Atlas → Invite**.
+4. Fill `botToken`, `guildId`, `verifyChannelId`, `memberRoleId`, `verifySecret` (must match in-game)
+5. `node pactboard-bridge.mjs` — leave it running
+
+On startup the bridge prints the AddOns path(s) it will write. You should see:
+
+```
+InviteDrop.lua → C:\...\Interface\AddOns\Pactboard
+```
+
+After `!pact invite`, open Atlas (or `/pact invites`). If the drop file is new and disk-read isn’t live, `/reload` once on the bridge host seeds the whole guild.
 
 ## Commands
 
