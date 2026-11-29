@@ -6,6 +6,9 @@ TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
+  ["3.26.0"] = {
+    "Bridge must target Forever AddOns (setup-wowdir) so Discord invites hit Atlas",
+  },
   ["3.25.0"] = {
     "Discord invites land on Atlas via InviteDrop (set wowDir on the bridge host once)",
   },

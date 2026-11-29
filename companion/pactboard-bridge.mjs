@@ -14,6 +14,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { execSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -59,60 +60,149 @@ function saveJson(file, data) {
   fs.writeFileSync(file, JSON.stringify(data, null, 2) + "\n");
 }
 
+function isGameAddonDir(dir) {
+  if (!dir) return false;
+  const n = path.resolve(dir).replace(/\\/g, "/").toLowerCase();
+  return n.includes("/interface/addons/pactboard");
+}
+
+function persistWowDir(cfg, wowDir) {
+  if (!wowDir || !CONFIG_PATH) return;
+  try {
+    if (path.resolve(String(cfg.wowDir || "")) === path.resolve(wowDir)) return;
+    const raw = fs.existsSync(CONFIG_PATH)
+      ? JSON.parse(fs.readFileSync(CONFIG_PATH, "utf8"))
+      : {};
+    raw.wowDir = wowDir;
+    fs.writeFileSync(CONFIG_PATH, JSON.stringify(raw, null, 2) + "\n");
+    cfg.wowDir = wowDir;
+    console.log(`  saved wowDir → config.json (${wowDir})`);
+  } catch (err) {
+    console.warn("  could not save wowDir:", err.message || err);
+  }
+}
+
+function listDirSafe(dir) {
+  try {
+    return fs.readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+}
+
+/** Find Forever roots (_forever_) on this machine. */
 function guessWowRoots(cfg) {
   const roots = [];
   const push = (p) => {
-    if (p && !roots.includes(p)) roots.push(p);
+    if (!p) return;
+    const resolved = path.resolve(p);
+    if (!roots.includes(resolved) && fs.existsSync(resolved)) roots.push(resolved);
   };
   push(cfg.wowDir);
   push(process.env.WOW_FOREVER_DIR);
   push(process.env.WOW_DIR);
+
   const pf86 = process.env["ProgramFiles(x86)"] || "C:\\Program Files (x86)";
   const pf = process.env.ProgramFiles || "C:\\Program Files";
   const home = process.env.USERPROFILE || process.env.HOME || "";
-  for (const base of [
+  const bases = [
     pf86,
     pf,
     "C:\\",
     "D:\\",
     "E:\\",
+    "F:\\",
     path.join(home, "Games"),
+    path.join(home, "Game"),
     path.join(home, "OneDrive", "Games"),
-  ]) {
-    if (!base) continue;
+    "C:\\Games",
+    "D:\\Games",
+    "E:\\Games",
+    "C:\\Blizzard",
+    "D:\\Blizzard",
+  ];
+
+  for (const base of bases) {
+    if (!base || !fs.existsSync(base)) continue;
     push(path.join(base, "World of Warcraft", "_forever_"));
     push(path.join(base, "WoW", "_forever_"));
     push(path.join(base, "_forever_"));
     push(path.join(base, "World of Warcraft SoftCore", "_forever_"));
-  }
-  return roots.filter((p) => {
-    try {
-      return p && fs.existsSync(p);
-    } catch {
-      return false;
+    push(path.join(base, "Forever", "_forever_"));
+    // Discover *_forever_* / World of Warcraft children
+    for (const ent of listDirSafe(base)) {
+      if (!ent.isDirectory()) continue;
+      if (ent.name === "_forever_") push(path.join(base, ent.name));
+      if (/warcraft|wow|forever|softcore/i.test(ent.name)) {
+        push(path.join(base, ent.name, "_forever_"));
+        for (const child of listDirSafe(path.join(base, ent.name))) {
+          if (child.isDirectory() && child.name === "_forever_") {
+            push(path.join(base, ent.name, child.name));
+          }
+        }
+      }
     }
-  });
+  }
+
+  // Windows registry InstallPath (classic WoW) — Forever often sits beside it
+  if (process.platform === "win32") {
+    try {
+      const out = execSync(
+        'reg query "HKLM\\SOFTWARE\\WOW6432Node\\Blizzard Entertainment\\World of Warcraft" /v InstallPath',
+        { encoding: "utf8" },
+      );
+      const m = out.match(/InstallPath\s+REG_SZ\s+(.+)/i);
+      if (m) {
+        const install = m[1].trim();
+        push(install);
+        push(path.join(path.dirname(install), "_forever_"));
+        push(path.join(install, "_forever_"));
+      }
+    } catch {
+      /* registry missing is fine */
+    }
+  }
+
+  return roots;
 }
 
-/** Locate Interface/AddOns/Pactboard folders the bridge can write InviteDrop.lua into. */
+/** Game AddOns/Pactboard folders only (where Forever actually loads the addon). */
 function findPactboardAddonDirs(cfg) {
   const hits = new Set();
   const add = (dir) => {
     if (!dir) return;
     try {
-      if (fs.existsSync(path.join(dir, "Pactboard.toc"))) hits.add(path.resolve(dir));
+      const resolved = path.resolve(dir);
+      if (fs.existsSync(path.join(resolved, "Pactboard.toc")) && isGameAddonDir(resolved)) {
+        hits.add(resolved);
+      }
     } catch {
       /* ignore */
     }
   };
+
   add(cfg.addonDir);
-  // companion living inside AddOns/Pactboard/companion
+  // companion shipped inside Interface/AddOns/Pactboard/companion
   add(path.resolve(__dirname, ".."));
-  // repo layout: companion/ next to Pactboard/
-  add(path.resolve(__dirname, "..", "Pactboard"));
+
   for (const root of guessWowRoots(cfg)) {
     add(path.join(root, "Interface", "AddOns", "Pactboard"));
+    // Soft layouts
+    add(path.join(root, "Interface", "Addons", "Pactboard"));
   }
+
+  // If we found a game install, remember wowDir for next time
+  if (hits.size && !cfg.wowDir) {
+    for (const dir of hits) {
+      const n = dir.replace(/\\/g, "/");
+      const idx = n.toLowerCase().indexOf("/interface/addons/pactboard");
+      if (idx > 0) {
+        persistWowDir(cfg, path.resolve(n.slice(0, idx)));
+        break;
+      }
+    }
+  }
+
   return [...hits];
 }
 
@@ -745,15 +835,25 @@ async function handleInviteRequest(cfg, state, msg, channelId, altName) {
     }
   }
 
-  // Write InviteDrop.lua into every Pactboard AddOns folder we can find.
-  // In-game clients pull it (live disk read or /reload) and guild-broadcast to everyone else.
+  // Write InviteDrop.lua into Forever Interface/AddOns/Pactboard only.
   const addonDirs = findPactboardAddonDirs(cfg);
   const dropWrites = writeInviteDrop(addonDirs, state.discordAltInvites);
   if (!dropWrites) {
-    console.warn(
-      "Could not find Interface/AddOns/Pactboard to write InviteDrop.lua.\n" +
-        "  Set addonDir or wowDir in companion/config.json to your Forever folder, then restart the bridge.",
-    );
+    const hint =
+      "Bridge could not find Forever `Interface\\AddOns\\Pactboard`.\n" +
+      "Set `wowDir` in companion/config.json to your Forever folder (the one that contains Interface\\AddOns), restart the bridge, then try again.";
+    console.error(hint);
+    try {
+      await replyInChannel(
+        cfg,
+        channelId,
+        msg.id,
+        "⚠️ Pactboard Atlas sync is not configured on the bridge host yet (`wowDir` missing). Officers: set Forever path in companion/config.json and restart the bridge.",
+        cfg.dryRun,
+      );
+    } catch {
+      /* ignore */
+    }
   }
 
   const luaPath = findSavedVariablesLua(cfg);
@@ -1083,12 +1183,16 @@ async function main() {
   else console.log("  webhook: (will use in-game /pact bridge <url> if set)");
   const addonDirs = findPactboardAddonDirs(cfg);
   if (addonDirs.length) {
-    console.log("  Pactboard AddOns path(s) for InviteDrop:");
+    console.log("  Atlas InviteDrop target(s) [Forever AddOns]:");
     for (const d of addonDirs) console.log(`    ${d}`);
   } else {
-    console.warn(
-      "  No Pactboard AddOns folder found — set wowDir or addonDir in config.json so !pact invite reaches Atlas",
-    );
+    console.error("============================================================");
+    console.error("  Atlas sync OFF: Forever AddOns/Pactboard not found.");
+    console.error("  Edit companion/config.json and set:");
+    console.error('    "wowDir": "C:\\\\Path\\\\To\\\\_forever_"');
+    console.error("  (folder that contains Interface\\\\AddOns\\\\Pactboard)");
+    console.error("  Then restart this bridge. Verify still works; invites need wowDir.");
+    console.error("============================================================");
   }
   if (botConfigured(cfg)) {
     console.log("  verify bot: ON");

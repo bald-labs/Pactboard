@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.26.0
+- Fix Atlas Discord invites: bridge only writes InviteDrop into real Forever AddOns path; auto-detect/save wowDir; `setup-wowdir.mjs` helper
+- Companion ships inside the addon zip (`Interface/AddOns/Pactboard/companion`) so path discovery works
+- Loud console + Discord warning when wowDir is missing (root cause of empty Atlas)
+
 ## 3.25.0
 - Fix: Discord `!pact invite` writes `InviteDrop.lua` into Forever AddOns — Atlas populates for the guild (members still only install the addon)
 - Bridge auto-finds Forever/`addonDir`; in-game pulls drop on login, Atlas open, and every few seconds

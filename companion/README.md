@@ -1,43 +1,71 @@
 # Pactboard Discord bridge
 
-**Guild members only install the Pactboard addon.** They never run this bridge.
+**Guild members only install the Pactboard addon.**
 
-One always-on bridge machine for the guild handles Discord verify + `!pact invite`. When someone asks for an alt invite, the bridge writes `InviteDrop.lua` into Forever’s `Interface/AddOns/Pactboard/` folder. In-game Pactboard picks that up and puts **Atlas → Invite** on everyone’s board (via guild sync).
+The bridge is guild infrastructure (one PC). It must know where Forever lives so `!pact invite` can write `InviteDrop.lua` into the real AddOns folder. Without that path, Discord invites never appear on Atlas.
 
-## Members
+## Bridge host — do this once
 
-1. Install Pactboard
-2. Verify: `/pact` → Verify → paste in Discord `#get-verified`
-3. Alt invite: Discord `!pact invite AltName` → guildmates use **Atlas → Invite**
+### Option A (recommended)
 
-## Bridge host (one machine — you)
+1. Install Pactboard into Forever (`Interface\AddOns\Pactboard`)
+2. Open a terminal **in the game folder**:
 
-1. Discord bot with **Manage Roles**, **View Channel**, **Read Message History**, **Send Messages**, **Message Content Intent**
-2. `cp config.example.json config.json`
-3. Set at least:
+```bat
+cd /d "C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns\Pactboard\companion"
+copy config.example.json config.json
+notepad config.json
+node setup-wowdir.mjs
+node pactboard-bridge.mjs
+```
+
+`setup-wowdir.mjs` finds Forever and saves `wowDir`. Startup must print:
+
+```
+Atlas InviteDrop target(s) [Forever AddOns]:
+  C:\...\Interface\AddOns\Pactboard
+```
+
+If you see `Atlas sync OFF`, wowDir is still wrong.
+
+### Option B (repo / Desktop copy)
+
+If you run the bridge from a Desktop/repo checkout, set `wowDir` manually in `config.json`:
 
 ```json
 "wowDir": "C:\\Program Files (x86)\\World of Warcraft\\_forever_"
 ```
 
-(or `"addonDir": "C:\\...\\_forever_\\Interface\\AddOns\\Pactboard"`)
+That folder must contain `Interface\AddOns\Pactboard\Pactboard.toc`.
 
-Without this path, Discord invites **cannot** reach Atlas.
+Or:
 
-4. Fill `botToken`, `guildId`, `verifyChannelId`, `memberRoleId`, `verifySecret` (must match in-game)
-5. `node pactboard-bridge.mjs` — leave it running
-
-On startup the bridge prints the AddOns path(s) it will write. You should see:
-
-```
-InviteDrop.lua → C:\...\Interface\AddOns\Pactboard
+```bat
+node setup-wowdir.mjs "C:\Program Files (x86)\World of Warcraft\_forever_"
 ```
 
-After `!pact invite`, open Atlas (or `/pact invites`). If the drop file is new and disk-read isn’t live, `/reload` once on the bridge host seeds the whole guild.
+## Config fields
 
-## Commands
+| Field | Required | Purpose |
+|---|---|---|
+| `wowDir` | **Yes for Atlas invites** | Forever root (`_forever_`) |
+| `botToken` / `guildId` / `verifyChannelId` / `memberRoleId` | Yes for Discord | Bot verify + invites |
+| `verifySecret` | Yes | Must match in-game Lead secret |
+| `webhookUrl` | Optional | Extra Discord posts |
+| `addonDir` | Optional | Full path to `...\Interface\AddOns\Pactboard` |
 
+## Members
+
+1. Install Pactboard  
+2. `!pact invite AltName` in Discord  
+3. Open **Atlas → Invite**
+
+## Test
+
+```bat
+node pactboard-bridge.mjs
 ```
-!pact Name CODE          Discord verify
-!pact invite AltName     alt guild invite (also !invite AltName)
-```
+
+Then in Discord: `!pact invite Testname`  
+Bridge log should show `InviteDrop.lua → ...\AddOns\Pactboard`  
+In game: `/pact invites` or open Atlas ( `/reload` once if needed on the bridge host ).

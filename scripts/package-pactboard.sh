@@ -20,11 +20,24 @@ cp -f "$ROOT/LICENSE" "$ROOT/Pactboard/LICENSE.txt"
 cp -f "$ROOT/CHANGELOG.md" "$ROOT/Pactboard/CHANGELOG.md"
 cp -f "$ROOT/README.md" "$ROOT/Pactboard/README.md"
 
+# Ship the Discord bridge inside the addon so running it from
+# Interface/AddOns/Pactboard/companion writes InviteDrop next to the TOC.
+rm -rf "$ROOT/Pactboard/companion"
+mkdir -p "$ROOT/Pactboard/companion"
+cp -f "$ROOT/companion/pactboard-bridge.mjs" "$ROOT/Pactboard/companion/"
+cp -f "$ROOT/companion/setup-wowdir.mjs" "$ROOT/Pactboard/companion/"
+cp -f "$ROOT/companion/config.example.json" "$ROOT/Pactboard/companion/"
+cp -f "$ROOT/companion/README.md" "$ROOT/Pactboard/companion/"
+# Never ship secrets
+rm -f "$ROOT/Pactboard/companion/config.json" "$ROOT/Pactboard/companion/state.json"
+
 (
   cd "$ROOT"
   zip -qr "$ZIP" Pactboard \
     -x 'Pactboard/.DS_Store' \
-    -x 'Pactboard/**/.DS_Store'
+    -x 'Pactboard/**/.DS_Store' \
+    -x 'Pactboard/companion/config.json' \
+    -x 'Pactboard/companion/state.json'
 )
 cp -f "$ZIP" "$ZIP_FOREVER"
 
