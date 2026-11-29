@@ -6,6 +6,9 @@ TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
+  ["3.24.0"] = {
+    "Discord alt invites → Atlas with addon only (no wowDir)",
+  },
   ["3.23.2"] = {
     "Discord alt invites show on Atlas (or /pact invite Name)",
   },

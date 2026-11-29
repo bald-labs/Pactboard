@@ -141,17 +141,31 @@ function TP.AltInvite.OnChatLine(msg, sender)
   elseif sender and sender ~= "" then
     who = TP.ShortName(sender) or sender
   end
+  local before = nil
+  for _, row in ipairs(ensure()) do
+    if row.status == "open" and (row.altName or ""):lower() == alt:lower() then
+      before = row
+      break
+    end
+  end
   local seeded = TP.AltInvite.SeedOpen({
     id = "ginv-chat-" .. alt:lower():gsub("%s+", "-"),
     requester = who,
     altName = alt,
-    note = "via Discord chat",
+    note = "via Discord",
     fromDiscord = true,
   })
-  if seeded and TP.UI and TP.UI.RefreshIfOpen then
-    TP.UI.RefreshIfOpen()
-  elseif seeded and TP.UI and TP.UI.Refresh then
-    TP.UI.Refresh()
+  if seeded and not before then
+    TP.Print("Alt invite on Atlas: |cffffd100" .. alt .. "|r - open Atlas → Invite")
+    if TP.UI and TP.UI.Toast then
+      TP.UI.Toast("Atlas invite: " .. alt, 4)
+    end
+    if TP.UI and TP.UI.Refresh then
+      TP.UI.Refresh()
+    end
+    if TP.UI and TP.UI.UpdateAttentionBadge then
+      TP.UI.UpdateAttentionBadge()
+    end
   end
   return seeded
 end

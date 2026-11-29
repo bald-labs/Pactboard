@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.24.0
+- Members only need the addon: Discord `!pact invite` posts a plain `[Pactboard] Need guild invite…` line Forever syncs into game chat → Atlas for everyone
+- No `wowDir` / companion setup for guildmates; bridge is guild infrastructure only
+- Stronger Discord-bridge chat listeners + Atlas toast when an invite lands
+
 ## 3.23.2
 - Fix: Discord `!pact invite` now seeds Atlas for the guild (broadcast on ingest + parse guild/Discord-bridge chat)
 - Companion: clearer invite reply when `wowDir` is missing; webhook posts `[Pactboard] Need guild invite…` line

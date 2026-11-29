@@ -2194,7 +2194,7 @@ local function renderAtlas()
   addSection("Guild invite for alts")
   addCard({
     title = "Best from Discord (on your alt)",
-    body = "While on the alt (or phone), paste in Discord:\n|cffffff00!pact invite YourAltName|r\nBot pings the guild. Online: Invite here, |cffffff00/pact invite Name|r (shares to Atlas), or /ginvite.",
+    body = "While on the alt (or phone), paste in Discord:\n|cffffff00!pact invite YourAltName|r\nIt shows here for everyone with Pactboard. Click Invite (alt must be online).",
     badge = "DISCORD",
     badgeColor = GOOD,
     btn = "Copy",
@@ -2244,7 +2244,7 @@ local function renderAtlas()
   if #openInvites == 0 then
     addEmpty(
       "No alt invite requests",
-      "Anyone can ask from Discord: !pact invite AltName - then Invite here.",
+      "Anyone: Discord !pact invite AltName - then Invite here (Pactboard only).",
       { badge = "QUIET" }
     )
   else

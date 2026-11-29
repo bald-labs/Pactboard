@@ -518,21 +518,24 @@ function TP.Discord.Init()
   TP._discordHooked = true
   local f = CreateFrame("Frame")
   f:RegisterEvent("CHAT_MSG_GUILD")
-  -- Forever may emit Discord-bridged guild lines on a dedicated event
-  pcall(function()
-    f:RegisterEvent("CHAT_MSG_GUILD_DISCORD")
-  end)
+  -- Forever Discord↔guild bridges (names vary by build)
+  for _, ev in ipairs({
+    "CHAT_MSG_GUILD_DISCORD",
+    "CHAT_MSG_DISCORD",
+    "CHAT_MSG_DISCORD_GUILD",
+    "CHAT_MSG_OFFICER",
+  }) do
+    pcall(function()
+      f:RegisterEvent(ev)
+    end)
+  end
   f:SetScript("OnEvent", function(_, event, msg, sender)
     if event == "CHAT_MSG_GUILD" then
       TP.Discord.OnGuildChat(msg, sender)
-      if TP.AltInvite and TP.AltInvite.OnChatLine then
-        TP.AltInvite.OnChatLine(msg, sender)
-      end
-    elseif event == "CHAT_MSG_GUILD_DISCORD" then
-      -- Forever Discord bridge: do not re-queue to Discord, but seed Atlas invites.
-      if TP.AltInvite and TP.AltInvite.OnChatLine then
-        TP.AltInvite.OnChatLine(msg, sender)
-      end
+    end
+    -- Any guild/Discord-bridge line can carry [Pactboard] Need guild invite…
+    if TP.AltInvite and TP.AltInvite.OnChatLine then
+      TP.AltInvite.OnChatLine(msg, sender)
     end
   end)
 end
