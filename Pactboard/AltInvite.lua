@@ -13,12 +13,58 @@ Pactboard = Pactboard or {}
 local TP = Pactboard
 TP.AltInvite = {}
 
+-- Done/expired rows linger this long for guild sync, then drop.
 local EXPIRE_SEC = 2 * 86400
+-- Open Discord/Atlas cards auto-clear after this (stale junk).
+local OPEN_EXPIRE_SEC = 6 * 3600
+-- Throttle disk poll of InviteDrop.lua (no loadstring).
+local DROP_POLL_SEC = 8
+local lastDropPollAt = 0
 
 local function ensure()
   TP.EnsureDB()
   TP.db.altInvites = TP.db.altInvites or {}
+  TP.db.altInviteDismissed = TP.db.altInviteDismissed or {}
   return TP.db.altInvites
+end
+
+local function dismissedMap()
+  ensure()
+  return TP.db.altInviteDismissed
+end
+
+--- Remember cancelled/fulfilled ids so InviteDrop cannot resurrect them.
+--- Only keys by invite id (not alt name) so a later !pact invite for the same alt still works.
+function TP.AltInvite.Dismiss(id, _altName)
+  if not id or id == "" then
+    return
+  end
+  local key = tostring(id)
+  dismissedMap()[key] = TP.Now()
+  -- Stop in-memory drop / SV from re-seeding this session
+  if type(_G.PactboardInviteDrop) == "table" then
+    _G.PactboardInviteDrop[key] = nil
+  end
+  if TP.db.discordAltInvites and TP.db.discordAltInvites[key] then
+    TP.db.discordAltInvites[key].status = "done"
+  end
+end
+
+function TP.AltInvite.IsDismissed(id, _altName)
+  if not id then
+    return false
+  end
+  return dismissedMap()[tostring(id)] ~= nil
+end
+
+local function pruneDismissed()
+  local map = dismissedMap()
+  local now = TP.Now()
+  for k, at in pairs(map) do
+    if now - (tonumber(at) or 0) > EXPIRE_SEC then
+      map[k] = nil
+    end
+  end
 end
 
 local function samePlayer(a, b)
@@ -60,6 +106,9 @@ function TP.AltInvite.SeedOpen(entry, opts)
     return nil, false
   end
   local id = tostring(entry.id or ("ginv-d-" .. altName:lower():gsub("%s+", "-") .. "-" .. tostring(TP.Now())))
+  if TP.AltInvite.IsDismissed(id) then
+    return nil, false
+  end
   local existing = TP.AltInvite.Find(id)
   if existing then
     if existing.status == "open" and entry.note and entry.note ~= "" then
@@ -94,20 +143,34 @@ function TP.AltInvite.IngestTable(incoming, source)
   if type(incoming) ~= "table" then
     return 0
   end
+  pruneDismissed()
   local n = 0
   for id, row in pairs(incoming) do
     if type(row) == "table" and (row.status or "open") == "open" and row.altName then
       local key = tostring(row.id or id)
-      local _, created = TP.AltInvite.SeedOpen({
-        id = key,
-        requester = row.requester or "Discord",
-        altName = tostring(row.altName),
-        note = tostring(row.note or ("via " .. (source or "Discord"))),
-        created = tonumber(row.created) or TP.Now(),
-        fromDiscord = true,
-      })
-      if created then
-        n = n + 1
+      local altName = tostring(row.altName)
+      if TP.AltInvite.IsDismissed(key, altName) then
+        -- Keep drop/SV from resurrecting cancelled cards
+        if type(incoming) == "table" and incoming[key] then
+          incoming[key] = nil
+        end
+      else
+        local age = TP.Now() - (tonumber(row.created) or TP.Now())
+        if age > OPEN_EXPIRE_SEC then
+          TP.AltInvite.Dismiss(key, altName)
+        else
+          local _, created = TP.AltInvite.SeedOpen({
+            id = key,
+            requester = row.requester or "Discord",
+            altName = altName,
+            note = tostring(row.note or ("via " .. (source or "Discord"))),
+            created = tonumber(row.created) or TP.Now(),
+            fromDiscord = true,
+          })
+          if created then
+            n = n + 1
+          end
+        end
       end
     end
   end
@@ -120,9 +183,77 @@ function TP.AltInvite.IngestDiscord()
   return TP.AltInvite.IngestTable(TP.db.discordAltInvites, "Discord SV")
 end
 
---- Pull InviteDrop.lua globals (loaded with the addon on login/reload).
---- No loadstring/io — those freeze/crash Forever when the UI opens.
-function TP.AltInvite.IngestDrop()
+--- Parse InviteDrop.lua text without loadstring (safe for Forever).
+local function parseInviteDropBody(body)
+  if type(body) ~= "string" or body == "" then
+    return nil, 0
+  end
+  local at = tonumber(body:match("PactboardInviteDropAt%s*=%s*(%d+)")) or 0
+  local drop = {}
+  for id, block in body:gmatch('%[%s*"([^"]+)"%s*%]%s*=%s*%{([^}]*)%}') do
+    if id and id ~= "" then
+      local altName = block:match('%[%s*"altName"%s*%]%s*=%s*"([^"]*)"')
+      local status = block:match('%[%s*"status"%s*%]%s*=%s*"([^"]*)"') or "open"
+      if altName and altName ~= "" and status == "open" then
+        drop[id] = {
+          id = block:match('%[%s*"id"%s*%]%s*=%s*"([^"]*)"') or id,
+          altName = altName,
+          requester = block:match('%[%s*"requester"%s*%]%s*=%s*"([^"]*)"') or "Discord",
+          note = block:match('%[%s*"note"%s*%]%s*=%s*"([^"]*)"') or "via Discord",
+          status = status,
+          created = tonumber(block:match('%[%s*"created"%s*%]%s*=%s*(%d+)')) or at or TP.Now(),
+        }
+      end
+    end
+  end
+  return drop, at
+end
+
+--- Best-effort disk poll (io only). Never uses loadstring.
+local function pollInviteDropFile()
+  local now = TP.Now()
+  if now - lastDropPollAt < DROP_POLL_SEC then
+    return nil
+  end
+  lastDropPollAt = now
+  if not io or not io.open then
+    return nil
+  end
+  local paths = {
+    "Interface\\AddOns\\Pactboard\\InviteDrop.lua",
+    "Interface/AddOns/Pactboard/InviteDrop.lua",
+  }
+  for _, p in ipairs(paths) do
+    local ok, body = pcall(function()
+      local f = io.open(p, "r")
+      if not f then
+        return nil
+      end
+      local data = f:read("*a")
+      f:close()
+      return data
+    end)
+    if ok and type(body) == "string" and body ~= "" then
+      local drop, at = parseInviteDropBody(body)
+      if drop then
+        local prevAt = tonumber(_G.PactboardInviteDropAt) or 0
+        if at > prevAt or next(drop) then
+          _G.PactboardInviteDrop = drop
+          _G.PactboardInviteDropAt = at
+        end
+        return drop
+      end
+    end
+  end
+  return nil
+end
+
+--- Pull InviteDrop (memory + optional safe disk poll). No loadstring.
+function TP.AltInvite.IngestDrop(opts)
+  opts = opts or {}
+  if opts.poll ~= false then
+    pcall(pollInviteDropFile)
+  end
   local drop = _G.PactboardInviteDrop
   if type(drop) ~= "table" then
     return 0
@@ -234,7 +365,11 @@ function TP.AltInvite.Sweep()
   local changed = false
   for _, row in ipairs(list) do
     local age = now - (tonumber(row.created) or 0)
-    if row.status == "open" and age > EXPIRE_SEC then
+    if row.status == "open" and age > OPEN_EXPIRE_SEC then
+      TP.AltInvite.Dismiss(row.id, row.altName)
+      row.status = "expired"
+      changed = true
+    elseif row.status == "open" and age > EXPIRE_SEC then
       row.status = "expired"
       changed = true
     end
@@ -246,6 +381,7 @@ function TP.AltInvite.Sweep()
     end
   end
   TP.db.altInvites = keep
+  pruneDismissed()
   return changed
 end
 
@@ -435,9 +571,7 @@ function TP.AltInvite.Fulfill(id)
   row.status = "invited"
   row.invitedBy = me
   row.invitedAt = TP.Now()
-  if TP.db.discordAltInvites and TP.db.discordAltInvites[row.id] then
-    TP.db.discordAltInvites[row.id].status = "done"
-  end
+  TP.AltInvite.Dismiss(row.id, row.altName)
   TP.Print(
     string.format(
       "Guild invite sent to |cffffd100%s|r (for %s).",
@@ -468,24 +602,79 @@ function TP.AltInvite.Cancel(id)
     TP.Print("Invite request not found.")
     return
   end
-  local me = TP.PlayerKey()
-  local officer = (TP.CanManagePact and TP.CanManagePact()) or (TP.IsOfficer and TP.IsOfficer())
-  if not samePlayer(row.requester, me) and not officer then
-    TP.Print("Only the requester or an officer can cancel.")
-    return
-  end
+  -- Anyone can cancel Discord/Atlas invite cards (shared guild board).
   local alt = row.altName
-  for i, r in ipairs(ensure()) do
-    if r.id == id then
-      table.remove(TP.db.altInvites, i)
-      break
+  local altLower = (alt or ""):lower()
+  local removedIds = {}
+  local keep = {}
+  for _, r in ipairs(ensure()) do
+    local same =
+      r.id == id
+      or (r.status == "open" and altLower ~= "" and (r.altName or ""):lower() == altLower)
+    if same then
+      TP.AltInvite.Dismiss(r.id, r.altName)
+      table.insert(removedIds, r.id)
+      if TP.Comm and TP.Comm.BroadcastAltInviteDel then
+        TP.Comm.BroadcastAltInviteDel(r.id)
+      end
+    else
+      table.insert(keep, r)
+    end
+  end
+  TP.db.altInvites = keep
+  -- Also dismiss any drop/SV keys for this alt name (different Discord message ids)
+  if type(_G.PactboardInviteDrop) == "table" and altLower ~= "" then
+    for k, dropRow in pairs(_G.PactboardInviteDrop) do
+      if type(dropRow) == "table" and (dropRow.altName or ""):lower() == altLower then
+        TP.AltInvite.Dismiss(dropRow.id or k, dropRow.altName)
+      end
+    end
+  end
+  if TP.db.discordAltInvites and altLower ~= "" then
+    for k, dropRow in pairs(TP.db.discordAltInvites) do
+      if type(dropRow) == "table" and (dropRow.altName or ""):lower() == altLower then
+        TP.AltInvite.Dismiss(dropRow.id or k, dropRow.altName)
+      end
     end
   end
   TP.Print("Cancelled invite request for " .. tostring(alt))
-  if TP.Comm and TP.Comm.BroadcastAltInviteDel then
-    TP.Comm.BroadcastAltInviteDel(id)
-  end
   if TP.UI and TP.UI.Refresh then
     TP.UI.Refresh()
   end
+end
+
+--- Clear every open alt-invite card (and block InviteDrop from bringing them back).
+function TP.AltInvite.ClearAll()
+  ensure()
+  local n = 0
+  local keep = {}
+  for _, row in ipairs(TP.db.altInvites) do
+    if row.status == "open" then
+      TP.AltInvite.Dismiss(row.id, row.altName)
+      if TP.Comm and TP.Comm.BroadcastAltInviteDel then
+        TP.Comm.BroadcastAltInviteDel(row.id)
+      end
+      n = n + 1
+    else
+      table.insert(keep, row)
+    end
+  end
+  TP.db.altInvites = keep
+  if type(_G.PactboardInviteDrop) == "table" then
+    for k in pairs(_G.PactboardInviteDrop) do
+      _G.PactboardInviteDrop[k] = nil
+    end
+  end
+  if TP.db.discordAltInvites then
+    for _, row in pairs(TP.db.discordAltInvites) do
+      if type(row) == "table" then
+        row.status = "done"
+      end
+    end
+  end
+  TP.Print(n > 0 and ("Cleared " .. n .. " open alt invite(s).") or "No open alt invites to clear.")
+  if TP.UI and TP.UI.Refresh then
+    TP.UI.Refresh()
+  end
+  return n
 end

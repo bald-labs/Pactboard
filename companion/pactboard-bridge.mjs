@@ -836,9 +836,13 @@ async function handleInviteRequest(cfg, state, msg, channelId, altName) {
     created: Math.floor(Date.now() / 1000),
     discordUserId: msg.author?.id || "",
   };
-  // Drop invites older than 2 days from bridge state
+  // Drop stale open invites (6h) so Atlas does not keep resurrecting old cards
+  const OPEN_TTL = 6 * 3600;
+  const HARD_TTL = 2 * 86400;
+  const nowSec = Date.now() / 1000;
   for (const [k, row] of Object.entries(state.discordAltInvites)) {
-    if (Date.now() / 1000 - (row.created || 0) > 2 * 86400) {
+    const age = nowSec - (row.created || 0);
+    if (age > HARD_TTL || (row.status !== "done" && age > OPEN_TTL)) {
       delete state.discordAltInvites[k];
     }
   }
@@ -1192,18 +1196,36 @@ async function tick(cfg, state) {
     }
   }
 
-  // Keep InviteDrop.lua fresh (cached addon dirs — avoid registry scan every poll).
-  if (inviteReqs > 0 || (state.discordAltInvites && Object.keys(state.discordAltInvites).length)) {
-    const open = Object.fromEntries(
-      Object.entries(state.discordAltInvites || {}).filter(([, row]) => row && row.status !== "done"),
-    );
-    if (Object.keys(open).length) {
-      if (!cfg._addonDirsCache || Date.now() - (cfg._addonDirsCacheAt || 0) > 60000) {
-        cfg._addonDirsCache = findPactboardAddonDirs(cfg);
-        cfg._addonDirsCacheAt = Date.now();
+  // Prune stale open invites so InviteDrop stops re-seeding old Atlas cards
+  let invitesPruned = false;
+  if (state.discordAltInvites) {
+    const OPEN_TTL = 6 * 3600;
+    const HARD_TTL = 2 * 86400;
+    const nowSec = Date.now() / 1000;
+    for (const [k, row] of Object.entries(state.discordAltInvites)) {
+      const age = nowSec - (row.created || 0);
+      if (age > HARD_TTL || ((row.status || "open") !== "done" && age > OPEN_TTL)) {
+        delete state.discordAltInvites[k];
+        invitesPruned = true;
       }
-      writeInviteDrop(cfg._addonDirsCache, open, { forceLog: inviteReqs > 0 });
     }
+    if (invitesPruned) {
+      console.log("  Pruned stale discordAltInvites from bridge state");
+    }
+  }
+
+  // Keep InviteDrop.lua fresh (cached addon dirs — avoid registry scan every poll).
+  const openInvites = Object.fromEntries(
+    Object.entries(state.discordAltInvites || {}).filter(([, row]) => row && row.status !== "done"),
+  );
+  const openCount = Object.keys(openInvites).length;
+  if (inviteReqs > 0 || openCount > 0 || invitesPruned) {
+    if (!cfg._addonDirsCache || Date.now() - (cfg._addonDirsCacheAt || 0) > 60000) {
+      cfg._addonDirsCache = findPactboardAddonDirs(cfg);
+      cfg._addonDirsCacheAt = Date.now();
+    }
+    // Rewrite even when empty after prune so old cards leave the AddOns file
+    writeInviteDrop(cfg._addonDirsCache, openInvites, { forceLog: inviteReqs > 0 || invitesPruned });
   }
 
   saveJson(STATE_PATH, state);

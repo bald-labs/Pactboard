@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.26.6
+- Fix: Cancel on Discord alt-invite cards actually sticks (InviteDrop no longer resurrects them)
+- Anyone can Cancel; Atlas has Clear all; `/pact invites clear`
+- Open invites auto-expire after 6h; bridge stops rewriting stale drop rows
+- Safe InviteDrop disk poll so new Discord invites can appear without a full /reload
+
 ## 3.26.5
 - Fix: opening Pactboard no longer freezes/crashes (Pull→Refresh re-entry + loadstring disk read removed)
 

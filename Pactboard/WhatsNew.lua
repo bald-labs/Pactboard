@@ -6,6 +6,10 @@ TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
+  ["3.26.6"] = {
+    "Cancel/Clear all works on Discord invite cards (no more sticky ghosts)",
+    "Stale invites expire; new !pact invite can land without stuck queue",
+  },
   ["3.26.5"] = {
     "Fix freeze/crash when opening the addon",
   },

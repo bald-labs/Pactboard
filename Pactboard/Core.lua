@@ -2,7 +2,7 @@ Pactboard = Pactboard or {}
 local TP = Pactboard
 
 TP.ADDON_NAME = "Pactboard"
-TP.VERSION = "3.26.5"
+TP.VERSION = "3.26.6"
 
 BINDING_HEADER_PACTBOARD = "Pactboard"
 BINDING_NAME_PACTBOARD_TOGGLE = "Toggle Pactboard"
@@ -320,6 +320,7 @@ function TP.EnsureDB()
   db.discordLinked = db.discordLinked or {}
   db.pendingAlts = db.pendingAlts or {}
   db.altInvites = db.altInvites or {}
+  db.altInviteDismissed = db.altInviteDismissed or {}
   db.discordAltInvites = db.discordAltInvites or {}
   db.liveProfile = db.liveProfile or {}
   db.attentionDismissed = db.attentionDismissed or {}
@@ -503,11 +504,19 @@ local function handleSlash(msg)
     return
   end
   if cmd == "invites" or cmd == "altinvites" then
+    local sub = (rest or ""):match("^(%S+)") or ""
+    sub = sub:lower()
+    if sub == "clear" or sub == "wipe" then
+      if TP.AltInvite and TP.AltInvite.ClearAll then
+        TP.AltInvite.ClearAll()
+      end
+      return
+    end
     if TP.AltInvite and TP.AltInvite.Pull then
       TP.AltInvite.Pull({ notify = true, refresh = true })
     end
     local open = (TP.AltInvite and TP.AltInvite.List and TP.AltInvite.List({ openOnly = true })) or {}
-    TP.Print(string.format("Open alt invites: %d", #open))
+    TP.Print(string.format("Open alt invites: %d  (/pact invites clear to dismiss all)", #open))
     for i, row in ipairs(open) do
       if i <= 8 then
         TP.Print(string.format("  - %s (from %s)", tostring(row.altName), TP.ShortName(row.requester) or "?"))
@@ -967,7 +976,7 @@ local function handleSlash(msg)
   end
   if cmd == "help" then
     TP.Print("/pact - /pact welcome|atlas|craft|trade|groups|layer|recruit|week|settings|lead")
-    TP.Print("/pact layer [ask|cancel|host|leave] - /pact invite AltName - /pact groups - /pact doctor")
+    TP.Print("/pact layer [ask|cancel|host|leave] - /pact invite AltName - /pact invites clear - /pact groups")
     TP.Print("/pact verify - /pact verified - /pact sworn Name - /pact verify Main Alt")
     TP.Print("/pact unlink Main Alt - /pact tenure Name [daysAgo] - /pact bonus Name 5")
     TP.Print("/pact export [n|copy] - /pact copy - /pact digest - /pact bump - /pact sync - /pact purge")

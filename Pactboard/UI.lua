@@ -2255,7 +2255,26 @@ local function renderAtlas()
       { badge = "QUIET" }
     )
   else
-    local meKey = TP.PlayerKey()
+    if #openInvites >= 2 then
+      addCard({
+        title = #openInvites .. " open invite requests",
+        body = "Cancel clears a card for everyone. Clear all dismisses every open request (they will not come back from Discord drop).",
+        badge = "QUEUE",
+        badgeColor = WARN,
+        btn = "Clear all",
+        onClick = function()
+          if TP.Util and TP.Util.Confirm then
+            TP.Util.Confirm("Clear all open alt invite requests?", function()
+              if TP.AltInvite and TP.AltInvite.ClearAll then
+                TP.AltInvite.ClearAll()
+              end
+            end)
+          elseif TP.AltInvite and TP.AltInvite.ClearAll then
+            TP.AltInvite.ClearAll()
+          end
+        end,
+      })
+    end
     for _, inv in ipairs(openInvites) do
       local row = inv
       local ago = TP.Util and TP.Util.RelativeTime(row.created) or ""
@@ -2265,24 +2284,25 @@ local function renderAtlas()
       if row.note and row.note ~= "" then
         body = body .. "\n" .. row.note
       end
-      local isMine = meKey and (row.requester == meKey or (TP.ShortName(row.requester) or ""):lower() == (TP.ShortName(meKey) or ""):lower())
       addCard({
         title = tostring(row.altName),
         body = body,
         badge = "INVITE",
         badgeColor = WARN,
         tipTitle = row.altName,
-        tipBody = "Anyone with guild invite rights can Invite.\nAlt should be online to accept.",
+        tipBody = "Anyone can Invite or Cancel.\nAlt should be online to accept.",
         btn = "Invite",
         onClick = function()
           if TP.AltInvite and TP.AltInvite.Fulfill then
             TP.AltInvite.Fulfill(row.id)
           end
         end,
-        btn2 = (isMine or TP.IsOfficer()) and "Cancel" or nil,
-        onClick2 = (isMine or TP.IsOfficer()) and function()
-          TP.AltInvite.Cancel(row.id)
-        end or nil,
+        btn2 = "Cancel",
+        onClick2 = function()
+          if TP.AltInvite and TP.AltInvite.Cancel then
+            TP.AltInvite.Cancel(row.id)
+          end
+        end,
       })
     end
   end
