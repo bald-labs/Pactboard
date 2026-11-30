@@ -270,6 +270,9 @@ local function applyPresenceDiff()
   cache.pending = false
   cache._lastDiffAt = now
   cache._presenceOnly = true
+  if TP.Roster.ExportSnapshot then
+    pcall(TP.Roster.ExportSnapshot)
+  end
   return "diff"
 end
 
@@ -372,6 +375,11 @@ local function rebuildCache(forceFull)
   cache._presenceOnly = false
   cache.pending = false
   cache._rebuilding = false
+
+  -- Feed Discord bridge (!pact roster) — throttled inside ExportSnapshot
+  if TP.Roster.ExportSnapshot then
+    pcall(TP.Roster.ExportSnapshot)
+  end
 
   -- Throttle Groups.Sweep - OnlineMap must not Request GuildRoster during rebuild
   if TP.Groups and TP.Groups.Sweep and (not cache._sweepAt or (now - cache._sweepAt) >= SWEEP_GAP) then
@@ -688,4 +696,114 @@ function TP.Roster.Announce(msg)
     return
   end
   SendChatMessage(msg, "GUILD")
+end
+
+local lastExportAt = 0
+local lastExportHash = ""
+local EXPORT_GAP = 45
+
+local function escField(s)
+  s = tostring(s or ""):gsub("[\t\r\n|]", " ")
+  return s
+end
+
+--- Compact roster snapshot for the Discord bridge (!pact roster / !pact who).
+--- Writes TP.db.rosterExport (flushed on logout) and best-effort RosterDrop.lua (live).
+function TP.Roster.ExportSnapshot(opts)
+  opts = opts or {}
+  ensureCache()
+  local now = (TP.Now and TP.Now()) or time()
+  if not opts.force and lastExportAt > 0 and (now - lastExportAt) < EXPORT_GAP then
+    return false
+  end
+  if TP.EnsureDB then
+    TP.EnsureDB()
+  end
+  local guild = (GetGuildInfo and GetGuildInfo("player")) or ""
+  local lines = {}
+  for _, m in ipairs(cache.members or {}) do
+    local tags, alts, linked = "", "", "0"
+    if TP.db and TP.db.persons then
+      local personKey = (TP.PersonKeyForPlayer and TP.PersonKeyForPlayer(m.key)) or m.key
+      local pdata = TP.db.persons[personKey] or TP.db.persons[m.key]
+      if not pdata and TP.Atlas and TP.Atlas.FindMain then
+        local main = TP.Atlas.FindMain(m.key)
+        if main then
+          pdata = TP.db.persons[main]
+        end
+      end
+      if pdata then
+        tags = tostring(pdata.tags or "")
+        if type(pdata.alts) == "table" then
+          local bits = {}
+          for _, a in ipairs(pdata.alts) do
+            local sn = (TP.ShortName and TP.ShortName(a)) or tostring(a)
+            if sn and sn ~= "" and sn ~= "?" then
+              table.insert(bits, sn)
+            end
+          end
+          alts = table.concat(bits, ",")
+        end
+      end
+    end
+    if TP.Discord and TP.Discord.IsLinked and TP.Discord.IsLinked(m.key) then
+      linked = "1"
+    end
+    table.insert(
+      lines,
+      table.concat({
+        escField(m.short or m.label or ""),
+        tostring(tonumber(m.level) or 0),
+        escField(m.class or ""),
+        escField(m.rankName or ""),
+        m.online and "1" or "0",
+        escField(m.zone or ""),
+        escField(tags),
+        linked,
+        escField(alts),
+      }, "\t")
+    )
+  end
+  local body = table.concat(lines, "\n")
+  local hash = tostring(#lines) .. ":" .. tostring(#body) .. ":" .. (lines[1] or "")
+  if not opts.force and hash == lastExportHash and (now - lastExportAt) < 300 then
+    return false
+  end
+  lastExportAt = now
+  lastExportHash = hash
+  TP.db.rosterExport = {
+    at = now,
+    guild = guild,
+    count = #lines,
+    body = body,
+  }
+
+  -- Live drop for the bridge (same machine). No loadstring — plain write only.
+  if io and io.open then
+    local payload = table.concat({
+      "-- Auto-written by Pactboard roster export — do not edit",
+      "PactboardRosterDropAt = " .. tostring(now),
+      'PactboardRosterGuild = "' .. escField(guild):gsub('"', "") .. '"',
+      "PactboardRosterCount = " .. tostring(#lines),
+      "PactboardRosterBody = [=[" .. body .. "]=]",
+      "",
+    }, "\n")
+    local paths = {
+      "Interface\\AddOns\\Pactboard\\RosterDrop.lua",
+      "Interface/AddOns/Pactboard/RosterDrop.lua",
+    }
+    for _, p in ipairs(paths) do
+      local ok = pcall(function()
+        local f = io.open(p, "w")
+        if f then
+          f:write(payload)
+          f:close()
+        end
+      end)
+      if ok then
+        break
+      end
+    end
+  end
+  return true, #lines
 end

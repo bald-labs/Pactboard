@@ -23,6 +23,7 @@ echo "Lua OK (${#files[@]} files)"
 node --check companion/pactboard-bridge.mjs
 node --check companion/bot-commands.mjs
 node companion/bot-commands.test.mjs
+node companion/roster-format.test.mjs
 lua scripts/stress-altinvite.lua
 echo "Companion OK"
 

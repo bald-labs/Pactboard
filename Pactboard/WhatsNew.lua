@@ -6,6 +6,10 @@ TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
+  ["3.28.0"] = {
+    "Discord: !pact roster / !pact who — guild roster from Forever",
+    "No second signup — uses the bridge host guild list + Atlas specialties",
+  },
   ["3.27.1"] = {
     "Verify webhook shows full !pact Name CODE line",
     "Doctor/companion show open Atlas invite count",

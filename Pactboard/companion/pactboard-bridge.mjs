@@ -24,6 +24,12 @@ import {
   formatOpenInvites,
   formatStatus,
 } from "./bot-commands.mjs";
+import {
+  parseRosterDropFile,
+  parseRosterBody,
+  formatRosterList,
+  formatWho,
+} from "./roster-format.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CONFIG_PATH = path.join(__dirname, "config.json");
@@ -692,6 +698,52 @@ function dismissInviteIds(state, ids) {
   return n;
 }
 
+/** Load latest guild roster snapshot (live RosterDrop.lua, else SavedVariables). */
+function loadRosterSnapshot(cfg, state) {
+  ensureInviteState(state);
+  let best = state.rosterSnapshot || { at: 0, guild: "", members: [] };
+
+  for (const dir of findPactboardAddonDirs(cfg)) {
+    const file = path.join(dir, "RosterDrop.lua");
+    try {
+      if (!fs.existsSync(file)) continue;
+      const parsed = parseRosterDropFile(fs.readFileSync(file, "utf8"));
+      if ((parsed.at || 0) >= (best.at || 0) && parsed.members.length) {
+        best = parsed;
+      }
+    } catch (err) {
+      console.warn("RosterDrop read failed:", err.message || err);
+    }
+  }
+
+  const luaPath = findSavedVariablesLua(cfg);
+  if (luaPath) {
+    try {
+      const lua = fs.readFileSync(luaPath, "utf8");
+      // Prefer live file; SV is a logout fallback
+      const at = Number(lua.match(/\["rosterExport"\][\s\S]*?\["at"\]\s*=\s*(\d+)/)?.[1]) || 0;
+      if (at > (best.at || 0)) {
+        const guild = lua.match(/\["rosterExport"\][\s\S]*?\["guild"\]\s*=\s*"([^"]*)"/)?.[1] || "";
+        const bodyMatch = lua.match(/\["rosterExport"\][\s\S]*?\["body"\]\s*=\s*"((?:\\.|[^"\\])*)"/);
+        if (bodyMatch) {
+          const body = bodyMatch[1]
+            .replace(/\\n/g, "\n")
+            .replace(/\\t/g, "\t")
+            .replace(/\\"/g, '"')
+            .replace(/\\\\/g, "\\");
+          const members = parseRosterBody(body);
+          if (members.length) best = { at, guild, members };
+        }
+      }
+    } catch (err) {
+      console.warn("rosterExport SV read failed:", err.message || err);
+    }
+  }
+
+  state.rosterSnapshot = best;
+  return best;
+}
+
 function flushInviteDrop(cfg, state, { forceLog = false } = {}) {
   ensureInviteState(state);
   const open = Object.fromEntries(
@@ -1251,6 +1303,30 @@ async function pollBotChannels(cfg, state) {
           continue;
         }
 
+        if (cmd.type === "roster") {
+          const snap = loadRosterSnapshot(cfg, state);
+          await replyInChannel(
+            cfg,
+            channelId,
+            msg.id,
+            formatRosterList(snap, cmd.mode || "online"),
+            cfg.dryRun,
+          );
+          state.handledMessageIds[msg.id] = Date.now();
+          continue;
+        }
+
+        if (cmd.type === "who") {
+          if (cmd.usage) {
+            await replyInChannel(cfg, channelId, msg.id, "Usage: `!pact who CharacterName`", cfg.dryRun);
+          } else {
+            const snap = loadRosterSnapshot(cfg, state);
+            await replyInChannel(cfg, channelId, msg.id, formatWho(snap, cmd.query), cfg.dryRun);
+          }
+          state.handledMessageIds[msg.id] = Date.now();
+          continue;
+        }
+
         if (cmd.type === "clear") {
           await handleClearInvites(cfg, state, msg, channelId);
           state.handledMessageIds[msg.id] = Date.now();
@@ -1534,6 +1610,8 @@ async function main() {
     console.log("  verify bot: ON");
     console.log("    !pact help          - command list");
     console.log("    !pact status        - bridge / Atlas health");
+    console.log("    !pact roster [all]  - guild roster from Forever (also !roster)");
+    console.log("    !pact who Name      - look up a character");
     console.log("    !pact Name CODE     - Discord verify");
     console.log("    !pact invite Name   - alt guild invite (also !invite Name)");
     console.log("    !pact invites       - list open Atlas invites");

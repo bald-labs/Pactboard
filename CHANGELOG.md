@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.28.0
+- Discord: `!pact roster` / `!roster` and `!pact who Name` — pull the Forever guild roster into Discord
+- Roster exports from the bridge host’s Pactboard (live `RosterDrop.lua`); includes specialty + alts when set on Atlas
+- In game: `/pact roster push` forces a fresh export for the bot
+
 ## 3.27.1
 - Fix verify Discord notice to include character name + code
 - Companion heartbeat reports open Atlas invite count; Doctor shows it

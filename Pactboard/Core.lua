@@ -2,7 +2,7 @@ Pactboard = Pactboard or {}
 local TP = Pactboard
 
 TP.ADDON_NAME = "Pactboard"
-TP.VERSION = "3.27.1"
+TP.VERSION = "3.28.0"
 
 BINDING_HEADER_PACTBOARD = "Pactboard"
 BINDING_NAME_PACTBOARD_TOGGLE = "Toggle Pactboard"
@@ -841,7 +841,26 @@ local function handleSlash(msg)
     TP.Week.CopyStandings(tonumber(rest) or 10)
     return
   end
-  if cmd == "who" then
+  if cmd == "roster" then
+    local sub = (rest or ""):lower()
+    if TP.Roster and TP.Roster.Request then
+      TP.Roster.Request(true)
+    end
+    if TP.Roster and TP.Roster.ExportSnapshot then
+      local ok, n = TP.Roster.ExportSnapshot({ force = true })
+      if ok then
+        TP.Print(string.format("Roster exported for Discord (%s) - try !pact roster", tostring(n)))
+      else
+        TP.Print("Roster export skipped (throttled or empty) - open Atlas once, then retry.")
+      end
+    end
+    if sub == "push" or sub == "export" then
+      return
+    end
+    -- fall through to online summary
+    rest = "online"
+  end
+  if cmd == "who" or cmd == "roster" then
     if rest == "" or rest == "online" then
       if TP.Roster and TP.Roster.OnlineCount then
         TP.Roster.Request(true)
@@ -860,7 +879,9 @@ local function handleSlash(msg)
       end
       return
     end
-    TP.Atlas.Who(rest)
+    if cmd == "who" and TP.Atlas and TP.Atlas.Who then
+      TP.Atlas.Who(rest)
+    end
     return
   end
   if cmd == "find" then

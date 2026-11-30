@@ -50,11 +50,15 @@ node setup-wowdir.mjs "C:\Program Files (x86)\World of Warcraft\_forever_"
 |---|---|
 | `!pact help` | Command list |
 | `!pact status` | Bridge / Atlas sync health |
+| `!pact roster` / `!roster` | Guild roster from Forever (online; `all` for everyone) |
+| `!pact who Name` / `!who Name` | Character lookup (rank, class, specialty, alts) |
 | `!pact CharacterName CODE` | Discord verify (from `/pact verify` in game) |
 | `!pact invite CharacterName` | Queue a guild invite on Atlas (also `!invite Name`) |
 | `!pact invites` | List open invite requests |
 | `!pact cancel CharacterName` | Dismiss an open invite (`!pact done Name` works too) |
 | `!pact clear` | Dismiss every open invite |
+
+Roster data comes from the **bridge host’s in-game guild list** (Pactboard exports `RosterDrop.lua`). No Guildlume-style second character signup.
 
 Open invites auto-expire after **6 hours**. Duplicate invites for the same alt are rejected with a pointer to the existing card.
 

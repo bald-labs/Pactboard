@@ -37,7 +37,7 @@ function TP.Manual.Pages()
     },
     {
       title = "Handy commands",
-      body = "/pact - /pact layer - /pact doctor - /pact live - /pact verify - /pact verified - /pact invites [clear] - /pact who Name - /pact find Specialty - /pact help - /pact version\nDiscord bot: !pact help | status | invite | invites | cancel | clear",
+      body = "/pact - /pact layer - /pact doctor - /pact live - /pact verify - /pact verified - /pact roster [push] - /pact invites [clear] - /pact who Name - /pact find Specialty - /pact help - /pact version\nDiscord bot: !pact help | status | roster | who | invite | invites | cancel | clear",
     },
     {
       title = "Live guild pass",

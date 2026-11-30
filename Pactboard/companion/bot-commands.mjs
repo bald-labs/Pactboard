@@ -7,13 +7,15 @@ export const HELP_TEXT = [
   "**Pactboard bot commands**",
   "`!pact help` — this list",
   "`!pact status` — bridge / Atlas sync health",
+  "`!pact roster` — guild roster (online by default; `all` for everyone)",
+  "`!pact who Name` — look up a character (rank, class, specialty, alts)",
   "`!pact CharacterName CODE` — Discord verify (from `/pact verify` in game)",
   "`!pact invite CharacterName` — queue a guild invite on Atlas (also `!invite Name`)",
   "`!pact invites` — list open invite requests",
   "`!pact cancel CharacterName` — dismiss an open invite (also `!pact done Name`)",
   "`!pact clear` — dismiss every open invite request",
   "",
-  "Alt must be **online** to accept. Officers/members Invite from **Atlas → Invite**.",
+  "Roster comes from the in-game guild list (bridge host running Pactboard). No second signup.",
 ].join("\n");
 
 const CMD_ALIASES = {
@@ -23,6 +25,8 @@ const CMD_ALIASES = {
   status: "status",
   ping: "status",
   health: "status",
+  roster: "roster",
+  who: "who",
   invite: "invite",
   inv: "invite",
   invites: "invites",
@@ -60,6 +64,17 @@ export function parsePactCommand(content, prefix = "!pact") {
     return { type: "verify", parts };
   }
 
+  // Bare !roster / !who (Guildlume-style shortcuts)
+  if (lower === "!roster" || lower.startsWith("!roster ")) {
+    const mode = (raw.slice("!roster".length).trim().split(/\s+/)[0] || "online").toLowerCase();
+    return { type: "roster", mode: mode === "all" || mode === "full" ? "all" : "online" };
+  }
+  if (lower === "!who" || lower.startsWith("!who ")) {
+    const query = raw.slice("!who".length).trim();
+    if (!query) return { type: "who", usage: true };
+    return { type: "who", query };
+  }
+
   if (!lower.startsWith(pref)) return null;
 
   // Allow "!pact" / "!pact " → help
@@ -80,6 +95,15 @@ export function parsePactCommand(content, prefix = "!pact") {
       const altName = parts.slice(1).join(" ").replace(/\s+/g, " ").trim();
       if (!altName) return { type: "cancel", usage: true };
       return { type: "cancel", altName };
+    }
+    if (type === "who") {
+      const query = parts.slice(1).join(" ").replace(/\s+/g, " ").trim();
+      if (!query) return { type: "who", usage: true };
+      return { type: "who", query };
+    }
+    if (type === "roster") {
+      const mode = (parts[1] || "online").toLowerCase();
+      return { type: "roster", mode: mode === "all" || mode === "full" ? "all" : "online" };
     }
     return { type };
   }
