@@ -584,6 +584,60 @@ function patchDbBlock(luaPath, key, blockBody) {
   return true;
 }
 
+/** Age of a queue id like craft-1730000000-12 (seconds). */
+function queueEntryAgeSec(entry) {
+  const m = String(entry?.id || "").match(/^[a-z]+-(\d+)-/i);
+  if (!m) return 0;
+  return Math.max(0, Math.floor(Date.now() / 1000) - Number(m[1]));
+}
+
+/** Replace a `["queue"] = { ... }` table using brace matching. */
+function replaceLuaQueueTable(lua, entries) {
+  const marker = '["queue"]';
+  const idx = lua.indexOf(marker);
+  if (idx < 0) return null;
+  const braceStart = lua.indexOf("{", idx);
+  if (braceStart < 0) return null;
+  let depth = 0;
+  let end = -1;
+  for (let i = braceStart; i < lua.length; i++) {
+    const ch = lua[i];
+    if (ch === "{") depth += 1;
+    else if (ch === "}") {
+      depth -= 1;
+      if (depth === 0) {
+        end = i;
+        break;
+      }
+    }
+  }
+  if (end < 0) return null;
+  const lines = ['["queue"] = {'];
+  for (const e of entries || []) {
+    lines.push("\t\t\t{");
+    lines.push(`\t\t\t\t["id"] = "${escLua(e.id)}",`);
+    lines.push(`\t\t\t\t["kind"] = "${escLua(e.kind)}",`);
+    lines.push(`\t\t\t\t["content"] = "${escLua(e.content)}",`);
+    if (e.t != null) lines.push(`\t\t\t\t["t"] = ${Number(e.t) || 0},`);
+    lines.push("\t\t\t},");
+  }
+  lines.push("\t\t}");
+  return lua.slice(0, idx) + lines.join("\n") + lua.slice(end + 1);
+}
+
+/**
+ * Rewrite settings.discord.queue in SavedVariables to only the keep entries.
+ * Safe while the player is logged in: next /reload loads the trimmed queue.
+ */
+function writeDiscordQueue(luaPath, entries) {
+  if (!luaPath || !fs.existsSync(luaPath)) return false;
+  const lua = fs.readFileSync(luaPath, "utf8");
+  const next = replaceLuaQueueTable(lua, entries);
+  if (next == null) return false;
+  fs.writeFileSync(luaPath, next);
+  return true;
+}
+
 /** Patch companionHeartbeat into Pactboard SavedVariables (visible after next login / when logged out). */
 function writeCompanionHeartbeat(luaPath, status) {
   const body =
@@ -1418,16 +1472,31 @@ async function tick(cfg, state) {
   const webhookUrl = cfg.webhookUrl || svWebhook;
 
   let posted = 0;
+  let skipped = 0;
+  let pending = 0;
   let tickOk = true;
   let tickDetail = "";
+  const QUEUE_TTL_SEC = Math.max(3600, Number(cfg.webhookQueueTtlSec) || 24 * 3600);
   if (webhookUrl) {
     state.sent = state.sent || {};
+    // Drop ancient backlog (full 80-cap queues of old crafts) without posting
+    for (const entry of queue) {
+      if (state.sent[entry.id]) continue;
+      if (queueEntryAgeSec(entry) > QUEUE_TTL_SEC) {
+        state.sent[entry.id] = Date.now();
+        skipped += 1;
+      }
+    }
     // Honor Discord rate limits — a big SV queue was hammering the webhook (429s).
     if (state._webhookCooldownUntil && Date.now() < state._webhookCooldownUntil) {
       tickDetail = `webhook cooldown ${Math.ceil((state._webhookCooldownUntil - Date.now()) / 1000)}s`;
     } else {
       const ordered = [...queue].reverse();
-      const maxPerTick = Math.max(1, Number(cfg.webhookMaxPerTick) || 2);
+      const leftBefore = ordered.filter((e) => !state.sent[e.id]).length;
+      const maxPerTick = Math.max(
+        1,
+        Number(cfg.webhookMaxPerTick) || (leftBefore > 20 ? 4 : 2),
+      );
       for (const entry of ordered) {
         if (posted >= maxPerTick) break;
         if (state.sent[entry.id]) continue;
@@ -1435,12 +1504,12 @@ async function tick(cfg, state) {
           await postDiscord(webhookUrl, entry, cfg.username, cfg.dryRun);
           state.sent[entry.id] = Date.now();
           posted += 1;
-          await new Promise((r) => setTimeout(r, Number(cfg.webhookGapMs) || 1200));
+          await new Promise((r) => setTimeout(r, Number(cfg.webhookGapMs) || 900));
         } catch (err) {
           if (err && err.retryAfterSec != null) {
             const waitMs = Math.ceil((Number(err.retryAfterSec) + 0.25) * 1000);
             state._webhookCooldownUntil = Date.now() + waitMs;
-            console.warn(`Webhook rate limited — pausing ${Math.ceil(waitMs / 1000)}s (queue ${queue.length})`);
+            console.warn(`Webhook rate limited — pausing ${Math.ceil(waitMs / 1000)}s`);
           } else {
             console.error("Post failed:", err.message || err);
           }
@@ -1448,6 +1517,14 @@ async function tick(cfg, state) {
           tickDetail = String(err.message || err).slice(0, 80);
           break;
         }
+      }
+    }
+    const keep = queue.filter((e) => !state.sent[e.id]);
+    pending = keep.length;
+    // Shrink SavedVariables queue so the console stops saying "queue 80" forever
+    if (luaPath && (posted > 0 || skipped > 0) && keep.length !== queue.length) {
+      if (writeDiscordQueue(luaPath, keep)) {
+        queue = keep;
       }
     }
     const ids = new Set(queue.map((e) => e.id));
@@ -1549,7 +1626,16 @@ async function tick(cfg, state) {
   }
 
   saveJson(STATE_PATH, state);
-  return { ok: true, luaPath, queued: queue.length, posted, verified, invites: inviteReqs };
+  return {
+    ok: true,
+    luaPath,
+    queued: queue.length,
+    pending,
+    posted,
+    skipped,
+    verified,
+    invites: inviteReqs,
+  };
 }
 
 function configFieldStatus(cfg) {
@@ -1589,6 +1675,7 @@ async function main() {
     inviteDismissed: {},
   });
   const once = process.argv.includes("--once");
+  const clearQueue = process.argv.includes("--clear-queue");
   console.log("Pactboard Discord bridge" + (once ? " (once)" : " running"));
   console.log(`  poll ${cfg.pollMs}ms · dryRun=${!!cfg.dryRun}`);
   if (cfg.webhookUrl) console.log("  webhook: (from config.json)");
@@ -1641,17 +1728,44 @@ async function main() {
     console.error("  Save as config.json (not .txt), then restart: node pactboard-bridge.mjs");
   }
 
+  if (clearQueue) {
+    const luaPath = findSavedVariablesLua(cfg);
+    if (!luaPath) {
+      console.error("--clear-queue: SavedVariables not found (set wowDir)");
+      process.exit(1);
+    }
+    const lua = fs.readFileSync(luaPath, "utf8");
+    const { queue } = parseDiscordQueue(lua);
+    for (const e of queue) state.sent[e.id] = Date.now();
+    writeDiscordQueue(luaPath, []);
+    saveJson(STATE_PATH, state);
+    console.log(`Cleared webhook queue (${queue.length} entries). Restart without --clear-queue.`);
+    return;
+  }
+
   const loop = async () => {
     try {
       const result = await tick(cfg, state);
       if (!result.ok) {
         console.warn(result.reason);
-      } else if (result.posted > 0 || result.verified > 0 || result.invites > 0) {
+      } else if (result.verified > 0 || result.invites > 0) {
         console.log(
-          `Posted ${result.posted} · verified ${result.verified} · invites ${result.invites || 0} · queue ${result.queued} · ${result.luaPath}`,
+          `verified ${result.verified} · invites ${result.invites || 0} · pending ${result.pending ?? result.queued}`,
         );
+      } else if (result.posted > 0 || result.skipped > 0) {
+        // Quiet drain progress — not every identical "Posted 2 · queue 80" line
+        const left = result.pending ?? result.queued;
+        const now = Date.now();
+        if (!state._lastDrainLogAt || now - state._lastDrainLogAt > 15000 || left === 0) {
+          state._lastDrainLogAt = now;
+          console.log(
+            `webhook drain: posted ${result.posted}` +
+              (result.skipped ? `, skipped old ${result.skipped}` : "") +
+              ` · ${left} left`,
+          );
+        }
       } else if (once) {
-        console.log(`Nothing new · queue saw ${result.queued}`);
+        console.log(`Nothing new · pending ${result.pending ?? result.queued}`);
       }
     } catch (err) {
       console.error(err);

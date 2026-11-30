@@ -109,6 +109,15 @@ function TP.Discord.QueueSize()
   return #(cfg().queue or {})
 end
 
+--- Wipe the outbound Discord webhook queue (stops companion "Posted 2 · queue 80" spam).
+function TP.Discord.ClearQueue()
+  local d = cfg()
+  local n = #(d.queue or {})
+  d.queue = {}
+  TP.Print(n > 0 and ("Cleared Discord webhook queue (" .. n .. ").") or "Discord webhook queue already empty.")
+  return n
+end
+
 function TP.Discord.Post(kind, content, embed)
   return enqueue(kind, content, embed)
 end

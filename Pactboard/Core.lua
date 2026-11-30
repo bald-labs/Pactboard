@@ -2,7 +2,7 @@ Pactboard = Pactboard or {}
 local TP = Pactboard
 
 TP.ADDON_NAME = "Pactboard"
-TP.VERSION = "3.28.0"
+TP.VERSION = "3.28.1"
 
 BINDING_HEADER_PACTBOARD = "Pactboard"
 BINDING_NAME_PACTBOARD_TOGGLE = "Toggle Pactboard"
@@ -919,10 +919,28 @@ local function handleSlash(msg)
     end)
     return
   end
+  if cmd == "queue" then
+    local sub = (rest or ""):match("^(%S+)") or ""
+    if sub == "clear" or sub == "wipe" then
+      if TP.Discord and TP.Discord.ClearQueue then
+        TP.Discord.ClearQueue()
+      end
+      return
+    end
+    local n = (TP.Discord and TP.Discord.QueueSize and TP.Discord.QueueSize()) or 0
+    TP.Print(string.format("Discord webhook queue: %d  (/pact queue clear to wipe)", n))
+    return
+  end
   if cmd == "bridge" or cmd == "webhook" then
     if rest == "test" then
       if TP.Discord then
         TP.Discord.Test()
+      end
+      return
+    end
+    if rest == "clear" or rest == "queue clear" then
+      if TP.Discord and TP.Discord.ClearQueue then
+        TP.Discord.ClearQueue()
       end
       return
     end
@@ -940,6 +958,7 @@ local function handleSlash(msg)
           )
         )
         TP.Print("Companion: companion/pactboard-bridge.mjs - flush with /reload")
+        TP.Print("Stuck 'Posted 2 queue 80'? /pact queue clear then restart bridge")
       end
       return
     end

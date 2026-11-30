@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.28.1
+- Fix: bridge stops spamming `Posted 2 · queue 80` — drains quietly, drops stale entries, shrinks SavedVariables queue
+- `/pact queue clear` in game, or `node pactboard-bridge.mjs --clear-queue` on the bridge host
+
 ## 3.28.0
 - Discord: `!pact roster` / `!roster` and `!pact who Name` — pull the Forever guild roster into Discord
 - Roster exports from the bridge host’s Pactboard (live `RosterDrop.lua`); includes specialty + alts when set on Atlas
