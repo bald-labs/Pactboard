@@ -2,7 +2,7 @@ Pactboard = Pactboard or {}
 local TP = Pactboard
 
 TP.ADDON_NAME = "Pactboard"
-TP.VERSION = "3.28.1"
+TP.VERSION = "3.28.2"
 
 BINDING_HEADER_PACTBOARD = "Pactboard"
 BINDING_NAME_PACTBOARD_TOGGLE = "Toggle Pactboard"
@@ -847,11 +847,25 @@ local function handleSlash(msg)
       TP.Roster.Request(true)
     end
     if TP.Roster and TP.Roster.ExportSnapshot then
-      local ok, n = TP.Roster.ExportSnapshot({ force = true })
-      if ok then
-        TP.Print(string.format("Roster exported for Discord (%s) - try !pact roster", tostring(n)))
+      -- Defer so GuildRoster() can settle before we snapshot
+      local function doExport()
+        local ok, n, where = TP.Roster.ExportSnapshot({ force = true })
+        if ok and n and n > 0 then
+          if where and not tostring(where):find("^sv%-only") then
+            TP.Print(string.format("Roster exported (%d) → Discord. Try |cffffff00!pact roster|r", n))
+          else
+            TP.Print(string.format("Roster ready (%d) in memory. |cffffff00/reload|r once, then !pact roster", n))
+            TP.Print("(Forever blocked live file write — reload flushes SavedVariables for the bridge.)")
+          end
+        else
+          TP.Print("Roster export failed (" .. tostring(where or n or "empty") .. "). Open Atlas, wait 2s, /pact roster push again.")
+        end
+      end
+      if TP.After then
+        TP.After(1.25, doExport)
+        TP.Print("Refreshing guild roster for Discord export...")
       else
-        TP.Print("Roster export skipped (throttled or empty) - open Atlas once, then retry.")
+        doExport()
       end
     end
     if sub == "push" or sub == "export" then

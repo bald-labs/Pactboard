@@ -752,10 +752,53 @@ function dismissInviteIds(state, ids) {
   return n;
 }
 
+/** Write RosterDrop.lua into Forever AddOns so Discord commands stay fresh. */
+function materializeRosterDrop(cfg, snapshot) {
+  if (!snapshot?.members?.length) return 0;
+  const body = snapshot.members
+    .map((m) =>
+      [
+        m.name,
+        m.level || 0,
+        m.class || "",
+        m.rank || "",
+        m.online ? "1" : "0",
+        m.zone || "",
+        m.tags || "",
+        m.discord ? "1" : "0",
+        (m.alts || []).join(","),
+      ].join("\t"),
+    )
+    .join("\n");
+  const bodyEsc = body
+    .replace(/\\/g, "\\\\")
+    .replace(/"/g, '\\"')
+    .replace(/\r/g, "")
+    .replace(/\n/g, "\\n")
+    .replace(/\t/g, "\\t");
+  const payload =
+    "-- Auto-written by companion from roster snapshot\n" +
+    `PactboardRosterDropAt = ${Number(snapshot.at) || Math.floor(Date.now() / 1000)}\n` +
+    `PactboardRosterGuild = "${escLua(snapshot.guild || "")}"\n` +
+    `PactboardRosterCount = ${snapshot.members.length}\n` +
+    `PactboardRosterBody = "${bodyEsc}"\n`;
+  let wrote = 0;
+  for (const dir of findPactboardAddonDirs(cfg)) {
+    try {
+      fs.writeFileSync(path.join(dir, "RosterDrop.lua"), payload);
+      wrote += 1;
+    } catch (err) {
+      console.warn("RosterDrop write failed:", err.message || err);
+    }
+  }
+  return wrote;
+}
+
 /** Load latest guild roster snapshot (live RosterDrop.lua, else SavedVariables). */
 function loadRosterSnapshot(cfg, state) {
   ensureInviteState(state);
   let best = state.rosterSnapshot || { at: 0, guild: "", members: [] };
+  let fromFile = false;
 
   for (const dir of findPactboardAddonDirs(cfg)) {
     const file = path.join(dir, "RosterDrop.lua");
@@ -764,6 +807,7 @@ function loadRosterSnapshot(cfg, state) {
       const parsed = parseRosterDropFile(fs.readFileSync(file, "utf8"));
       if ((parsed.at || 0) >= (best.at || 0) && parsed.members.length) {
         best = parsed;
+        fromFile = true;
       }
     } catch (err) {
       console.warn("RosterDrop read failed:", err.message || err);
@@ -774,9 +818,8 @@ function loadRosterSnapshot(cfg, state) {
   if (luaPath) {
     try {
       const lua = fs.readFileSync(luaPath, "utf8");
-      // Prefer live file; SV is a logout fallback
       const at = Number(lua.match(/\["rosterExport"\][\s\S]*?\["at"\]\s*=\s*(\d+)/)?.[1]) || 0;
-      if (at > (best.at || 0)) {
+      if (at >= (best.at || 0)) {
         const guild = lua.match(/\["rosterExport"\][\s\S]*?\["guild"\]\s*=\s*"([^"]*)"/)?.[1] || "";
         const bodyMatch = lua.match(/\["rosterExport"\][\s\S]*?\["body"\]\s*=\s*"((?:\\.|[^"\\])*)"/);
         if (bodyMatch) {
@@ -786,12 +829,20 @@ function loadRosterSnapshot(cfg, state) {
             .replace(/\\"/g, '"')
             .replace(/\\\\/g, "\\");
           const members = parseRosterBody(body);
-          if (members.length) best = { at, guild, members };
+          if (members.length && at >= (best.at || 0)) {
+            best = { at, guild, members };
+            fromFile = false;
+          }
         }
       }
     } catch (err) {
       console.warn("rosterExport SV read failed:", err.message || err);
     }
+  }
+
+  // If we only got it from SV (after /reload), materialize live drop for next poll
+  if (best.members?.length && !fromFile) {
+    materializeRosterDrop(cfg, best);
   }
 
   state.rosterSnapshot = best;

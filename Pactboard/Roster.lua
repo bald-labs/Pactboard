@@ -707,17 +707,55 @@ local function escField(s)
   return s
 end
 
+local function writeRosterDropFile(payload)
+  if not payload or payload == "" then
+    return false, "empty"
+  end
+  -- Forever often uses Addons (lowercase). Try both + relative variants.
+  local paths = {
+    "Interface\\AddOns\\Pactboard\\RosterDrop.lua",
+    "Interface\\Addons\\Pactboard\\RosterDrop.lua",
+    "Interface/AddOns/Pactboard/RosterDrop.lua",
+    "Interface/Addons/Pactboard/RosterDrop.lua",
+  }
+  if not io or not io.open then
+    return false, "io-disabled"
+  end
+  for _, p in ipairs(paths) do
+    local f = io.open(p, "w")
+    if f then
+      local okWrite = pcall(function()
+        f:write(payload)
+        f:close()
+      end)
+      if okWrite then
+        return true, p
+      end
+    end
+  end
+  return false, "open-failed"
+end
+
 --- Compact roster snapshot for the Discord bridge (!pact roster / !pact who).
---- Writes TP.db.rosterExport (flushed on logout) and best-effort RosterDrop.lua (live).
+--- Writes TP.db.rosterExport (needs /reload to hit disk) and RosterDrop.lua when io works.
+--- Returns: ok, count, filePathOrReason
 function TP.Roster.ExportSnapshot(opts)
   opts = opts or {}
-  ensureCache()
+  if not cache._rebuilding then
+    ensureCache()
+  end
   local now = (TP.Now and TP.Now()) or time()
   if not opts.force and lastExportAt > 0 and (now - lastExportAt) < EXPORT_GAP then
-    return false
+    return false, 0, "throttled"
   end
   if TP.EnsureDB then
     TP.EnsureDB()
+  end
+  if #(cache.members or {}) == 0 then
+    if TP.Roster.Request then
+      TP.Roster.Request(true)
+    end
+    return false, 0, "roster-empty"
   end
   local guild = (GetGuildInfo and GetGuildInfo("player")) or ""
   local lines = {}
@@ -767,7 +805,7 @@ function TP.Roster.ExportSnapshot(opts)
   local body = table.concat(lines, "\n")
   local hash = tostring(#lines) .. ":" .. tostring(#body) .. ":" .. (lines[1] or "")
   if not opts.force and hash == lastExportHash and (now - lastExportAt) < 300 then
-    return false
+    return false, #lines, "unchanged"
   end
   lastExportAt = now
   lastExportHash = hash
@@ -778,32 +816,17 @@ function TP.Roster.ExportSnapshot(opts)
     body = body,
   }
 
-  -- Live drop for the bridge (same machine). No loadstring — plain write only.
-  if io and io.open then
-    local payload = table.concat({
-      "-- Auto-written by Pactboard roster export — do not edit",
-      "PactboardRosterDropAt = " .. tostring(now),
-      'PactboardRosterGuild = "' .. escField(guild):gsub('"', "") .. '"',
-      "PactboardRosterCount = " .. tostring(#lines),
-      "PactboardRosterBody = [=[" .. body .. "]=]",
-      "",
-    }, "\n")
-    local paths = {
-      "Interface\\AddOns\\Pactboard\\RosterDrop.lua",
-      "Interface/AddOns/Pactboard/RosterDrop.lua",
-    }
-    for _, p in ipairs(paths) do
-      local ok = pcall(function()
-        local f = io.open(p, "w")
-        if f then
-          f:write(payload)
-          f:close()
-        end
-      end)
-      if ok then
-        break
-      end
-    end
-  end
-  return true, #lines
+  -- Prefer quoted string (no long-bracket issues). Escape for Lua.
+  local bodyEsc = body:gsub("\\", "\\\\"):gsub("\"", '\\"'):gsub("\r", ""):gsub("\n", "\\n"):gsub("\t", "\\t")
+  local payload = table.concat({
+    "-- Auto-written by Pactboard roster export — do not edit",
+    "PactboardRosterDropAt = " .. tostring(now),
+    'PactboardRosterGuild = "' .. escField(guild):gsub('"', "") .. '"',
+    "PactboardRosterCount = " .. tostring(#lines),
+    'PactboardRosterBody = "' .. bodyEsc .. '"',
+    "",
+  }, "\n")
+
+  local wrote, where = writeRosterDropFile(payload)
+  return true, #lines, wrote and where or ("sv-only:" .. tostring(where))
 end

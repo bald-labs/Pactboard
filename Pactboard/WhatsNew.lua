@@ -6,6 +6,9 @@ TP.WhatsNew = {}
 
 -- Newest first; only the current VERSION block is shown on upgrade.
 TP.WhatsNew.NOTES = {
+  ["3.28.2"] = {
+    "Roster export for Discord fixed — /pact roster push then /reload",
+  },
   ["3.28.1"] = {
     "Webhook queue drain no longer spam-logs Posted 2 / queue 80",
     "Old backlog auto-skips; /pact queue clear or bridge --clear-queue",

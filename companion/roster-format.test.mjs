@@ -35,7 +35,7 @@ test("parse body rows", () => {
   assert.equal(m[1].online, false);
 });
 
-test("parse drop file", () => {
+test("parse drop file long-string", () => {
   const file = [
     "PactboardRosterDropAt = 1000",
     'PactboardRosterGuild = "Mercenary Pact"',
@@ -45,6 +45,18 @@ test("parse drop file", () => {
   assert.equal(snap.at, 1000);
   assert.equal(snap.guild, "Mercenary Pact");
   assert.equal(snap.members.length, 3);
+});
+
+test("parse drop file quoted escapes", () => {
+  const esc = body.replace(/\n/g, "\\n").replace(/\t/g, "\\t");
+  const file = [
+    "PactboardRosterDropAt = 2000",
+    'PactboardRosterGuild = "Mercenary Pact"',
+    `PactboardRosterBody = "${esc}"`,
+  ].join("\n");
+  const snap = parseRosterDropFile(file);
+  assert.equal(snap.members.length, 3);
+  assert.equal(snap.members[0].name, "Bald Templar");
 });
 
 test("format online list", () => {

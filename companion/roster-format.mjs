@@ -44,13 +44,23 @@ export function parseRosterDropFile(text) {
   else {
     const quoted = src.match(/PactboardRosterBody\s*=\s*"((?:\\.|[^"\\])*)"/);
     if (quoted) {
-      body = quoted[1].replace(/\\n/g, "\n").replace(/\\"/g, '"').replace(/\\\\/g, "\\");
+      body = quoted[1]
+        .replace(/\\n/g, "\n")
+        .replace(/\\t/g, "\t")
+        .replace(/\\"/g, '"')
+        .replace(/\\\\/g, "\\");
     }
   }
   // SV shape: ["body"] = "..."
   if (!body) {
     const sv = src.match(/\["body"\]\s*=\s*"((?:\\.|[^"\\])*)"/);
-    if (sv) body = sv[1].replace(/\\n/g, "\n").replace(/\\"/g, '"').replace(/\\\\/g, "\\");
+    if (sv) {
+      body = sv[1]
+        .replace(/\\n/g, "\n")
+        .replace(/\\t/g, "\t")
+        .replace(/\\"/g, '"')
+        .replace(/\\\\/g, "\\");
+    }
   }
   const members = parseRosterBody(body);
   return { at, guild, members };
@@ -88,11 +98,16 @@ function ago(at, nowSec = Math.floor(Date.now() / 1000)) {
 export function formatRosterList(snapshot, mode = "online") {
   const members = snapshot?.members || [];
   if (!members.length) {
-    return (
-      "No guild roster snapshot yet.\n" +
-      "The bridge host needs Pactboard open in Forever so it can export the roster " +
-      "(or run `/pact roster push` in game)."
-    );
+    return [
+      "No guild roster snapshot yet.",
+      "**On the bridge host PC (same machine as Forever):**",
+      "1. Log a guild character in Forever",
+      "2. `/pact roster push`",
+      "3. Wait for the chat line, then `/reload`",
+      "4. Try `!pact roster` again",
+      "",
+      "Step 3 matters: Forever only writes SavedVariables on reload/logout.",
+    ].join("\n");
   }
   const online = members.filter((m) => m.online);
   const guild = snapshot.guild || "Guild";

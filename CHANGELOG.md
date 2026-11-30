@@ -1,5 +1,8 @@
 # Changelog
 
+## 3.28.2
+- Fix: `!pact roster` empty snapshot — more reliable export, clearer push+/reload steps, bridge materializes RosterDrop from SavedVariables
+
 ## 3.28.1
 - Fix: bridge stops spamming `Posted 2 · queue 80` — drains quietly, drops stale entries, shrinks SavedVariables queue
 - `/pact queue clear` in game, or `node pactboard-bridge.mjs --clear-queue` on the bridge host
